@@ -29,6 +29,23 @@ Longshot.exe mod install fdelaesp/smartenemies
 Permissions: read the game state, actors and pad (`state.read`, `actors.read`, `input.read`), keep its own data
 (`storage`), read the maps' placements (`content.read`) and add the smart Lizalfos (`content.add`).
 
+## Optional: Smart Stalfos (built on your PC)
+
+The Stalfos' behaviour tree is in the game's shared AI pack, which the mod API cannot copy. `tools/stalfos_layer.py`
+builds a local RomFS mod from **your own** game dump: it re-points the Stalfos' taunt (Provoke) at its own triple
+attack, a 2-byte change, and nothing from the game is in this repository.
+
+```
+pip install zstandard
+python tools/stalfos_layer.py --dump <your dump>/romfs --out <Longshot profile>/mods/SmartStalfos
+```
+
+Then add it as a local mod in the profile's `profile.json`: `{"id": "local/SmartStalfos", "path": "mods/SmartStalfos",
+"on": true}`. It replaces the whole shared AI pack: it conflicts with any other mod that replaces
+`Pack/AI.Global.Product.111.pack.zs`. Tested in the game: the Stalfos stopped taunting and used its triple attack
+when it would have (64 triple attacks in a run where the unchanged Stalfos had none), no crash. Delete the folder to
+undo.
+
 ## Settings
 
 | Setting | Default | What it does |
