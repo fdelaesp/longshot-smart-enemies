@@ -1,0 +1,68 @@
+#:schema https://longshot.magicbean.dev/schemas/mod.schema.json
+id = "fdelaesp/smartenemies"
+name = "Smart Enemies"
+version = "0.1.0"
+api = "0.1"
+runtime = "js"
+entry = "src/main.ts"
+content = "src/content.ts"
+description = "Enemies that learn how you fight: Lizalfos get a re-wired behaviour tree (no more cowering, a mix of attacks weighted by your habits: jump attacks over your shield, feints against button mashing)."
+license = "MIT"
+multiplayer = "all"
+permissions = ["state.read", "actors.read", "input.read", "storage", "content.add", "content.read"]
+requires = [
+  "actors.list", "actors.guarded", "actors.damaged", "player.state.position", "storage.save.slot", "storage.save.loaded",
+  "content.tree", "content.actor", "content.change", "content.read.placements", "game.mapLoaded",
+]
+
+[game]
+builds = ["*"]
+
+[[settings]]
+id = "smart"
+type = "toggle"
+label = "Smart Lizalfos"
+default = true
+restart = true
+help = "Off leaves the game's own AI alone. Applies at the next start."
+
+[[settings]]
+id = "learn"
+type = "toggle"
+label = "Learn my habits"
+default = true
+help = "Enemies remember how you fight (per save slot) and slowly forget old habits."
+
+[[settings]]
+id = "debug"
+type = "toggle"
+label = "Debug log"
+default = false
+help = "Writes what the mod does to the mod's log every 10 seconds."
+
+[[settings]]
+id = "style"
+type = "text"
+label = "Learned style (auto)"
+default = "0.20/0.30/0.40"
+maxLength = 32
+restart = true
+help = "What the mod learned about you: shield, attack mashing, missed swings (0 to 1). Written while you play; the Lizalfos use it from the next start."
+
+[[settings]]
+id = "spots"
+type = "text"
+label = "Smart Lizalfos places (auto)"
+default = ""
+maxLength = 4096
+restart = true
+help = "The Lizalfos placements seen so far, made smart from the next start. Written while you play; empty it to stop."
+
+[[settings]]
+id = "spots_mid"
+type = "text"
+label = "Smart Dodongo's Cavern Lizalfos places (auto)"
+default = ""
+maxLength = 4096
+restart = true
+help = "The miniboss Lizalfos placements seen so far, made smart from the next start. Written while you play; empty it to stop."

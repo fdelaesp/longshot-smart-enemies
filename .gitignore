@@ -1,0 +1,17 @@
+# Packages from mod pack, npm's folder, and the API's types (mod types writes them again).
+*.lsmod
+node_modules/
+types/
+# Never commit anything made from the game (docs/modding/tools.md).
+*.skeleton.gltf
+# Made from the player's own game by `mod types --game`: never commit (docs/modding/tools.md).
+longshot-components.d.ts
+longshot-components.json
+longshot-ainb-schema.txt
+package.json
+package-lock.json
+longshot-components*
+*ainb-schema*
+gamedata/
+*.ainb
+__pycache__/
