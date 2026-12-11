@@ -1,7 +1,7 @@
 #:schema https://longshot.magicbean.dev/schemas/mod.schema.json
 id = "fdelaesp/smartenemies"
 name = "Smart Enemies"
-version = "0.7.2"
+version = "0.7.3"
 api = "0.1"
 runtime = "js"
 entry = "src/main.ts"

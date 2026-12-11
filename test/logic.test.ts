@@ -7,7 +7,7 @@ import { type Arch, type Habits, type Remap, type Window, PER_MAP, TOTAL, addExt
   spotsText, stepArchetype, stepTier } from "../src/habits.ts";
 import { levelOf } from "../src/hud.ts";
 import { enqueue, runs, sayPicture, talkFrame } from "../src/say.ts";
-import { npcSpeaker, padStep, pickNpc } from "../src/gates.ts";
+import { ESCAPE_AFTER, escapeStep, pickMap, npcSpeaker, padStep, pickNpc } from "../src/gates.ts";
 import { ARMS, type Chain, type Move, choose, contextOf, newBandit, observe, predict, reward, vectors } from "../src/live.ts";
 
 // Seeded random numbers (mulberry32), so a failing tournament seed can be replayed.
@@ -334,6 +334,18 @@ export default {
     assert(sayPicture(pics, "en", "hint.well", true) === "say_en_hint.well.png", "a message drawn in the talk face");
     assert(sayPicture(pics, "en", "hint.well", false) === "", "a message with values: the menu font");
     assert(sayPicture(pics, "es", "hint.well", true) === "", "another language without its pictures: the menu font");
+  },
+  "shut boss: Navi takes Link out after the reminder and ESCAPE_AFTER seconds by it, never before": (_g, assert) => {
+    let r = { seconds: 0, go: false };
+    for (let i = 0; i < 100; i++) r = escapeStep(r.seconds, true, false);
+    assert(!r.go && r.seconds === 0, "no reminder yet: stays");
+    for (let i = 1; i < ESCAPE_AFTER; i++) { r = escapeStep(r.seconds, true, true); assert(!r.go, `not at ${i}`); }
+    r = escapeStep(r.seconds, true, true); assert(r.go, "out at ESCAPE_AFTER");
+    r = escapeStep(10, false, true); assert(!r.go && r.seconds === 0, "walked away: the count starts again");
+    const names = ["DesertColossus_Adult", "Graveyard_Child", "Graveyard_Adult", "SpiritTemple"];
+    assert(pickMap(names, "DesertColossus") === "DesertColossus_Adult", "a place by its age's name");
+    assert(pickMap(names, "SpiritTemple") === "SpiritTemple", "an exact name first");
+    assert(pickMap(names, "Nowhere") === null && pickMap(names, "") === null, "none: null");
   },
   "starts cleanly in play": async (game, assert) => {
     if (!game.isReal) game.enterMap("test-field").setPlayer({ life: 12, maxLife: 12 });

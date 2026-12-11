@@ -125,7 +125,10 @@ the game's own, so they are not in this repository: `tools/ui_textures.py` makes
 mod's `tex/` folder (the menu backgrounds, rule, slot and marks from `UI/Layout2Archive/Common...bntx.zs`, the titles
 drawn in the game's title font from `Font2/Scalable`). The same pictures give the warnings the game's own talk
 window (its swirl-ended glass and the speaker's name plate). Without them the page and the window keep the same
-layout in plain colours.
+layout in plain colours. The message text is drawn in the game's talk-window face (a message with numbers in it stays in the menu
+font). While a message shows, the game's HUD and its prompts are hidden as the game does while someone talks: that
+needs the optional permission `camera.write` (switch it on in the Mods tab; without it, a prompt such as "Talk" can
+show over the window).
 
 ```
 pip install zstandard texture2ddecoder pillow numpy

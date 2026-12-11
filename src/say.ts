@@ -104,7 +104,7 @@ const box = (m: Msg): ReturnType<typeof ui.h> => {
       words(m.who, m.speaker, true, 26, TALK.mark, TALK.mark))] : []),
     ui.h(ui.Box, { style: { flexGrow: 1, alignSelf: "stretch", flexDirection: "column", justifyContent: "center" } },
       words(m.key, m.text, m.plain, 34, TALK.ink, TALK.key)),
-    ui.h(ui.Text, { style: { font: "game", fontSize: 30, color: TALK.mark, ...bob } }, "▼"));
+    ui.h(ui.Text, { style: { font: "game", fontSize: 52, color: TALK.mark, margin: { top: -14 }, ...bob } }, "▼"));   // as wide as the game chevron
 };
 
 /** Navi's bubble as the game draws her hints ("This place feels creepy..."): a dusky grey-blue pill, a pale rim,

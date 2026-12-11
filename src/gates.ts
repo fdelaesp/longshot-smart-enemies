@@ -14,6 +14,7 @@ import player from "longshot/player";
 import log from "longshot/log";
 import files from "longshot/files";
 import input from "longshot/input";
+import world from "longshot/world";
 import { type Rule, has } from "longshot";
 
 const heldOk = (item: string): boolean | null => {
@@ -63,6 +64,20 @@ let probed = "";
 const heardHere = new Set<string>();   // test runs: each warning once a session (the harness save has heard them)
 let rule: Record<string, Rule | null> = {};
 let bounced: Record<string, boolean> = {};
+let stuck: Record<string, number> = {};   // seconds Link has stayed by a shut boss since its reminder
+
+/** A shut boss holds Link in its room: after the reminder, this many seconds by it and Navi takes him back to the
+ *  dungeon's entrance, so a hard gate can never lock a save in. Pure: tested. */
+export const ESCAPE_AFTER = 25;   // gatesTick runs every 60 game frames (main.ts): about a second each
+const ESCAPE_TO: Record<string, string> = { bongo: "Graveyard", nabooru: "DesertColossus" };
+let escaped = false;
+/** The destination map whose name starts with this place's (world.travel takes only those names). Pure: tested. */
+export const pickMap = (names: readonly string[], place: string): string | null =>
+  place ? names.find((n) => n === place) ?? names.find((n) => n.startsWith(place)) ?? null : null;   // Navi says why once Link has arrived (a message queued before the map change would be lost)
+export const escapeStep = (seconds: number, near: boolean, reminded: boolean): { seconds: number; go: boolean } => {
+  const n = reminded && near ? seconds + 1 : 0;
+  return { seconds: n >= ESCAPE_AFTER ? 0 : n, go: n >= ESCAPE_AFTER };
+};
 
 const load = (): void => {
   const v = storage.save.get(KEY);
@@ -227,6 +242,7 @@ const remember = (id: string): void => {
 /** Once a second: lift or put up each gate; the warnings: someone in town when Link walks up to them, Navi on
  *  the way into the dungeon (her reminder, or the first word if nobody told it). */
 export const gatesTick = (map: string, entered: boolean, debug = false): void => {
+  if (entered && escaped) { escaped = false; say("navi.escape", { speaker: "speaker.navi", seconds: 7 }); }
   const state: Record<string, boolean | null> = {};
   for (const g of GATES) {
     const ok = g.ok();
@@ -260,6 +276,26 @@ export const gatesTick = (map: string, entered: boolean, debug = false): void =>
     remember(w.id); heardHere.add(w.id);
     log.info(`smartenemies: ${who} warns ${w.id} in ${map}`);
   }
+  for (const g of GATES) {   // the way out of a shut boss's room
+    if (!rule[g.id] || !p) { stuck[g.id] = 0; continue; }
+    const near = actors.list({ type: g.target, near: { position: p, within: 40 }, limit: 1 }).length > 0;
+    const r = escapeStep(stuck[g.id] ?? 0, near, !!bounced[g.id]);
+    stuck[g.id] = r.seconds;
+    if (r.go) {   // out of the dungeon, by the place its hints are told; the dungeon's own entrance if that fails
+      escaped = true;
+      const inside = WARNINGS.find((w) => w.id === g.id)?.dungeon ?? "";
+      let names: string[] = [];
+      try { names = world.destinations().flatMap((d) => [d.child, d.adult]).filter((x): x is string => !!x); } catch { names = []; }
+      const go = (to: string | null, next?: () => void): void => {
+        if (!to) { next?.(); return; }
+        try {
+          world.travel(to).then((x) => { log.info(`smartenemies: escape from ${g.id} to ${to}: ${JSON.stringify(x)}`); if (!x.done) next?.(); },
+            (e) => { log.warn(`smartenemies: escape from ${g.id}: ${e}`); next?.(); });
+        } catch (e) { log.warn(`smartenemies: escape from ${g.id} to ${to}: ${e instanceof Error ? e.message : e}`); next?.(); }
+      };
+      go(pickMap(names, ESCAPE_TO[g.id] ?? ""), () => go(pickMap(names, inside)));
+    }
+  }
   lastState = state;
   if (win?.isMounted) win.update(page());
 };
@@ -281,7 +317,7 @@ export const gateBounce = (target: string): void => {
 };
 
 export const startGates = (): void => {
-  storage.save.loaded.on(() => { load(); bounced = {}; });
+  storage.save.loaded.on(() => { load(); bounced = {}; stuck = {}; });
   load();
   loadQuestTex();
   try {
