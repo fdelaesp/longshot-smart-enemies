@@ -24,7 +24,60 @@ import zstandard
 
 PACK = "Pack/AI.Global.Product.111.pack.zs"
 TREE = "AI/Enemy_Stalfos.action.root.ainb"
-REMAPS = {"Provoke": "ConsecutiveAttack"}  # command -> the command whose node it runs from now on
+TRAITS = ["turtle", "spam", "whiff", "ranged", "dodge", "counter", "spin", "jumpslash", "strafe"]  # as habits.ts
+SETTINGS = "fdelaesp~smartenemies+settings.json"
+
+
+def decode_style(text):
+    """The `style` setting's text as {trait: 0..1}; missing or bad parts are 0 (the same order as habits.ts)."""
+    parts = str(text or "").split("/")
+    out = {}
+    for i, k in enumerate(TRAITS):
+        try:
+            v = float(parts[i])
+        except (IndexError, ValueError):
+            v = 0.0
+        out[k] = min(1.0, max(0.0, v)) if v == v else 0.0
+    return out
+
+
+def remaps(h):
+    """{command: the command whose node it runs from now on}, one rule per learned pattern (as habits.ts remaps)."""
+    if h["counter"] >= 0.4:
+        out = {"Provoke": "BasicAttack"}              # a quick single swing against counter-attackers
+    elif h["turtle"] >= 0.35:
+        out = {"Provoke": "JumpAttack:Chance"}        # over the shield
+    else:
+        out = {"Provoke": "ConsecutiveAttack"}        # the triple attack
+    if h["turtle"] >= 0.6:
+        out["BasicAttack"] = "JumpAttack:Chance"
+    if h["dodge"] >= 0.35:
+        out["BackStep"] = "JumpAttack:Chance"         # leaps after sidehops and backflips instead of backing off
+    if (h["spam"] >= 0.55 and h["whiff"] >= 0.45) or h["spin"] >= 0.4 or h["jumpslash"] >= 0.4:
+        out["Wait:Chance"] = "BackStep"               # out of reach of mashing, spins and jump attacks
+    if h["ranged"] >= 0.35:
+        out["Strafe:Keep"] = "Run"                    # closes in on players who shoot from range
+    return out
+
+
+def find_style(roots):
+    """The `style` of the newest Smart Enemies settings file under roots, or None."""
+    import json
+    best = None
+    for r in roots:
+        for d, _, fs in os.walk(r):
+            if SETTINGS in fs:
+                f = os.path.join(d, SETTINGS)
+                if best is None or os.path.getmtime(f) > os.path.getmtime(best):
+                    best = f
+    if not best:
+        return None
+    try:
+        style = json.load(open(best, encoding="utf-8")).get("data", {}).get("style")
+    except (OSError, ValueError, AttributeError):
+        return None
+    print("learned style from", best)
+    return style
 
 
 def sarc_files(p):
@@ -45,8 +98,9 @@ def sarc_files(p):
     return out
 
 
-def remap(ainb):
-    """Re-points the commands of REMAPS in an AINB file; returns the new bytes."""
+def remap(ainb, plan):
+    """Re-points the commands of plan ({command: target command}) in an AINB file; returns the new bytes. Targets'
+    nodes are read before any change, so a plan never chains."""
     b = bytearray(ainb)
     if b[:4] != b"AIB ":
         raise SystemExit("the Stalfos tree is not an AINB file")
@@ -61,10 +115,11 @@ def remap(ainb):
         if not pool <= no < len(b) or end < 0:
             raise SystemExit("the Stalfos tree's command %d has a bad name" % i)
         cmds[b[no:end].decode("utf-8", "replace")] = at
-    for cmd, to in REMAPS.items():
+    orig = {c: struct.unpack_from("<H", b, at + 20)[0] for c, at in cmds.items()}
+    for cmd, to in plan.items():
         if cmd not in cmds or to not in cmds:
             raise SystemExit("the tree has no %s or %s command: a different game version?" % (cmd, to))
-        node = struct.unpack_from("<H", b, cmds[to] + 20)[0]
+        node = orig[to]
         if node >= nodes:
             raise SystemExit("%s's node %d is past the tree's %d nodes" % (to, node, nodes))
         print("%s: node %d -> %d (%s's)" % (cmd, struct.unpack_from("<H", b, cmds[cmd] + 20)[0], node, to))
@@ -74,9 +129,22 @@ def remap(ainb):
 
 def main():
     a = argparse.ArgumentParser()
-    a.add_argument("--dump", required=True, help="your game dump's romfs folder (it has Pack/ and Banc/)")
-    a.add_argument("--out", required=True, help="the local mod folder to write (romfs/ goes in it)")
+    a.add_argument("--dump", help="your game dump's romfs folder (it has Pack/ and Banc/)")
+    a.add_argument("--out", help="the local mod folder to write (romfs/ goes in it)")
+    a.add_argument("--check", action="store_true", help="only check the style rules (no dump, nothing written)")
+    a.add_argument("--style", help="a learned style text (Smart Enemies' `style` setting); default: found, or none")
     o = a.parse_args()
+    if o.check:
+        return _check()
+    if not o.dump or not o.out:
+        a.error("--dump and --out are needed (or --check)")
+    style = o.style
+    if style is None:
+        roots = [os.path.dirname(os.path.dirname(os.path.abspath(o.out)))]
+        roots += [os.path.join(os.environ[v], "Longshot") for v in ("APPDATA", "LOCALAPPDATA") if v in os.environ]
+        style = find_style([r for r in roots if os.path.isdir(r)])
+    plan = remaps(decode_style(style))
+    print("style:", style or "(none yet)", "->", plan)
 
     zd = zstandard.ZstdDecompressor().decompress(open(os.path.join(o.dump, "Pack/ZsDic.pack.zs"), "rb").read(),
                                                  max_output_size=1 << 26)
@@ -88,7 +156,7 @@ def main():
     if TREE not in files:
         raise SystemExit("%s has no %s" % (PACK, TREE))
     _, s, e = files[TREE]
-    new = remap(bytes(pack[s:e]))
+    new = remap(bytes(pack[s:e]), plan)
     # Same size: written in place; every other file of the pack stays byte for byte.
     if len(new) != e - s:
         raise SystemExit("size changed")
@@ -102,6 +170,19 @@ def main():
         f.write(out)
     os.replace(tmp, dst)  # never a half-written pack in the mod
     print("wrote", dst, len(out), "bytes")
+    return 0
+
+
+def _check():
+    """python stalfos_layer.py --check: the rules, without a dump."""
+    assert remaps(decode_style(None)) == {"Provoke": "ConsecutiveAttack"}
+    assert remaps(decode_style("0.40/0.30/0.40"))["Provoke"] == "JumpAttack:Chance"
+    assert remaps(decode_style("0.90/0/0/0/0/0.5"))["Provoke"] == "BasicAttack"
+    p = remaps(decode_style("0.9/0.9/0.9/0.9/0.9/0/0.9/0.9/0.9"))
+    assert p["BasicAttack"] == p["BackStep"] == "JumpAttack:Chance" and p["Wait:Chance"] == "BackStep"
+    assert p["Strafe:Keep"] == "Run"
+    assert decode_style("junk/nan")["turtle"] == 0.0
+    print("ok")
     return 0
 
 

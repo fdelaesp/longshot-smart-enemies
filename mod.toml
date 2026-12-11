@@ -1,12 +1,12 @@
 #:schema https://longshot.magicbean.dev/schemas/mod.schema.json
 id = "fdelaesp/smartenemies"
 name = "Smart Enemies"
-version = "0.1.0"
+version = "0.2.0"
 api = "0.1"
 runtime = "js"
 entry = "src/main.ts"
 content = "src/content.ts"
-description = "Enemies that learn how you fight: Lizalfos get a re-wired behaviour tree (no more cowering, a mix of attacks weighted by your habits: jump attacks over your shield, feints against button mashing)."
+description = "Enemies that learn how you fight (shield, mashing, ranged play, sidehops and backflips, counters, spin and jump attacks, strafing) and, at the next start, recompose the Lizalfos' behaviour tree against your style."
 license = "MIT"
 multiplayer = "all"
 permissions = ["state.read", "actors.read", "input.read", "storage", "content.add", "content.read"]
@@ -45,9 +45,9 @@ id = "style"
 type = "text"
 label = "Learned style (auto)"
 default = "0.20/0.30/0.40"
-maxLength = 32
+maxLength = 64
 restart = true
-help = "What the mod learned about you: shield, attack mashing, missed swings (0 to 1). Written while you play; the Lizalfos use it from the next start."
+help = "What the mod learned about you (0 to 1 each): shield, mashing, missed swings, ranged, dodges, counters, spins, jump attacks, strafing. Written while you play; the Lizalfos use it from the next start."
 
 [[settings]]
 id = "spots"

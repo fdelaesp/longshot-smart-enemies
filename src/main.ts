@@ -1,10 +1,12 @@
 // Smart Enemies: enemies that learn how you fight.
 //
-// While you play, the mod only reads: how much you block, mash attack and swing at nothing, while enemies are
-// near. That is kept per save slot and fades over ~3 minutes of fighting. At each learning step the style goes
-// into the `style` setting, and every Lizalfos placement of a map you enter into `spots` / `spots_mid`; at the next start the
-// content module (src/content.ts) builds the smart Lizalfos with attack remaps picked from that style and swaps those
-// placements to it. Nothing is moved, spawned, removed or damaged at run time.
+// While you play, the mod only reads: how much you block, mash attack and swing at nothing; how often you shoot from
+// range, sidehop or backflip, answer a block with a hit, charge spin attacks, jump-attack and strafe while
+// Z-targeting. That is kept per save slot and fades over ~3 minutes of fighting. At each learning step the style goes
+// into the `style` setting, and every Lizalfos placement of a map you enter into `spots` / `spots_mid`; at the next
+// start the content module (src/content.ts) recomposes the smart Lizalfos' tree from that style and swaps those
+// placements to it. Nothing is moved, spawned, removed or damaged at run time: the game builds its actors once, at
+// start, so a tree cannot change mid-play.
 //
 // (Pushing enemies around at run time was tried and dropped: the game's own AI and root motion undo position and
 // velocity writes, so only ~9% of a push held.)
@@ -18,12 +20,16 @@ import storage from "longshot/storage";
 import settings from "longshot/settings";
 import content from "longshot/content";
 import log from "longshot/log";
-import { type Habits, type Window, KINDS, addSpots, encodeStyle, fresh, fromStored, learn, parseSpots, pickAttackButton, spotsText } from "./habits.ts";
+import { type Habits, KINDS, addSpots, emptyWindow, encodeStyle, fresh, fromStored, learn, parseSpots, pickAttackButton, spotsText } from "./habits.ts";
 
 const THINK_EVERY = 6;        // frames between looks at the fight (10 a second at 60 fps)
 const FIGHT_RANGE = 10;       // metres: an enemy this near means Link is fighting
 const WHIFF_FRAMES = 24;      // a swing with no hit dealt within this many frames is a whiff
 const LEARN_EVERY = 20;       // seconds of fighting between learning steps
+const COUNTER_FRAMES = 45;    // a hit this soon after a block answers it
+const SPIN_FRAMES = 40;       // the attack button held this long, then let go, is a charged spin attack
+const STICK = 0.5;            // stick deflection that counts as pushed
+const RANGED = new Set(["arrow", "slingshotBullet", "bomb", "hookshot", "boomerang"]);
 const SAVE_KEY = "habits.v1";
 
 let habits: Habits = fresh();
@@ -33,7 +39,12 @@ let hitSince = false;
 const pressedAt: Record<string, number> = { a: -1e9, b: -1e9, x: -1e9, y: -1e9 };
 const votes: Record<string, number> = {};
 let prevButtons: Record<string, boolean> = {};
-let win: Window = { seconds: 0, blocks: 0, presses: 0, whiffs: 0 };
+let win = emptyWindow();
+let lastBlock = -1e9;         // frame of the last block not yet answered
+let attackHeldFrom = -1;      // frame the attack button went down, while it is held
+let targeting = false;        // Z-target (ZL or L) held
+let stickX = 0;
+let fighting = false;         // an enemy within FIGHT_RANGE at the last look: only then is anything counted
 let errors: number[] = [];
 let off = false;
 let lastStats = 0;
@@ -90,8 +101,10 @@ const think = (): void => {
   const p = player.state();
   if (!p?.position) return;
   const near = actors.list({ typePrefix: "Enemy_", near: { position: p.position, within: FIGHT_RANGE }, limit: 1 });
-  if (!near.length) return;
+  fighting = near.length > 0;
+  if (!fighting) return;
   win.seconds += THINK_EVERY / 60;
+  if (targeting && Math.abs(stickX) > STICK) win.strafeSeconds += THINK_EVERY / 60;
   if (win.seconds < LEARN_EVERY) return;
   if (learning()) {
     habits = learn(habits, win);
@@ -99,21 +112,39 @@ const think = (): void => {
     saveHabits();
     if (debug()) log.info(`smartenemies: learned ${JSON.stringify(habits)}`);
   }
-  win = { seconds: 0, blocks: 0, presses: 0, whiffs: 0 };
+  win = emptyWindow();
 };
 
 const watchPad = (): void => {
   const pad = input.pad.state();
   if (!pad.connected) return;
   const b = pad.buttons as unknown as Record<string, boolean>;
+  targeting = !!(b.zl || b.l);
+  stickX = pad.left.x;
+  if (!fighting) {             // out of a fight: keep the pad's state, count nothing
+    prevButtons = { a: b.a, b: b.b, x: b.x, y: b.y };
+    attackHeldFrom = -1;
+    pendingWhiff = -1;
+    return;
+  }
+  const atk = habits.attackButton;
   for (const k of ["a", "b", "x", "y"]) {
     if (b[k] && !prevButtons[k]) {
       pressedAt[k] = frame;
-      if (k === habits.attackButton) {
+      if (k === atk) {
         win.presses++;
+        attackHeldFrom = frame;
         if (pendingWhiff < 0) { pendingWhiff = frame; hitSince = false; }
+      } else if (k === "a" && targeting) {
+        // Jump while Z-targeting: stick sideways or back is a sidehop or backflip, forward or still a jump attack.
+        if (Math.abs(pad.left.x) > STICK || pad.left.y < -STICK) win.dodges++;
+        else win.jumpslashes++;
       }
     }
+  }
+  if (!b[atk] && prevButtons[atk] && attackHeldFrom >= 0) {
+    if (frame - attackHeldFrom >= SPIN_FRAMES) win.spins++;
+    attackHeldFrom = -1;
   }
   prevButtons = { a: b.a, b: b.b, x: b.x, y: b.y };
   if (pendingWhiff >= 0 && frame - pendingWhiff >= WHIFF_FRAMES) {
@@ -128,12 +159,16 @@ guard("start", () => {
   loadHabits();
 
   actors.guarded.on((e) => guard("guarded", () => {
-    if (e.type === "Player" && !e.nayrusLove) win.blocks++;
+    if (fighting && e.type === "Player" && !e.nayrusLove) { win.blocks++; lastBlock = frame; }
   }));
 
   actors.damaged.on((e) => guard("damaged", () => {
     if (e.sourceKind !== "player" || e.type === "Player") return;
     hitSince = true;
+    if (!fighting) return;
+    win.hits++;
+    if (e.damageType && RANGED.has(e.damageType)) win.rangedHits++;
+    if (frame - lastBlock <= COUNTER_FRAMES) { win.counters++; lastBlock = -1e9; }   // one counter per block
     for (const k of ["a", "b", "x", "y"]) if (frame - pressedAt[k] <= 20) votes[k] = (votes[k] ?? 0) + 1;
   }));
 
