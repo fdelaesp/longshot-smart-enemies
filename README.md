@@ -73,11 +73,23 @@ Permissions: read the game state, actors and pad (`state.read`, `actors.read`, `
 enemies' animation speed (`actors.animate`) and **damage rules (`state.write`)**: v0.3 asks for these last two, new;
 turning **Adapt while I play** off stops both from being used.
 
-## Not in this release: the Nemesis
+## Nemesis: Rhasgar the Scaled (separate mod, host only)
 
-A second, host-only mod (Rhasgar the Scaled, a Lizalfos that hunts you in the open field, grows with your wins and
-pays the first win in each map) was built and its rules unit-tested, but in the game it is taken away a few seconds
-after it appears (the game reports "play stopped" without a map change), so it is held back until that is fixed.
+`nemesis-0.3.0.lsmod`, attached to the [v0.3.0 release](https://github.com/fdelaesp/longshot-smart-enemies/releases/tag/v0.3.0)
+(source included), is a second mod, **Smart Enemies: Nemesis** (`fdelaesp/nemesis`). In an open-field map, after 3
+maps or more and 5 kills or more since he last came, there is a 35% chance that Rhasgar, a Lizalfos whose tree presses
+its advantage, shows up 7 m from you, on dry ground you can see. Each win makes him tougher (your hits on him
+x1/(1+0.25 per level), his on you x1+0.15 per level), heals you fully and gives 300 s of hits at 0.75x; the first win
+in each map also pays rupees (held to your wallet). Each loss makes him weaker and keeps him out of that map. He
+leaves if you run more than 40 m off for 3 minutes, or with the map (a knock-back through an exit takes him away
+too). No keys, items, flags or story rewards. It is host only because spawning is not available in a co-op room
+yet; Smart Enemies itself stays co-op. While he is out, his damage rules apply to every Lizalfos (open fields have
+none of their own). **Always (test)** makes him appear in every field map. Permissions: `state.read`,
+`state.write`, `actors.read`, `actors.spawn`, `storage`, `content.add`, `ui.hud`.
+
+Tested in the game: he appeared on dry ground, fought (turning, circling, attacking), was beaten, died as the game's
+own Lizalfos do, and the first win paid 50 rupees, levelled him up and lowered the next hits (4 to 3). Not tested:
+a loss, a second appearance, his higher levels.
 
 ## Optional: Smart Stalfos (built on your PC)
 
