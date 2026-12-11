@@ -28,13 +28,15 @@ steps, 40 s of fighting, so it does not flicker) and your **skill tier** (0 to 2
 **What changes while you play.** Every 10 s of fighting, the smart enemies' attack speed changes (0.9x, 1.1x, 1.3x or
 1.5x): an order-2 Markov chain guesses your next move from your last two (attack, whiff, shield, dodge, jump attack,
 spin, ranged hit), and a discounted Thompson-sampling bandit, one per guess, learns which speed lands hits on you.
-At skill tier 1 and 2, Lizalfos and Dinolfos hit you 1.25x and 1.5x as hard (all of them: the copies keep the
+At skill tier 1 and 2, the smart kinds (Lizalfos, Dinolfos, Wolfos, club Moblins; not the ReDead, whose grab has no source a rule can see) hit you 1.25x and 1.5x as hard (all of them: the copies keep the
 game's type name, which is what damage rules see).
 
-**What changes at the next start.** The **Lizalfos** (Spirit Temple), the **Dinolfos** and the **Lizalfos miniboss pair** (Dodongo's Cavern) get their
+**What changes at the next start.** The **Lizalfos** (Spirit Temple), the **Dinolfos**, the **Lizalfos miniboss pair**
+(Dodongo's Cavern) and, since v0.4.0, the **Wolfos**, the **club Moblin** and the **ReDead** get their
 own copy of the game's behaviour tree, recomposed from those habits: each rule re-points one command at a node the
 tree already has. The miniboss pair gets only the first three rules (cowering, taunt, basic attack) until a fight
-with it has been tested.
+with it has been tested. The Wolfos, Moblin and ReDead trees have no cowering, taunt or hop: they get the rules for
+backing off, circling and walking (and the Wolfos its basic attack: against heavy shields it jumps behind you).
 
 | Your habit | Their tree |
 |---|---|
@@ -55,7 +57,7 @@ placed as the game's own enemies are, so they work in co-op and come back as the
 
 **When.** The game builds its actors once, while it starts, so a tree cannot change while you play: the mod learns
 during play, and the recomposed trees and the extra enemies take effect at the **next start**. The first time you
-enter a map with Lizalfos or Dinolfos, or an open-field map, the mod notes the placements; from the next start
+enter a map with one of the smart kinds, or an open-field map, the mod notes the placements; from the next start
 those are the smart ones. While you play it only changes animation speed and damage (rules): nothing is moved,
 spawned or removed.
 
@@ -75,7 +77,7 @@ turning **Adapt while I play** off stops both from being used.
 
 ## Nemesis: Rhasgar the Scaled (separate mod, host only)
 
-`nemesis-0.3.0.lsmod`, attached to the [v0.3.0 release](https://github.com/fdelaesp/longshot-smart-enemies/releases/tag/v0.3.0)
+`nemesis-0.4.0.lsmod`, attached to the [v0.4.0 release](https://github.com/fdelaesp/longshot-smart-enemies/releases/tag/v0.4.0)
 (source included), is a second mod, **Smart Enemies: Nemesis** (`fdelaesp/nemesis`). In an open-field map, after 3
 maps or more and 5 kills or more since he last came, there is a 35% chance that Rhasgar, a Lizalfos whose tree presses
 its advantage, shows up 7 m from you, on dry ground you can see. Each win makes him tougher (your hits on him
@@ -88,8 +90,10 @@ none of their own). **Always (test)** makes him appear in every field map. Permi
 `state.write`, `actors.read`, `actors.spawn`, `storage`, `content.add`, `ui.hud`.
 
 Tested in the game: he appeared on dry ground, fought (turning, circling, attacking), was beaten, died as the game's
-own Lizalfos do, and the first win paid 50 rupees, levelled him up and lowered the next hits (4 to 3). Not tested:
-a loss, a second appearance, his higher levels.
+own Lizalfos do, and the first win paid 50 rupees, levelled him up and lowered the next hits (4 to 3). With
+**Always (test)** he came back after each win: three wins in a row, levels 0 to 3, each time tougher (the same hits
+took 3, then 3, then 4 to bring him down), paid only the first time. When he beat Link, he left and the loss was
+recorded. Not tested: his effect on a loss at a level above 0, his return being barred from a map he won in.
 
 ## Optional: Smart Stalfos (built on your PC)
 
@@ -122,7 +126,7 @@ Add it as a local mod in the profile's `profile.json`: `{"id": "local/SmartStalf
 | Adapt while I play | on | The live speed and damage changes. |
 | More enemies when I'm good | on | The extra open-field enemies (next start). |
 | Open-field enemies seen (auto) | empty | Field enemies noted for copying. Empty it to stop. |
-| Smart Dinolfos places (auto) | empty | Dinolfos placements seen so far. |
+| Smart Dinolfos / Wolfos / club Moblin / ReDead places (auto) | empty | Their placements seen so far. |
 | Smart Lizalfos places (auto) | empty | Lizalfos placements seen so far. Empty it to stop swapping them. |
 | Smart Dodongo's Cavern Lizalfos places (auto) | empty | The same for the miniboss Lizalfos. |
 | Debug log | off | What the mod does, in the mod's log every 10 seconds. |
@@ -146,8 +150,17 @@ Add it as a local mod in the profile's `profile.json`: `{"id": "local/SmartStalf
     separates those profiles, not that it reads real players right); an extra Tektite placed 2 m beside Hyrule
     Field's own, fighting and dying like the game's; tier 2 placing two; three smart Dinolfos with every rule on for
     about two minutes, no crash.
-- Not yet watched: an extra enemy coming back when you return to its map; the extra enemies in maps other than
-  Hyrule Field; a fight with the Dodongo's Cavern miniboss (it only appears with its room's event; spawned
+  - v0.4.0: smart Wolfos, club Moblins and ReDeads, three of each spawned beside child Link in Hyrule Field with every
+    rule on: no crash; the Wolfos circled, taunted and ran, the club Moblins attacked and hit, the ReDeads walked up
+    and grabbed (25 grabs; the game's own ReDead, spawned the same way, stayed crouched). One run with every kind at
+    once (Lizalfos, Dinolfos, Wolfos, club Moblin, ReDead, Smart Stalfos), the Nemesis and two extra Tektites at
+    tier 2: no crash. Tier 2 damage seen: a club Moblin's hit went from 8 to 12 once the rule was on. Extra Tektites
+    killed, then Link sent to Kokiri Forest and back: all eight Tektites, both extras among them, were back.
+  - Tried and left out: the spear Moblin (stands waiting), the silver Iron Knuckle (stays seated) and the Stalchild
+    (digs back in) never fought when spawned in the test field, smart or the game's own, so their rules could not be
+    watched; the Octorok shoots from water and has no melee to re-point.
+- Not yet watched: tier 1 damage (tested offline only); the extra enemies in maps other than Hyrule Field (the other
+  open fields the test harness reaches, Zora's River as child and adult, have none of the copyable kinds); a fight with the Dodongo's Cavern miniboss (it only appears with its room's event; spawned
   elsewhere, even the unchanged one crashes the game) or with the Spirit Temple Lizalfos; the step-jump rule
   (dodges) and the back-off rule (mashing, spins, jump attacks) ran without a crash but were not seen triggering;
   the learned habits from a real player's pad (the test runs drive the pad by script). If you meet a problem, turn **Smart Lizalfos** off (next start) and open an issue.
@@ -157,7 +170,7 @@ Add it as a local mod in the profile's `profile.json`: `{"id": "local/SmartStalf
   which button lands hits). A remapped pad can blur dodges, jump attacks and strafing.
 - Other enemies: Stalfos' trees live in a shared pack Longshot's API cannot copy; `changeActor` on the Lizalfos is
   refused by Longshot 4.1.0, hence the copy-and-swap. More kinds (Dinolfos, Wolfos, Moblin, ReDead...) need their
-  own crash-tested remaps first. Dinolfos are in since v0.3.0.
+  own crash-tested remaps first. Dinolfos are in since v0.3.0; Wolfos, club Moblins and ReDeads since v0.4.0.
 - Pushing enemies around at run time was tried and dropped: the game's AI and root motion undo it.
 
 ## Develop

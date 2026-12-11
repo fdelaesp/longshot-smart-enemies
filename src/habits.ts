@@ -146,6 +146,18 @@ export const KINDS = [
   // Its own tree, with the Lizalfos' modules: normal attack = BasicAttack, jump attack = BasicAttack:Fast, Run.
   { actor: "Enemy_Dinolfos", copy: "DinoSmart", spots: "spots_dino", tree: "AI/Enemy_Dinolfos.action.root.ainb",
     nodes: { normal: 10, jump: 11, run: 46 }, only: null },
+  // v0.4: other enemies with their own action trees. Only the shared movement commands (and BasicAttack where the
+  // tree has a second attack) are re-pointed, at nodes read from each tree: jump = the tree's other attack or leap.
+  { actor: "Enemy_Wolfos", copy: "WolfSmart", spots: "spots_wolf", tree: "AI/Enemy_Wolfos.action.root.ainb",
+    nodes: { normal: 3, jump: 18, run: 14 }, only: ["BasicAttack", "StepJump", "WalkBackwards", "Strafe", "Walk"] }, // jump = Jump:ToBehind
+  { actor: "Enemy_Moblin_Club", copy: "ClubSmart", spots: "spots_club", tree: "AI/Enemy_Moblin_Club.action.root.ainb",
+    nodes: { normal: 0, jump: 0, run: 7 }, only: ["WalkBackwards", "Strafe", "Walk"] },
+  { actor: "Enemy_ReDead", copy: "ReDeadSmart", spots: "spots_redead", tree: "AI/Enemy_ReDead.action.root.ainb",
+    // noDamageRule: its grab hurts Link with no source (seen in game: null/null), so a rule by owner never matches.
+    nodes: { normal: 0, jump: 0, run: 39 }, only: ["WalkBackwards", "Strafe", "Walk"], noDamageRule: true },
+  // Tried and left out (2026-12-11, smart copy and the game's own spawned in Hyrule Field, poked): the spear Moblin
+  // (stands waiting), the silver Iron Knuckle (stays seated) and the Stalchild (digs back in) never fight there,
+  // smart or not, so their remaps could not be watched; the Octorok (shoots from water) has no melee to re-point.
 ] as const;
 
 /** The learned style as a setting's text: the TRAITS, two decimals each, then the label and tier (`T1`), "/"

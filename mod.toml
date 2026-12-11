@@ -1,7 +1,7 @@
 #:schema https://longshot.magicbean.dev/schemas/mod.schema.json
 id = "fdelaesp/smartenemies"
 name = "Smart Enemies"
-version = "0.3.0"
+version = "0.4.0"
 api = "0.1"
 runtime = "js"
 entry = "src/main.ts"
@@ -76,6 +76,33 @@ default = ""
 maxLength = 4096
 restart = true
 help = "The Dinolfos placements seen so far, made smart from the next start. Written while you play; empty it to stop."
+
+[[settings]]
+id = "spots_wolf"
+type = "text"
+label = "Smart Wolfos places (auto)"
+default = ""
+maxLength = 4096
+restart = true
+help = "The Wolfos placements seen so far, made smart from the next start. Written while you play; empty it to stop."
+
+[[settings]]
+id = "spots_club"
+type = "text"
+label = "Smart club Moblin places (auto)"
+default = ""
+maxLength = 4096
+restart = true
+help = "The club Moblin placements seen so far, made smart from the next start. Written while you play; empty it to stop."
+
+[[settings]]
+id = "spots_redead"
+type = "text"
+label = "Smart ReDead places (auto)"
+default = ""
+maxLength = 4096
+restart = true
+help = "The ReDead placements seen so far, made smart from the next start. Written while you play; empty it to stop."
 
 [[settings]]
 id = "live"

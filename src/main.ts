@@ -19,7 +19,7 @@ import content from "longshot/content";
 import log from "longshot/log";
 import rules from "longshot/rules";
 import type { Rule } from "longshot";
-import { type Habits, KINDS, addExtras, isOpenField, addSpots, emptyWindow, encodeStyle, extrasText, fresh, fromStored, learn, parseExtras,
+import { type Habits, KINDS, addExtras, isOpenField, addSpots, emptyWindow, encodeStyle, extrasText, fresh, fromStored, decodeStyle, learn, parseExtras,
   parseSpots, pickAttackButton, spotsText, stepArchetype, stepTier } from "./habits.ts";
 import { ARMS, type Chain, DAMAGE_BY_TIER, type Move, choose, contextOf, newBandit, observe, predict, reward } from "./live.ts";
 
@@ -36,7 +36,7 @@ const ITEM = new Set(["bomb", "hammer", "fire"]);
 const LIVE_EVERY = 600;       // frames between the live bandit's picks (10 s)
 // The smart copies' actor files (the content module's `content.actor` names them from the mod's id).
 // ponytail: written out, not passed: the content module cannot hand values to this one. Check the log if the id changes.
-const SMART_FILES = ["Enemy_M0ff06b13_LizSmart", "Enemy_M0ff06b13_MidLizSmart", "Enemy_M0ff06b13_DinoSmart"];
+const SMART_FILES = KINDS.map((k) => `Enemy_M0ff06b13_${k.copy}`);
 const SAVE_KEY = "habits.v1";
 
 let habits: Habits = fresh();
@@ -63,11 +63,11 @@ const bandit = newBandit();
 let arm = -1, armCtx = 0, liveFight = 0, hurtSince = false;
 let damageRules: Rule[] = [], damageTier = -1;
 
-const get = (id: "smart" | "learn" | "debug" | "style" | "spots" | "spots_mid" | "spots_dino" | "live" | "scaling" | "extras"): unknown => {
-  try { return settings.get(id); } catch { return null; }
+const get = (id: string): unknown => {   // ponytail: any id: the KINDS name their own spots settings
+  try { return settings.get(id as Parameters<typeof settings.get>[0]); } catch { return null; }
 };
 const learning = (): boolean => get("smart") !== false && get("learn") !== false;
-const debug = (): boolean => get("debug") === true;
+const debug = (): boolean => get("debug") === true || get("debug") === 1;
 
 const guard = (what: string, fn: () => void): void => {
   if (off) return;
@@ -84,7 +84,9 @@ const guard = (what: string, fn: () => void): void => {
 };
 
 const loadHabits = (): void => guard("load", () => {
-  habits = fromStored(storage.save.get(SAVE_KEY));
+  const stored = storage.save.get(SAVE_KEY);
+  // ponytail: debug only, so a test run starts at the style setting's tier (no save holds habits there).
+  habits = stored == null && debug() ? decodeStyle(get("style")) : fromStored(stored);
   if (debug()) log.info(`smartenemies: habits ${JSON.stringify(habits)}`);
 });
 
@@ -114,7 +116,7 @@ const liveStep = (): void => {
   const ok = actors.setAnimationRules(SMART_FILES.map((file) => ({ file, rate: ARMS[arm] })));
   if (habits.tier !== damageTier) {
     for (const r of damageRules) r.remove();
-    damageRules = ["Enemy_Lizalfos", "Enemy_MiddleBoss_Lizalfos", "Enemy_Dinolfos"].map((owner) =>
+    damageRules = KINDS.filter((k) => !("noDamageRule" in k)).map((k) => k.actor as string).map((owner) =>
       rules.damageTaken.add({ scale: DAMAGE_BY_TIER[habits.tier], where: { source: { owner } } }));
     damageTier = habits.tier;
   }
@@ -132,7 +134,7 @@ const scanMap = (map: string): void => {
       const extras = parseExtras(get("extras"));
       if (addExtras(extras, list)) {
         settings.set("extras", extrasText(extras));
-        log.info(`smartenemies: field enemies of ${map} noted for skilled play`);
+        log.info(`smartenemies: field enemies of ${map} noted for skilled play${debug() ? `: ${extrasText(extras)}` : ""}`);
       }
     }), (e) => log.warn(`smartenemies: placements of ${map}: ${e instanceof Error ? e.message : String(e)}`));
   }
