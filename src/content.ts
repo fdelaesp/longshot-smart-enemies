@@ -6,12 +6,13 @@
 import content from "longshot/content";
 import settings from "longshot/settings";
 import log from "longshot/log";
-import { KINDS, decodeStyle, parseSpots, remaps } from "./habits.ts";
+import { KINDS, decodeStyle, parseExtras, parseSpots, planExtras, remaps } from "./habits.ts";
 
 const on = (() => { try { return settings.get("smart") !== false; } catch { return true; } })();
 
 if (on) {
-  const all = remaps(decodeStyle(settings.get("style")));
+  const style = decodeStyle(settings.get("style"));
+  const all = remaps(style);
   for (const k of KINDS) {
     const only: readonly string[] | null = k.only;
     const r = only ? all.filter((m) => only.includes(m.command)) : all;
@@ -33,4 +34,19 @@ if (on) {
       log.warn(`smartenemies: content: ${k.actor} not changed: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
+}
+
+// Skilled players (tier 1 or 2) meet 1 or 2 more of an open-field map's own enemies, placed beside them: placed as the
+// game's own are, so they survive map changes, come back as the game's do and work in co-op.
+if (on && (() => { try { return settings.get("scaling") !== false; } catch { return true; } })()) {
+  const tier = decodeStyle(settings.get("style")).tier;
+  const plan = planExtras(parseExtras(settings.get("extras")), tier);
+  plan.forEach((e, i) => {
+    try {
+      content.place({ id: `extra${i}`, map: e.map, actor: e.actor, position: e.pos, age: e.age });
+    } catch (err) {
+      log.warn(`smartenemies: content: extra ${e.actor} in ${e.map} not placed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  });
+  if (plan.length) log.info(`smartenemies: content: ${plan.length} extra enemies (tier ${tier}): ${plan.map((e) => `${e.actor}@${e.map}`).join(" ")}`);
 }

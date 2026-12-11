@@ -2,7 +2,50 @@
 // the content module reads are pure functions, so they are checked directly; the last test checks the mod starts cleanly.
 
 import type { Tests } from "longshot/testing";
-import { type Remap, addSpots, emptyWindow, remaps, decodeStyle, encodeStyle, fresh, fromStored, learn, parseSpots, pickAttackButton, spotsText } from "../src/habits.ts";
+import { type Arch, type Habits, type Remap, type Window, PER_MAP, TOTAL, addExtras, addSpots, emptyWindow, extrasText, mapOfFile,
+  parseExtras, planExtras, remaps, decodeStyle, encodeStyle, fresh, fromStored, learn, parseSpots, pickAttackButton,
+  spotsText, stepArchetype, stepTier } from "../src/habits.ts";
+import { ARMS, type Chain, type Move, choose, contextOf, newBandit, observe, predict, reward } from "../src/live.ts";
+
+// Seeded random numbers (mulberry32), so a failing tournament seed can be replayed.
+const rng = (seed: number) => () => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+
+// Tournament bots: one fight window (20 s) of counts per play style, each count scaled by +-30% noise.
+type Bot = Partial<Window>;
+const BOTS: Record<string, Bot> = {
+  T: { blocks: 12, presses: 4, whiffs: 1, hits: 3, counters: 1, closeSeconds: 8 },
+  M: { presses: 40, whiffs: 28, hits: 6, closeSeconds: 14 },
+  S: { spins: 4, presses: 8, whiffs: 3, hits: 5, closeSeconds: 10 },
+  J: { jumpslashes: 6, presses: 6, whiffs: 2, hits: 5, closeSeconds: 16 },
+  D: { strafeSeconds: 14, dodges: 4, blocks: 5, counters: 4, presses: 8, whiffs: 2, hits: 5, closeSeconds: 6 },
+  R: { hits: 6, rangedHits: 5, presses: 2, whiffs: 1, closeSeconds: 1 },
+  B: { hits: 5, itemHits: 4, presses: 4, whiffs: 1, closeSeconds: 4 },
+  A: { hits: 2, presses: 3, whiffs: 1, closeSeconds: 1 },
+};
+const windowOf = (b: Bot, r: () => number): Window => {
+  const w: Window = { ...emptyWindow(), kills: 0.6, hurts: 1.5 };
+  for (const [k, v] of Object.entries(b)) (w as Record<string, number>)[k] = v as number;
+  for (const k of Object.keys(w) as (keyof Window)[]) if (k !== "seconds") (w as Record<string, number>)[k] = (w[k] ?? 0) * (0.7 + 0.6 * r());
+  w.seconds = 20;
+  if ((w.rangedHits ?? 0) > (w.hits ?? 0)) w.rangedHits = w.hits;
+  if ((w.itemHits ?? 0) > (w.hits ?? 0)) w.itemHits = w.hits;
+  if (w.whiffs > w.presses) w.whiffs = w.presses;
+  return w;
+};
+const play = (bots: Bot[], r: () => number): Habits => {
+  let h = fresh();
+  for (const b of bots) {
+    const w = windowOf(b, r);
+    h = stepArchetype(stepTier(learn(h, w)), (w.hits ?? 0) + (w.kills ?? 0) > 0);
+  }
+  return h;
+};
+const times = <T>(n: number, x: T): T[] => Array.from({ length: n }, () => x);
 
 export default {
   "damaged or foreign stored data falls back to defaults": (_g, assert) => {
@@ -37,10 +80,15 @@ export default {
 
   "style text round-trips, old short text still reads, damaged text falls back": (_g, assert) => {
     const h = { ...fresh(), turtle: 0.7, spam: 0.05, whiff: 1, dodge: 0.5 };
-    assert.equal(encodeStyle(h), "0.70/0.05/1.00/0.00/0.50/0.00/0.00/0.00/0.00");
-    const back = decodeStyle(encodeStyle(h));
+    assert.equal(encodeStyle(h), "0.70/0.05/1.00/0.00/0.50/0.00/0.00/0.00/0.00/0.00/0.00/0.00/0.00/N0");
+    const back = decodeStyle(encodeStyle({ ...h, kill: 0.8, arch: "R", tier: 2 }));
     assert.equal(back.turtle, 0.7);
     assert.equal(back.dodge, 0.5);
+    assert.equal(back.kill, 0.8);
+    assert.equal(back.arch, "R");
+    assert.equal(back.tier, 2);
+    assert.ok(encodeStyle({ ...h, arch: "R", tier: 2 }).length <= 96, "fits the setting");
+    assert.equal(decodeStyle("0.90/0.29/0.57/0.00/0.00/0.00/0.00/0.00/0.00").turtle, 0.9, "v0.2 text reads");
     const old = decodeStyle("0.90/0.29/0.57");
     assert.equal(old.turtle, 0.9);
     assert.equal(old.ranged, 0);
@@ -93,6 +141,125 @@ export default {
     assert.equal(spotsText(s), `${f}:00000000000000aa+00000000000000cc`);
     assert.ok(!addSpots(s, [{ file: f, id: "00000000000000dd" }], 20), "over the cap");
     assert.equal(spotsText(s), `${f}:00000000000000aa+00000000000000cc`);
+  },
+
+  "hunger games: each play style is labelled right in at least 9 of 10 seeds": (_g, assert) => {
+    for (const [label, bot] of Object.entries(BOTS)) {
+      let ok = 0;
+      const got: string[] = [];
+      for (let seed = 1; seed <= 10; seed++) {
+        const h = play(times(30, bot), rng(seed * 97 + label.charCodeAt(0)));
+        got.push(h.arch);
+        if (h.arch === label) ok++;
+      }
+      assert.ok(ok >= 9, `${label}: ${got.join("")}`);
+    }
+  },
+
+  "hunger games: a player who changes style is relabelled, and the label does not flicker": (_g, assert) => {
+    let ok = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const r = rng(seed);
+      let h = fresh();
+      let changes = 0;
+      for (const b of [...times(15, BOTS.T), ...times(15, BOTS.R)]) {
+        const w = windowOf(b, r);
+        const was = h.arch;
+        h = stepArchetype(stepTier(learn(h, w)), true);
+        if (h.arch !== was) changes++;
+      }
+      if (h.arch === "R" && changes <= 3) ok++;
+    }
+    assert.ok(ok >= 9, `${ok}/10`);
+  },
+
+  "hunger games: an expert reaches tier 2, a novice stays at 0, nobody moves before 300 s": (_g, assert) => {
+    let expert = 0, novice = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const r = rng(seed);
+      let e = fresh(), n = fresh();
+      for (let i = 0; i < 30; i++) {
+        const we = { ...windowOf(BOTS.D, r), kills: 3 * (0.7 + 0.6 * r()), hurts: 0.25 * (0.7 + 0.6 * r()) };
+        e = stepTier(learn(e, we));
+        if (i < 14) assert.equal(e.tier, 0, "no tier before 300 s");
+        n = stepTier(learn(n, { ...windowOf(BOTS.M, r), kills: 0.3, hurts: 4 }));
+      }
+      if (e.tier === 2) expert++;
+      if (n.tier === 0) novice++;
+    }
+    assert.ok(expert >= 9 && novice >= 9, `expert ${expert} novice ${novice}`);
+  },
+
+  "tier has hysteresis: it drops only 0.05 below where it rose": (_g, assert) => {
+    const at = (kill: number, tier: 0 | 1 | 2) => stepTier({ ...fresh(), seconds: 400, kill, hurt: 0, tier }).tier;
+    assert.equal(at(0.66, 0), 2);
+    assert.equal(at(0.62, 2), 2);
+    assert.equal(at(0.58, 2), 1);
+    assert.equal(at(0.47, 1), 1);
+    assert.equal(at(0.47, 0), 0);
+    assert.equal(at(0.4, 1), 0);
+  },
+
+  "the label needs a 0.10 lead two steps in a row": (_g, assert) => {
+    const ranged: Habits = { ...fresh(), ranged: 0.9, close: 0, spam: 0.2 };
+    const one = stepArchetype(ranged);
+    assert.equal(one.arch, "N");
+    assert.equal(one.challenger, "R");
+    assert.equal(stepArchetype(one).arch, "R");
+    const tie: Habits = { ...fresh(), arch: "T", turtle: 0.5, counter: 0, ranged: 0.55, close: 0 } as Habits;
+    assert.equal(stepArchetype(stepArchetype(tie)).arch, "T", "a lead under 0.10 changes nothing");
+    const other: Arch = "S";
+    assert.equal(stepArchetype({ ...one, challenger: other, streak: 1 }).arch, "N", "a different challenger restarts");
+  },
+
+  "live: the chain predicts a repeated combo": (_g, assert) => {
+    const c: Chain = new Map();
+    let p2: Move | null = null, p1: Move | null = null;
+    for (let i = 0; i < 20; i++) for (const m of ["G", "A", "D"] as Move[]) { observe(c, p2, p1, m); p2 = p1; p1 = m; }
+    assert.equal(predict(c, "G", "A"), "D");
+    assert.equal(predict(c, "A", "D"), "G");
+    assert.equal(predict(c, "R", "R"), null);
+    assert.equal(contextOf("G"), 1);
+    assert.equal(contextOf("D"), 2);
+    assert.equal(contextOf(null), 3);
+  },
+
+  "live: the bandit finds the speed that lands hits, per context, and stays within 0.9..1.5": (_g, assert) => {
+    assert.ok(Math.min(...ARMS) >= 0.9 && Math.max(...ARMS) <= 1.5);
+    const r = rng(7);
+    const b = newBandit();
+    const best = [3, 0];                         // context 0 is caught by the fastest, context 1 by the slowest
+    for (let i = 0; i < 300; i++) {
+      const ctx = i % 2;
+      const arm = choose(b, ctx, r);
+      reward(b, ctx, arm, r() < (arm === best[ctx] ? 0.7 : 0.2));
+    }
+    for (const ctx of [0, 1]) {
+      let picks = 0;
+      for (let i = 0; i < 100; i++) if (choose(b, ctx, r) === best[ctx]) picks++;
+      assert.ok(picks > 60, `context ${ctx}: ${picks}/100`);
+    }
+  },
+
+  "extras: open field only, per-map and total caps, never more than the map's own": (_g, assert) => {
+    assert.deepEqual(mapOfFile("Banc/HyruleField/HyruleField_Child_Dynamic.bcett.byml.zs"), { map: "HyruleField", age: "child" });
+    assert.equal(mapOfFile("Banc/HyruleField/HyruleField_AlwaysRespawn_Dynamic.bcett.byml.zs"), null);
+    const list = parseExtras("HyruleField:child:Enemy_Tektite:1:2:3;bad;X:both:Npc_Man:0:0:0;Y:child:Enemy_Octorok:1:2:3;Z:child:Enemy_Leever:1:nope:3");
+    assert.equal(list.length, 1);
+    const pl = (map: string, actor: string, n: number) =>
+      Array.from({ length: n }, (_, i) => ({ file: `Banc/${map}/${map}_Dynamic.bcett.byml.zs`, actor, position: [i, 0, 0] as [number, number, number] }));
+    assert.ok(!addExtras(list, pl("DodongoCave", "Enemy_Tektite", 4)), "not a field map");
+    assert.ok(!addExtras(list, pl("GerudoValley", "Enemy_MiddleBoss_Lizalfos", 4)), "no minibosses");
+    assert.ok(addExtras(list, pl("GerudoValley", "Enemy_Leever", 9)));
+    assert.equal(list.filter((e) => e.map === "GerudoValley").length, PER_MAP);
+    assert.ok(!addExtras(list, pl("GerudoValley", "Enemy_Leever", 2)), "a map is noted once");
+    assert.equal(parseExtras(extrasText(list)).length, list.length, "round-trips");
+    assert.equal(planExtras(list, 0).length, 0, "tier 0: none");
+    assert.equal(planExtras(list, 1).length, 2, "tier 1: one a map");
+    assert.equal(planExtras(list, 2).length, 3, "tier 2: two a map, but HyruleField has only one of its own");
+    assert.equal(planExtras(list, 2)[0].pos[0], 3, "2 beside the one it copies");
+    for (let i = 0; i < 10; i++) addExtras(list, pl(`ZoraRiver${i}`, "Enemy_Keese", 3));
+    assert.equal(planExtras(list, 2).length, TOTAL);
   },
 
   "starts cleanly in play": async (game, assert) => {

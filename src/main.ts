@@ -1,15 +1,12 @@
 // Smart Enemies: enemies that learn how you fight.
 //
-// While you play, the mod only reads: how much you block, mash attack and swing at nothing; how often you shoot from
-// range, sidehop or backflip, answer a block with a hit, charge spin attacks, jump-attack and strafe while
-// Z-targeting. That is kept per save slot and fades over ~3 minutes of fighting. At each learning step the style goes
-// into the `style` setting, and every Lizalfos placement of a map you enter into `spots` / `spots_mid`; at the next
-// start the content module (src/content.ts) recomposes the smart Lizalfos' tree from that style and swaps those
-// placements to it. Nothing is moved, spawned, removed or damaged at run time: the game builds its actors once, at
-// start, so a tree cannot change mid-play.
-//
-// (Pushing enemies around at run time was tried and dropped: the game's own AI and root motion undo position and
-// velocity writes, so only ~9% of a push held.)
+// While you fight, the mod reads the pad and the game's hit and block events and keeps thirteen habits per save slot
+// (habits.ts), with a play-style label and a skill tier. At each learning step they go into the `style` setting, and
+// the placements of smart kinds and open-field enemies of the maps you enter into `spots*` / `extras`; at the next
+// start the content module (src/content.ts) recomposes the smart trees, swaps those placements and, for skilled
+// players, places extra field enemies. While playing, only animation speed (a bandit over a Markov guess of your
+// next move, live.ts) and damage (rules) change: the game builds its actors once, at start, so a tree cannot change
+// mid-play, and nothing is moved, spawned or removed.
 
 import { update } from "longshot/game";
 import game from "longshot/game";
@@ -20,7 +17,11 @@ import storage from "longshot/storage";
 import settings from "longshot/settings";
 import content from "longshot/content";
 import log from "longshot/log";
-import { type Habits, KINDS, addSpots, emptyWindow, encodeStyle, fresh, fromStored, learn, parseSpots, pickAttackButton, spotsText } from "./habits.ts";
+import rules from "longshot/rules";
+import type { Rule } from "longshot";
+import { type Habits, KINDS, addExtras, isOpenField, addSpots, emptyWindow, encodeStyle, extrasText, fresh, fromStored, learn, parseExtras,
+  parseSpots, pickAttackButton, spotsText, stepArchetype, stepTier } from "./habits.ts";
+import { ARMS, type Chain, DAMAGE_BY_TIER, type Move, choose, contextOf, newBandit, observe, predict, reward } from "./live.ts";
 
 const THINK_EVERY = 6;        // frames between looks at the fight (10 a second at 60 fps)
 const FIGHT_RANGE = 10;       // metres: an enemy this near means Link is fighting
@@ -29,7 +30,13 @@ const LEARN_EVERY = 20;       // seconds of fighting between learning steps
 const COUNTER_FRAMES = 45;    // a hit this soon after a block answers it
 const SPIN_FRAMES = 40;       // the attack button held this long, then let go, is a charged spin attack
 const STICK = 0.5;            // stick deflection that counts as pushed
-const RANGED = new Set(["arrow", "slingshotBullet", "bomb", "hookshot", "boomerang"]);
+const CLOSE_RANGE = 3;        // metres: an enemy this near is a close fight
+const RANGED = new Set(["arrow", "slingshotBullet", "hookshot", "boomerang"]);
+const ITEM = new Set(["bomb", "hammer", "fire"]);
+const LIVE_EVERY = 600;       // frames between the live bandit's picks (10 s)
+// The smart copies' actor files (the content module's `content.actor` names them from the mod's id).
+// ponytail: written out, not passed: the content module cannot hand values to this one. Check the log if the id changes.
+const SMART_FILES = ["Enemy_M0ff06b13_LizSmart", "Enemy_M0ff06b13_MidLizSmart", "Enemy_M0ff06b13_DinoSmart"];
 const SAVE_KEY = "habits.v1";
 
 let habits: Habits = fresh();
@@ -49,8 +56,14 @@ let errors: number[] = [];
 let off = false;
 let lastStats = 0;
 const seenMaps = new Set<string>();
+// live learning
+const chain: Chain = new Map();
+let prev2: Move | null = null, prev1: Move | null = null;
+const bandit = newBandit();
+let arm = -1, armCtx = 0, liveFight = 0, hurtSince = false;
+let damageRules: Rule[] = [], damageTier = -1;
 
-const get = (id: "smart" | "learn" | "debug" | "style" | "spots" | "spots_mid"): unknown => {
+const get = (id: "smart" | "learn" | "debug" | "style" | "spots" | "spots_mid" | "spots_dino" | "live" | "scaling" | "extras"): unknown => {
   try { return settings.get(id); } catch { return null; }
 };
 const learning = (): boolean => get("smart") !== false && get("learn") !== false;
@@ -81,10 +94,48 @@ const saveHabits = (): void => guard("save", () => {
   if (get("style") !== style) settings.set("style", style);
 });
 
+const move = (m: Move): void => {
+  observe(chain, prev2, prev1, m);
+  prev2 = prev1;
+  prev1 = m;
+};
+
+/** Every 10 s: rewards the last speed if it got a hit on Link in a fight, then picks the next from what the chain
+ *  thinks the player does next. Only animation speed and damage (rules): the trees are fixed until the next start. */
+const liveStep = (): void => {
+  if (get("live") === false || get("smart") === false) return;
+  if (arm >= 0 && liveFight > 0) reward(bandit, armCtx, arm, hurtSince);
+  hurtSince = false;
+  const fought = liveFight > 0;
+  liveFight = 0;
+  if (!fought && arm >= 0) return;
+  armCtx = contextOf(predict(chain, prev2, prev1));
+  arm = choose(bandit, armCtx);
+  const ok = actors.setAnimationRules(SMART_FILES.map((file) => ({ file, rate: ARMS[arm] })));
+  if (habits.tier !== damageTier) {
+    for (const r of damageRules) r.remove();
+    damageRules = ["Enemy_Lizalfos", "Enemy_MiddleBoss_Lizalfos", "Enemy_Dinolfos"].map((owner) =>
+      rules.damageTaken.add({ scale: DAMAGE_BY_TIER[habits.tier], where: { source: { owner } } }));
+    damageTier = habits.tier;
+  }
+  if (debug()) log.info(`smartenemies: live ctx=${armCtx} rate=${ARMS[arm]} rules=${ok} tier=${habits.tier} damage=x${DAMAGE_BY_TIER[habits.tier]}`);
+};
+
 /** Notes the map's Lizalfos placements, for the content module to swap at the next start. */
 const scanMap = (map: string): void => {
   if (!map || seenMaps.has(map) || get("smart") === false) return;
   seenMaps.add(map);
+  log.info(`smartenemies: map ${map}`);
+  if (get("scaling") !== false && isOpenField(map)) {   // a field's placements only: a whole list costs ~20 ms
+    content.read.placements(map).then((list) => guard("extras", () => {
+      if (!list?.length) return;
+      const extras = parseExtras(get("extras"));
+      if (addExtras(extras, list)) {
+        settings.set("extras", extrasText(extras));
+        log.info(`smartenemies: field enemies of ${map} noted for skilled play`);
+      }
+    }), (e) => log.warn(`smartenemies: placements of ${map}: ${e instanceof Error ? e.message : String(e)}`));
+  }
   for (const { actor, spots: key } of KINDS) {
     content.read.placements(map, { actor }).then((list) => guard("spots", () => {
       if (!list?.length) return;
@@ -104,11 +155,16 @@ const think = (): void => {
   fighting = near.length > 0;
   if (!fighting) return;
   win.seconds += THINK_EVERY / 60;
+  liveFight += THINK_EVERY / 60;
+  if (actors.list({ typePrefix: "Enemy_", near: { position: p.position, within: CLOSE_RANGE }, limit: 1 }).length)
+    win.closeSeconds += THINK_EVERY / 60;
   if (targeting && Math.abs(stickX) > STICK) win.strafeSeconds += THINK_EVERY / 60;
   if (win.seconds < LEARN_EVERY) return;
   if (learning()) {
-    habits = learn(habits, win);
+    const was = habits.arch;
+    habits = stepArchetype(stepTier(learn(habits, win)), win.hits + win.kills > 0);
     habits = { ...habits, attackButton: pickAttackButton(votes, habits.attackButton) };
+    if (habits.arch !== was) log.info(`smartenemies: play style now ${habits.arch} (tier ${habits.tier})`);
     saveHabits();
     if (debug()) log.info(`smartenemies: learned ${JSON.stringify(habits)}`);
   }
@@ -137,18 +193,18 @@ const watchPad = (): void => {
         if (pendingWhiff < 0) { pendingWhiff = frame; hitSince = false; }
       } else if (k === "a" && targeting) {
         // Jump while Z-targeting: stick sideways or back is a sidehop or backflip, forward or still a jump attack.
-        if (Math.abs(pad.left.x) > STICK || pad.left.y < -STICK) win.dodges++;
-        else win.jumpslashes++;
+        if (Math.abs(pad.left.x) > STICK || pad.left.y < -STICK) { win.dodges++; move("D"); }
+        else { win.jumpslashes++; move("J"); }
       }
     }
   }
   if (!b[atk] && prevButtons[atk] && attackHeldFrom >= 0) {
-    if (frame - attackHeldFrom >= SPIN_FRAMES) win.spins++;
+    if (frame - attackHeldFrom >= SPIN_FRAMES) { win.spins++; move("S"); }
     attackHeldFrom = -1;
   }
   prevButtons = { a: b.a, b: b.b, x: b.x, y: b.y };
   if (pendingWhiff >= 0 && frame - pendingWhiff >= WHIFF_FRAMES) {
-    if (!hitSince) win.whiffs++;
+    if (!hitSince) { win.whiffs++; move("W"); }
     pendingWhiff = -1;
   }
 };
@@ -159,15 +215,23 @@ guard("start", () => {
   loadHabits();
 
   actors.guarded.on((e) => guard("guarded", () => {
-    if (fighting && e.type === "Player" && !e.nayrusLove) { win.blocks++; lastBlock = frame; }
+    if (fighting && e.type === "Player" && !e.nayrusLove) { win.blocks++; lastBlock = frame; move("G"); }
   }));
 
   actors.damaged.on((e) => guard("damaged", () => {
-    if (e.sourceKind !== "player" || e.type === "Player") return;
+    if (e.type === "Player") {          // Link hurt by an enemy in a fight
+      if (fighting && e.sourceKind === "other" && e.amount > 0) { win.hurts++; hurtSince = true; }
+      return;
+    }
+    if (e.sourceKind !== "player") return;
     hitSince = true;
     if (!fighting) return;
     win.hits++;
-    if (e.damageType && RANGED.has(e.damageType)) win.rangedHits++;
+    if (e.life === 0) win.kills++;    // here, not in died: damaged comes after died
+    const ranged = !!e.damageType && RANGED.has(e.damageType);
+    if (ranged) win.rangedHits++;
+    if (e.damageType && ITEM.has(e.damageType)) win.itemHits++;
+    move(ranged ? "R" : "A");
     if (frame - lastBlock <= COUNTER_FRAMES) { win.counters++; lastBlock = -1e9; }   // one counter per block
     for (const k of ["a", "b", "x", "y"]) if (frame - pressedAt[k] <= 20) votes[k] = (votes[k] ?? 0) + 1;
   }));
@@ -183,6 +247,7 @@ guard("start", () => {
       if (frame % 60 === 0) scanMap(st.map ?? "");   // the map the mod started in is not told by mapLoaded
       watchPad();
       if (frame % THINK_EVERY === 0) think();
+      if (frame % LIVE_EVERY === 0) liveStep();
       if (debug() && frame - lastStats >= 600) {
         lastStats = frame;
         log.info(`smartenemies: style ${encodeStyle(habits)} attack=${habits.attackButton} fight=${win.seconds.toFixed(1)}s maps=${seenMaps.size}`);

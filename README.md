@@ -3,20 +3,35 @@
 A [Longshot](https://longshot.magicbean.dev) mod for Ocarina of Time: enemies that learn how you fight.
 
 **What it learns.** While you fight (an enemy within 10 m), the mod reads your pad and the game's hit and block
-events, and keeps nine habits per save slot, as moving averages that fade over about three minutes of fighting:
+events, and keeps thirteen habits per save slot, as moving averages that fade over about three minutes of fighting:
 
 | Habit | Read from |
 |---|---|
 | Shield | blocks per second |
 | Mashing / missed swings | attack presses per second, and the share that hit nothing |
-| Ranged play | the share of your hits dealt by seeds, arrows, bombs, hookshot or boomerang |
+| Ranged play | the share of your hits dealt by seeds, arrows, hookshot or boomerang |
+| Items | the share of your hits dealt by bombs, the hammer or fire |
+| Close fighting | time with an enemy within 3 m |
+| Hits taken | hits enemies land on you, per second |
+| Kills | enemies you finish, per second |
 | Dodges | sidehops and backflips (jump while Z-targeting, stick sideways or back) |
 | Counters | blocks you answer with a hit within ~0.75 s |
 | Spin attacks | the attack button held ~0.7 s, then let go |
 | Jump attacks | jump while Z-targeting, stick forward or still |
 | Strafing | time Z-targeting with the stick sideways |
 
-**What changes.** The **Lizalfos** (Spirit Temple) and the **Lizalfos miniboss pair** (Dodongo's Cavern) get their
+From those habits it also names your **play style** (Turtle, Masher, Spinner, Jumper, Duelist, Sniper, Bomber,
+Avoider, or Balanced when nothing stands out; it changes only when another style leads by 0.10 for two learning
+steps, 40 s of fighting, so it does not flicker) and your **skill tier** (0 to 2, from kills and hits taken, after
+5 minutes of fighting; it rises at 0.50 and 0.65 and drops only 0.05 below).
+
+**What changes while you play.** Every 10 s of fighting, the smart enemies' attack speed changes (0.9x, 1.1x, 1.3x or
+1.5x): an order-2 Markov chain guesses your next move from your last two (attack, whiff, shield, dodge, jump attack,
+spin, ranged hit), and a discounted Thompson-sampling bandit, one per guess, learns which speed lands hits on you.
+At skill tier 1 and 2, Lizalfos and Dinolfos hit you 1.25x and 1.5x as hard (all of them: the copies keep the
+game's type name, which is what damage rules see).
+
+**What changes at the next start.** The **Lizalfos** (Spirit Temple), the **Dinolfos** and the **Lizalfos miniboss pair** (Dodongo's Cavern) get their
 own copy of the game's behaviour tree, recomposed from those habits: each rule re-points one command at a node the
 tree already has. The miniboss pair gets only the first three rules (cowering, taunt, basic attack) until a fight
 with it has been tested.
@@ -32,10 +47,17 @@ with it has been tested.
 | ranged play | Circling becomes running at you |
 | strafing | Walking becomes running |
 
+**More enemies when you are good.** At skill tier 1 or 2, open-field maps (Hyrule Field, Lost Woods, Sacred Forest
+Meadow, Zora's River, Gerudo Valley, Desert Colossus, Haunted Wasteland, Death Mountain, Graveyard) get 1 or 2 copies
+of their own field enemies (Tektites, Peahats, Leevers, Guays, Keese, Wolfos, Lizalfos), 2 m beside the originals:
+never more than the map's own, 3 a map and 12 in all at most. Never in dungeons, towns or miniboss rooms. They are
+placed as the game's own enemies are, so they work in co-op and come back as the game's do.
+
 **When.** The game builds its actors once, while it starts, so a tree cannot change while you play: the mod learns
-during play and the recomposed tree takes effect at the **next start**. The first time you enter a map with
-Lizalfos, the mod notes their placements; from the next start those Lizalfos are the smart ones. Nothing is moved,
-spawned, removed or damaged while you play: the run-time part only reads.
+during play, and the recomposed trees and the extra enemies take effect at the **next start**. The first time you
+enter a map with Lizalfos or Dinolfos, or an open-field map, the mod notes the placements; from the next start
+those are the smart ones. While you play it only changes animation speed and damage (rules): nothing is moved,
+spawned or removed.
 
 ## Install
 
@@ -47,7 +69,15 @@ Longshot.exe mod install fdelaesp/smartenemies
 ```
 
 Permissions: read the game state, actors and pad (`state.read`, `actors.read`, `input.read`), keep its own data
-(`storage`), read the maps' placements (`content.read`) and add the smart Lizalfos (`content.add`).
+(`storage`), read the maps' placements (`content.read`), add the smart enemies (`content.add`), set the smart
+enemies' animation speed (`actors.animate`) and **damage rules (`state.write`)**: v0.3 asks for these last two, new;
+turning **Adapt while I play** off stops both from being used.
+
+## Not in this release: the Nemesis
+
+A second, host-only mod (Rhasgar the Scaled, a Lizalfos that hunts you in the open field, grows with your wins and
+pays the first win in each map) was built and its rules unit-tested, but in the game it is taken away a few seconds
+after it appears (the game reports "play stopped" without a map change), so it is held back until that is fixed.
 
 ## Optional: Smart Stalfos (built on your PC)
 
@@ -76,7 +106,11 @@ Add it as a local mod in the profile's `profile.json`: `{"id": "local/SmartStalf
 |---|---|---|
 | Smart Lizalfos | on | Off leaves the game's own AI alone (next start). |
 | Learn my habits | on | Remember how you fight, per save slot. |
-| Learned style (auto) | 0.20/0.30/0.40 | The nine habits (0 to 1, "/" between, in the order of the table above), written while you play. |
+| Learned style (auto) | 0.20/0.30/0.40 | The thirteen habits (0 to 1, "/" between, in the order of the table above), then the style's letter and the tier (`T1`), written while you play. |
+| Adapt while I play | on | The live speed and damage changes. |
+| More enemies when I'm good | on | The extra open-field enemies (next start). |
+| Open-field enemies seen (auto) | empty | Field enemies noted for copying. Empty it to stop. |
+| Smart Dinolfos places (auto) | empty | Dinolfos placements seen so far. |
 | Smart Lizalfos places (auto) | empty | Lizalfos placements seen so far. Empty it to stop swapping them. |
 | Smart Dodongo's Cavern Lizalfos places (auto) | empty | The same for the miniboss Lizalfos. |
 | Debug log | off | What the mod does, in the mod's log every 10 seconds. |
@@ -93,7 +127,15 @@ Add it as a local mod in the profile's `profile.json`: `{"id": "local/SmartStalf
     rules only use attack and run nodes now.
   - Smart Stalfos with every rule on: no crash; its taunt played a plain attack, its back step a jump attack, its
     circling a run.
-- Not yet watched: a fight with the Dodongo's Cavern miniboss (it only appears with its room's event; spawned
+  - v0.3.0: live speed changes seen on the smart Lizalfos' and Dinolfos' animations (0.9x to 1.5x), damage rules
+    taken, no crash; the play-style label and tier tested offline ("hunger games": 8 scripted play styles with +-30%
+    noise, each labelled right in at least 9 of 10 seeds, a player switching style relabelled without flicker, an
+    expert reaching tier 2 and a novice staying at 0; the bots were written with the classifier, so this shows it
+    separates those profiles, not that it reads real players right); an extra Tektite placed 2 m beside Hyrule
+    Field's own, fighting and dying like the game's; tier 2 placing two; three smart Dinolfos with every rule on for
+    about two minutes, no crash.
+- Not yet watched: an extra enemy coming back when you return to its map; the extra enemies in maps other than
+  Hyrule Field; a fight with the Dodongo's Cavern miniboss (it only appears with its room's event; spawned
   elsewhere, even the unchanged one crashes the game) or with the Spirit Temple Lizalfos; the step-jump rule
   (dodges) and the back-off rule (mashing, spins, jump attacks) ran without a crash but were not seen triggering;
   the learned habits from a real player's pad (the test runs drive the pad by script). If you meet a problem, turn **Smart Lizalfos** off (next start) and open an issue.
@@ -103,7 +145,7 @@ Add it as a local mod in the profile's `profile.json`: `{"id": "local/SmartStalf
   which button lands hits). A remapped pad can blur dodges, jump attacks and strafing.
 - Other enemies: Stalfos' trees live in a shared pack Longshot's API cannot copy; `changeActor` on the Lizalfos is
   refused by Longshot 4.1.0, hence the copy-and-swap. More kinds (Dinolfos, Wolfos, Moblin, ReDead...) need their
-  own crash-tested remaps first.
+  own crash-tested remaps first. Dinolfos are in since v0.3.0.
 - Pushing enemies around at run time was tried and dropped: the game's AI and root motion undo it.
 
 ## Develop

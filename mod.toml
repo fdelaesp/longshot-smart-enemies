@@ -1,18 +1,19 @@
 #:schema https://longshot.magicbean.dev/schemas/mod.schema.json
 id = "fdelaesp/smartenemies"
 name = "Smart Enemies"
-version = "0.2.0"
+version = "0.3.0"
 api = "0.1"
 runtime = "js"
 entry = "src/main.ts"
 content = "src/content.ts"
-description = "Enemies that learn how you fight (shield, mashing, ranged play, sidehops and backflips, counters, spin and jump attacks, strafing) and, at the next start, recompose the Lizalfos' behaviour tree against your style."
+description = "Enemies that learn how you fight (shield, mashing, ranged play, items, sidehops and backflips, counters, spin and jump attacks, strafing): live, their speed adapts; at the next start, the Lizalfos' behaviour tree is recomposed against your style and skilled players meet more enemies in the open field."
 license = "MIT"
 multiplayer = "all"
-permissions = ["state.read", "actors.read", "input.read", "storage", "content.add", "content.read"]
+permissions = ["state.read", "state.write", "actors.read", "actors.animate", "input.read", "storage", "content.add", "content.read"]
 requires = [
   "actors.list", "actors.guarded", "actors.damaged", "player.state.position", "storage.save.slot", "storage.save.loaded",
-  "content.tree", "content.actor", "content.change", "content.read.placements", "game.mapLoaded",
+  "content.tree", "content.actor", "content.change", "content.place", "content.read.placements", "game.mapLoaded",
+  "actors.setAnimationRules", "rules.damageTaken",
 ]
 
 [game]
@@ -45,9 +46,9 @@ id = "style"
 type = "text"
 label = "Learned style (auto)"
 default = "0.20/0.30/0.40"
-maxLength = 64
+maxLength = 96
 restart = true
-help = "What the mod learned about you (0 to 1 each): shield, mashing, missed swings, ranged, dodges, counters, spins, jump attacks, strafing. Written while you play; the Lizalfos use it from the next start."
+help = "What the mod learned about you (0 to 1 each): shield, mashing, missed swings, ranged, dodges, counters, spins, jump attacks, strafing, items, close fighting, hits taken, kills; then your play style's letter and skill tier. Written while you play; used from the next start."
 
 [[settings]]
 id = "spots"
@@ -66,3 +67,36 @@ default = ""
 maxLength = 4096
 restart = true
 help = "The miniboss Lizalfos placements seen so far, made smart from the next start. Written while you play; empty it to stop."
+
+[[settings]]
+id = "spots_dino"
+type = "text"
+label = "Smart Dinolfos places (auto)"
+default = ""
+maxLength = 4096
+restart = true
+help = "The Dinolfos placements seen so far, made smart from the next start. Written while you play; empty it to stop."
+
+[[settings]]
+id = "live"
+type = "toggle"
+label = "Adapt while I play"
+default = true
+help = "Smart Lizalfos and Dinolfos change their attack speed (0.9x to 1.5x) every 10 s to what catches you, and hit harder at higher skill tiers (all Lizalfos and Dinolfos)."
+
+[[settings]]
+id = "scaling"
+type = "toggle"
+label = "More enemies when I'm good"
+default = true
+restart = true
+help = "At skill tier 1 or 2, open-field maps get 1 or 2 extra enemies (3 a map, 12 in all at most) from the next start."
+
+[[settings]]
+id = "extras"
+type = "text"
+label = "Open-field enemies seen (auto)"
+default = ""
+maxLength = 4096
+restart = true
+help = "Field enemies seen so far, copied for skilled players from the next start. Written while you play; empty it to stop."

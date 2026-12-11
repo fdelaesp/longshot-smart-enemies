@@ -20,6 +20,21 @@ export type Habits = {
   jumpslash: number;
   /** 0..1: share of fight time spent strafing (Z-targeting while the stick is sideways). */
   strafe: number;
+  /** 0..1: share of the player's hits dealt with bombs, the hammer or fire. */
+  item: number;
+  /** 0..1: share of fight time with an enemy within 3 m. */
+  close: number;
+  /** 0..1: hits Link takes in fights, per fight-second, squashed. */
+  hurt: number;
+  /** 0..1: enemies Link finishes, per fight-second, squashed. */
+  kill: number;
+  /** The play style's label (ARCHETYPES), changed only with hysteresis (stepArchetype). */
+  arch: Arch;
+  /** A label beating `arch` by the margin, and for how many learning steps in a row. */
+  challenger: Arch | "";
+  streak: number;
+  /** Skill tier 0..2 from kill·(1−hurt), with hysteresis (stepTier). */
+  tier: 0 | 1 | 2;
   /** Seconds of fighting observed, all sessions (how much to trust the numbers). */
   seconds: number;
   /** The button the player attacks with, learned from which press comes right before a hit lands. */
@@ -27,11 +42,17 @@ export type Habits = {
 };
 
 /** The learned rates, in the order the style text keeps them. */
-export const TRAITS = ["turtle", "spam", "whiff", "ranged", "dodge", "counter", "spin", "jumpslash", "strafe"] as const;
+export const TRAITS = ["turtle", "spam", "whiff", "ranged", "dodge", "counter", "spin", "jumpslash", "strafe",
+  "item", "close", "hurt", "kill"] as const;
+
+/** Play-style labels: Turtle, Masher, Spinner, Jumper, Duelist, Ranger (sniper), Bomber, Avoider, Neutral. */
+export const ARCHETYPES = ["T", "M", "S", "J", "D", "R", "B", "A", "N"] as const;
+export type Arch = (typeof ARCHETYPES)[number];
 type Trait = (typeof TRAITS)[number];
 
 export const fresh = (): Habits => ({
   turtle: 0.2, spam: 0.3, whiff: 0.4, ranged: 0, dodge: 0, counter: 0, spin: 0, jumpslash: 0, strafe: 0,
+  item: 0, close: 0, hurt: 0, kill: 0, arch: "N", challenger: "", streak: 0, tier: 0,
   seconds: 0, attackButton: "b",
 });
 
@@ -47,6 +68,10 @@ export const fromStored = (v: unknown): Habits => {
   if (typeof o.seconds === "number" && Number.isFinite(o.seconds) && o.seconds >= 0) h.seconds = o.seconds;
   if (o.attackButton === "a" || o.attackButton === "b" || o.attackButton === "x" || o.attackButton === "y")
     h.attackButton = o.attackButton;
+  if (ARCHETYPES.includes(o.arch as Arch)) h.arch = o.arch as Arch;
+  if (ARCHETYPES.includes(o.challenger as Arch)) h.challenger = o.challenger as Arch;
+  if (typeof o.streak === "number" && o.streak >= 0 && o.streak < 100) h.streak = Math.floor(o.streak);
+  if (o.tier === 0 || o.tier === 1 || o.tier === 2) h.tier = o.tier;
   return h;
 };
 
@@ -54,12 +79,12 @@ export const fromStored = (v: unknown): Habits => {
 export type Window = {
   seconds: number; blocks: number; presses: number; whiffs: number;
   hits?: number; rangedHits?: number; dodges?: number; counters?: number; spins?: number; jumpslashes?: number;
-  strafeSeconds?: number;
+  strafeSeconds?: number; itemHits?: number; closeSeconds?: number; hurts?: number; kills?: number;
 };
 
 export const emptyWindow = (): Required<Window> => ({
   seconds: 0, blocks: 0, presses: 0, whiffs: 0, hits: 0, rangedHits: 0, dodges: 0, counters: 0, spins: 0,
-  jumpslashes: 0, strafeSeconds: 0,
+  jumpslashes: 0, strafeSeconds: 0, itemHits: 0, closeSeconds: 0, hurts: 0, kills: 0,
 });
 
 // ponytail: exponential moving average with a ~3 minute memory of fighting; tune TAU if it adapts too fast/slow.
@@ -77,10 +102,14 @@ export const learn = (h: Habits, w: Window): Habits => {
     spin: squash(n(w.spins) / w.seconds, 0.05),
     jumpslash: squash(n(w.jumpslashes) / w.seconds, 0.1),
     strafe: Math.min(1, n(w.strafeSeconds) / w.seconds),
+    close: Math.min(1, n(w.closeSeconds) / w.seconds),
+    hurt: squash(n(w.hurts) / w.seconds, 0.1),
+    kill: squash(n(w.kills) / w.seconds, 0.03),
   };
   // Shares only move when there was something to share (no hits in a window says nothing about ranged play).
   if (w.presses > 0) seen.whiff = Math.min(1, w.whiffs / w.presses);
   if (n(w.hits) > 0) seen.ranged = Math.min(1, n(w.rangedHits) / n(w.hits));
+  if (n(w.hits) > 0) seen.item = Math.min(1, n(w.itemHits) / n(w.hits));
   if (w.blocks > 0) seen.counter = Math.min(1, n(w.counters) / w.blocks);
   const out = { ...h, seconds: h.seconds + w.seconds };
   for (const k of TRAITS) {
@@ -114,15 +143,69 @@ export const KINDS = [
     // ponytail: the miniboss cannot be spawned outside its room (the unchanged one crashes there too), so its new
     // rules are unwatched in combat: only the v0.1.0 ones until a fight in Dodongo's Cavern is tested.
     only: ["Cower", "Uproar", "BasicAttack"] },
+  // Its own tree, with the Lizalfos' modules: normal attack = BasicAttack, jump attack = BasicAttack:Fast, Run.
+  { actor: "Enemy_Dinolfos", copy: "DinoSmart", spots: "spots_dino", tree: "AI/Enemy_Dinolfos.action.root.ainb",
+    nodes: { normal: 10, jump: 11, run: 46 }, only: null },
 ] as const;
 
-/** The learned style as a setting's text: the TRAITS, two decimals each, "/" between (no ",": LONGSHOT_SET can
- *  carry it). Older, shorter texts still read: missing traits keep their defaults. */
-export const encodeStyle = (h: Habits): string => TRAITS.map((k) => h[k].toFixed(2)).join("/");
+/** The learned style as a setting's text: the TRAITS, two decimals each, then the label and tier (`T1`), "/"
+ *  between (no ",": LONGSHOT_SET can carry it). Older, shorter texts still read: missing parts keep their defaults. */
+export const encodeStyle = (h: Habits): string => [...TRAITS.map((k) => h[k].toFixed(2)), `${h.arch}${h.tier}`].join("/");
 
 export const decodeStyle = (s: unknown): Habits => {
-  const parts = String(s ?? "").split("/").map((x) => (x.trim() ? Number(x) : Number.NaN));
-  return fromStored(Object.fromEntries(TRAITS.map((k, i) => [k, parts[i]])));
+  const raw = String(s ?? "").split("/");
+  const tag = /^([A-Z])([012])$/.exec(raw[raw.length - 1]?.trim() ?? "");
+  const parts = (tag ? raw.slice(0, -1) : raw).map((x) => (x.trim() ? Number(x) : Number.NaN));
+  return fromStored({
+    ...Object.fromEntries(TRAITS.map((k, i) => [k, parts[i]])),
+    ...(tag ? { arch: tag[1], tier: Number(tag[2]) } : {}),
+  });
+};
+
+// ---- the play style's label and the skill tier (read by the extra enemies and the nemesis, never by the trees:
+//      combining remaps per label already crashed the game) ----
+
+/** Each label's score, 0..1. N (neutral) is a fixed 0.30: it wins when no style stands out. A (avoider: keeps away,
+ *  neither mashing, shooting, using items nor shielding) only counts when the player hit or finished something in the window. */
+export const scores = (h: Habits, engaged = true): Record<Arch, number> => ({
+  T: h.turtle * (1 - h.counter),
+  M: h.spam * h.whiff,
+  S: h.spin,
+  J: h.jumpslash * h.close,
+  D: (h.strafe + h.dodge + h.counter) / 3,
+  R: h.ranged * (1 - h.close),
+  B: h.item,
+  A: engaged ? (1 - h.close) * (1 - h.spam) * (1 - Math.max(h.ranged, h.item)) * (1 - h.turtle) : 0,
+  N: 0.3,
+});
+
+export const classify = (h: Habits, engaged = true): Arch => {
+  const sc = scores(h, engaged);
+  return ARCHETYPES.reduce((best, k) => (sc[k] > sc[best] ? k : best), "N" as Arch);
+};
+
+/** One learning step of the label: it changes only when another beats it by 0.10 or more two steps in a row. */
+export const stepArchetype = (h: Habits, engaged = true): Habits => {
+  const sc = scores(h, engaged);
+  const best = classify(h, engaged);
+  if (best === h.arch || sc[best] < sc[h.arch] + 0.1) return { ...h, challenger: "", streak: 0 };
+  const streak = h.challenger === best ? h.streak + 1 : 1;
+  return streak >= 2 ? { ...h, arch: best, challenger: "", streak: 0 } : { ...h, challenger: best, streak };
+};
+
+export const skill = (h: Habits): number => h.kill * (1 - h.hurt);
+const SKILL_FROM = 300;   // seconds of fighting before the tier moves at all
+
+/** Tier 1 from skill 0.50, tier 2 from 0.65; down only 0.05 below those. */
+export const stepTier = (h: Habits): Habits => {
+  if (h.seconds < SKILL_FROM) return { ...h, tier: 0 };
+  const s = skill(h);
+  let t = h.tier;
+  if (s >= 0.65) t = 2;
+  else if (s >= 0.5) t = Math.max(t, 1) as 0 | 1 | 2;
+  if (t === 2 && s < 0.6) t = 1;
+  if (t >= 1 && s < 0.45) t = 0;
+  return { ...h, tier: t };
 };
 
 export type Node = "normal" | "jump" | "run";
@@ -182,4 +265,74 @@ export const addSpots = (spots: Spots, found: { file: string; id: string }[], ma
   spots.clear();
   for (const [f, s] of parseSpots(spotsText(next))) spots.set(f, s);
   return true;
+};
+
+// ---- extra enemies for skilled players (placed by the content module at the next start) ----
+
+/** Open-field maps only (no dungeons, towns or minibosses), by the map folder's start (`HyruleField`). */
+export const OPEN_FIELD = ["HyruleField", "LostWood", "SacredForestMeadow", "ZoraRiver", "GerudoValley", "DesertColossus",
+  "HountedWasteland", "HauntedWasteland", "DeathMountainTrail", "DeathMountainCrater", "Graveyard"];
+/** Enemies that may be cloned (simple field enemies, no spawners or bosses). ponytail: grow only with a crash test. */
+// (No Octorok: it lives in water, 2 m beside it may be land. No Skulltula or Moblin: they hang or stand guard.)
+export const CLONABLE = /^Enemy_(Tektite|Peahat|Leever|Guay|Keese|Wolfos|Lizalfos)/;
+export const isOpenField = (map: string): boolean => OPEN_FIELD.some((m) => map.startsWith(m));
+export const PER_MAP = 3;
+export const TOTAL = 12;
+
+export type Extra = { map: string; age: "child" | "adult" | "both"; actor: string; pos: [number, number, number] };
+
+/** A placement's map folder and age from its file: `Banc/HyruleField/HyruleField_Child_Dynamic.bcett.byml.zs`. */
+export const mapOfFile = (file: string): { map: string; age: Extra["age"] } | null => {
+  const m = /^Banc\/(\w+)\/(\w+?)_(?:(Child|Adult)_)?Dynamic\./.exec(file);
+  if (!m || /AlwaysRespawn/.test(file)) return null;
+  return { map: m[1], age: m[3] === "Child" ? "child" : m[3] === "Adult" ? "adult" : "both" };
+};
+
+/** As a setting's text: `map:age:actor:x:y:z;...` (no "," or "="). Bad pieces are dropped. */
+export const parseExtras = (s: unknown): Extra[] => {
+  const out: Extra[] = [];
+  for (const part of String(s ?? "").split(";")) {
+    const [map, age, actor, ...xyz] = part.split(":");
+    const pos = xyz.map(Number);
+    if (!map || !/^\w+$/.test(map) || !(age === "child" || age === "adult" || age === "both")) continue;
+    if (!CLONABLE.test(actor ?? "") || !/^\w+$/.test(actor) || pos.length !== 3 || !pos.every(Number.isFinite)) continue;
+    out.push({ map, age, actor, pos: pos as [number, number, number] });
+  }
+  return out;
+};
+
+export const extrasText = (list: Extra[]): string =>
+  list.map((e) => [e.map, e.age, e.actor, ...e.pos.map((v) => v.toFixed(1))].join(":")).join(";");
+
+/** Notes up to PER_MAP clonable enemies of an open-field map not noted before. False when nothing new or the text
+ *  would pass `max` (then nothing is added). */
+export const addExtras = (list: Extra[], placements: { file: string; actor: string; position: [number, number, number] }[],
+  max = 4096): boolean => {
+  const fresh: Extra[] = [];
+  for (const p of placements) {
+    if (!CLONABLE.test(p.actor)) continue;
+    const where = mapOfFile(p.file);
+    if (!where || !isOpenField(where.map)) continue;
+    if (list.some((e) => e.map === where.map && e.age === where.age)) continue;
+    if (fresh.filter((e) => e.map === where.map && e.age === where.age).length >= PER_MAP) continue;
+    fresh.push({ ...where, actor: p.actor, pos: [...p.position] as [number, number, number] });
+  }
+  if (!fresh.length || extrasText([...list, ...fresh]).length > max) return false;
+  list.push(...fresh);
+  return true;
+};
+
+/** What the content module places: `tier` clones per map (never more than the map's own noted enemies, nor
+ *  PER_MAP), TOTAL at most, each 2 m beside the enemy it copies. */
+export const planExtras = (list: Extra[], tier: number): Extra[] => {
+  const out: Extra[] = [];
+  const per = new Map<string, number>();
+  for (const e of list) {
+    const k = `${e.map}:${e.age}`;
+    const n = per.get(k) ?? 0;
+    if (n >= Math.min(tier, PER_MAP) || out.length >= TOTAL) continue;
+    per.set(k, n + 1);
+    out.push({ ...e, pos: [e.pos[0] + 2, e.pos[1], e.pos[2]] });
+  }
+  return out;
 };
