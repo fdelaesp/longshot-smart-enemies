@@ -8,7 +8,7 @@ import storage from "longshot/storage";
 import rules from "longshot/rules";
 import ui from "longshot/ui";
 import { t } from "longshot/i18n";
-import { GOLD, line, navi, PANEL, say } from "./say.ts";
+import { GOLD, line, navi, PANEL, say, setTex, tex } from "./say.ts";
 import actors from "longshot/actors";
 import player from "longshot/player";
 import log from "longshot/log";
@@ -93,7 +93,6 @@ const logLines = (): string[] => {
 // tools/ui_textures.py into tex/ (never shipped); without them the page draws the same layout in plain colours.
 const MENU = { field: "#1d140c", wood: "#2e2013", slot: "#140d07", cream: "#f3ead8", gold: "#e2bd62", rule: "#b6a27c", dim: "#8c7a5e" } as const;
 const ICONS: Record<string, string> = { bongo: "Item_Arrow_Ice", nabooru: "Weapon_Sword_Biggoron", ice: "Item_Bomb", well: "Item_DekuStick" };
-let tex: Record<string, readonly [number, number]> = {};
 let sel = 0;
 type El = ReturnType<typeof ui.h>;
 const img = (name: string, style: Record<string, unknown>, tint?: `#${string}`, fit: "contain" | "cover" | "fill" = "contain"): El | null =>
@@ -164,9 +163,9 @@ const page = (): El => ui.h(ui.Window, { title: t("quest.title"), fullscreen: tr
 export const loadQuestTex = (): void => {
   files.text("tex/index.json").then((s) => {
     const j = JSON.parse(s) as Record<string, [number, number]>;
-    tex = j && typeof j === "object" ? j : {};
+    setTex(j && typeof j === "object" ? j : {});
     log.info(`smartenemies: quest log pictures: ${Object.keys(tex).length}`);
-  }, () => { tex = {}; log.info("smartenemies: quest log pictures: none (tools/ui_textures.py makes them): plain colours"); });
+  }, () => { setTex({}); log.info("smartenemies: quest log pictures: none (tools/ui_textures.py makes them): plain colours"); });
 };
 
 // While the page is open the controller is the page's: up and down (the d-pad or the stick) move the ring, B closes

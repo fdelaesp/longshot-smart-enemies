@@ -123,7 +123,9 @@ the left (its item large, its name, the swirl rule, the text), the entries as sl
 right; up/down (d-pad or stick) choose, B goes back to the menu. Its pictures and the serif title lettering are
 the game's own, so they are not in this repository: `tools/ui_textures.py` makes them from **your own** dump into the
 mod's `tex/` folder (the menu backgrounds, rule, slot and marks from `UI/Layout2Archive/Common...bntx.zs`, the titles
-drawn in the game's title font from `Font2/Scalable`). Without them the page keeps the same layout in plain colours.
+drawn in the game's title font from `Font2/Scalable`). The same pictures give the warnings the game's own talk
+window (its swirl-ended glass and the speaker's name plate). Without them the page and the window keep the same
+layout in plain colours.
 
 ```
 pip install zstandard texture2ddecoder pillow numpy

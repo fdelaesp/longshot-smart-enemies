@@ -42,34 +42,64 @@ let naviAt = -1e9;     // Navi's last reminder
 const naviSaid = new Set<string>();
 export const sayHold = (seconds: number): void => { hold = seconds; };
 
-const box = (m: Msg): ReturnType<typeof ui.h> =>
-  ui.h(ui.Box, { style: {
-    size: { width: 1180 }, padding: { left: 40, right: 40, top: 22, bottom: 30 }, margin: { bottom: 40 },
-    flexDirection: "column", background: m.navi ? NAVI_PANEL : PANEL, borderRadius: 18, gap: 8,
-    ...(m.navi ? { borderColor: NAVI_INK, border: 2 } : {}),
-    enter: { opacity: [0, 1], translate: [{ y: 16 }, { y: 0 }], duration: 0.25 },
-    exit: { opacity: [1, 0], duration: 0.3 },
-  } },
-  ...(m.speaker ? [line(m.speaker, 28, m.navi ? NAVI_INK : GOLD)] : []),
-  line(m.text),
-  ui.h(ui.Text, { style: { font: "game", fontSize: 26, color: RED, alignSelf: "end",
-    drift: { y: 14, repeat: { every: 600 } } } }, "▼"));
+/** The pictures tools/ui_textures.py made from the player's own game (tex/index.json: name -> size); empty: plain colours. */
+export let tex: Record<string, readonly [number, number]> = {};
+export const setTex = (t: Record<string, readonly [number, number]>): void => { tex = t; };
 
-/** Navi's bubble as the game draws her hints: a pill of dusky glass with a pale glowing rim, the game's font, over
- *  her own head in the world (on the HUD where she is not about). */
+/** The talk window's height for a width: the game's picture's own shape, or a plain panel's. Pure: tested. */
+export const talkFrame = (t: Record<string, readonly [number, number]>, width: number): { art: boolean; height: number } => {
+  const s = t["talk_base.png"];
+  return s && s[0] > 0 ? { art: true, height: Math.round(width * s[1] / s[0]) } : { art: false, height: 0 };
+};
+
+// The game's talk window (as an NPC speaks): a wide dark glass panel with swirl ends, cream words, key words in
+// the game's warm red, a small gold mark at the bottom; the speaker on a plate over its top left.
+const TALK = { glass: "#120e0ae0", swirl: "#7d8a6a", ink: "#f3ead8", key: "#ff6a3d", mark: "#d8b060", plate: "#1d1610f0" } as const;
+const art = (name: string, style: Record<string, unknown>, tint: `#${string}`): ReturnType<typeof ui.h> =>
+  ui.h(ui.Image, { src: `tex/${name}`, fit: "fill", tint, style: { position: "absolute", ...style } as never }) as unknown as ReturnType<typeof ui.h>;
+const enterExit = { enter: { opacity: [0, 1] as [number, number], translate: [{ y: 16 }, { y: 0 }] as [{ y: number }, { y: number }], duration: 0.25 }, exit: { opacity: [1, 0] as [number, number], duration: 0.3 } };
+
+const box = (m: Msg): ReturnType<typeof ui.h> => {
+  const width = 1180, f = talkFrame(tex, width);
+  if (!f.art)   // no pictures: the same window in plain colours
+    return ui.h(ui.Box, { style: {
+      size: { width }, padding: { left: 60, right: 60, top: 26, bottom: 30 }, margin: { bottom: 40 },
+      flexDirection: "column", background: TALK.glass, borderRadius: 40, gap: 8, ...enterExit,
+    } },
+    ...(m.speaker ? [line(m.speaker, 26, TALK.mark)] : []),
+    line(m.text, 30, TALK.ink, TALK.key),
+    ui.h(ui.Text, { style: { font: "game", fontSize: 22, color: TALK.mark, alignSelf: "center", drift: { y: 8, repeat: { every: 600 } } } }, "▼"));
+  const plate = tex["talk_name.png"];
+  return ui.h(ui.Box, { style: { size: { width, height: f.height }, margin: { bottom: 30 }, ...enterExit } },
+    art("talk_base.png", { inset: { left: 0, right: 0, top: 0, bottom: 0 } }, TALK.glass),
+    ...(tex["talk_deco.png"] ? [art("talk_deco.png", { inset: { left: 0, right: 0, top: 0, bottom: 0 } }, TALK.swirl)] : []),
+    ui.h(ui.Box, { style: { position: "absolute", inset: { left: 140, right: 140, top: 0, bottom: 0 }, flexDirection: "column", justifyContent: "center" } },
+      line(m.text, 34, TALK.ink, TALK.key)),
+    ...(m.speaker ? [ui.h(ui.Box, { style: { position: "absolute", inset: { left: 90, top: -18 }, size: { width: 260, height: 56 },
+      alignItems: "center", justifyContent: "center" } },
+      ...(plate ? [art("talk_name.png", { inset: { left: 0, right: 0, top: 0, bottom: 0 } }, TALK.plate)] : []),
+      line(m.speaker, 24, TALK.mark))] : []),
+    ui.h(ui.Box, { style: { position: "absolute", inset: { left: 0, right: 0, bottom: 34 }, alignItems: "center" } },
+      ui.h(ui.Text, { style: { font: "game", fontSize: 20, color: TALK.mark, drift: { y: 8, repeat: { every: 600 } } } }, "▼")));
+};
+
+/** Navi's bubble as the game draws her hints ("This place feels creepy..."): a dusky grey-blue pill, a pale rim,
+ *  white words in the game's font, over her own head in the world (on the HUD where she is not about). */
 const bubble = (m: Msg): ReturnType<typeof ui.h> =>
   ui.h(ui.Box, { style: {
-    padding: { left: 28, right: 28, top: 12, bottom: 14 }, background: "#141a3cc8", borderRadius: 40,
-    borderColor: "#c8d8ffb0", border: 2, boxShadow: { x: 0, y: 0, blur: 18, color: "#9fb8ff80" },
+    padding: { left: 26, right: 26, top: 10, bottom: 12 }, background: "#2c3244e0", borderRadius: 40,
+    borderColor: "#dde4f2c8", border: 2, boxShadow: { x: 0, y: 0, blur: 14, color: "#c8d4ff60" },
     maxSize: { width: 760 },
     enter: { opacity: [0, 1], scale: [0.9, 1], duration: 0.25 }, exit: { opacity: [1, 0], duration: 0.3 },
-  } }, line(m.text, 30));
+  } }, line(m.text, 28, INK, TALK.key));
+
+/** Adds a message behind the others; a burst never piles up: past 6 the oldest goes. Pure but for q: tested. */
+export const enqueue = <T>(q: T[], m: T, max = 6): T[] => { q.push(m); while (q.length > max) q.shift(); return q; };
 
 /** Queues a message by its key (strings/*.json), with a speaker key or none. */
 export const say = (key: string, opts: { speaker?: string; seconds?: number; vars?: Record<string, string | number> } = {}): void => {
-  queue.push({ speaker: opts.speaker ? t(opts.speaker) : "", text: t(key, opts.vars), seconds: hold || (opts.seconds ?? 6),
+  enqueue(queue, { speaker: opts.speaker ? t(opts.speaker) : "", text: t(key, opts.vars), seconds: hold || (opts.seconds ?? 6),
     navi: opts.speaker === "speaker.navi" });
-  if (queue.length > 6) queue.shift();   // a burst never piles up: the oldest goes
 };
 
 /** From main's update, every frame (cheap): the next message once the last one is gone. */

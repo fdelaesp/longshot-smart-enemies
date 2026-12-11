@@ -6,7 +6,7 @@ import { type Arch, type Habits, type Remap, type Window, PER_MAP, TOTAL, addExt
   parseExtras, planExtras, remaps, decodeStyle, encodeStyle, fresh, fromStored, learn, parseSpots, pickAttackButton,
   spotsText, stepArchetype, stepTier } from "../src/habits.ts";
 import { levelOf } from "../src/hud.ts";
-import { runs } from "../src/say.ts";
+import { enqueue, runs, talkFrame } from "../src/say.ts";
 import { npcSpeaker, padStep, pickNpc } from "../src/gates.ts";
 import { ARMS, type Chain, type Move, choose, contextOf, newBandit, observe, predict, reward, vectors } from "../src/live.ts";
 
@@ -321,6 +321,15 @@ export default {
     assert(r.sel === 3, `the stick (the up still held counts once), wrapping: ${r.sel}`);
     r = padStep(r, false, false, 0, true, 4); assert(r.close, "a fresh B closes");
 
+  },
+  "message box: a burst keeps the newest 6 in order; the talk window takes the game picture's shape, plain without it": (_g, assert) => {
+    const q: number[] = [];
+    for (let i = 1; i <= 9; i++) enqueue(q, i);
+    assert(q.join() === "4,5,6,7,8,9", `queue: ${q.join()}`);
+    const f = talkFrame({ "talk_base.png": [1467, 400] }, 1100);
+    assert(f.art && f.height === 300, `art frame: ${f.height}`);
+    assert(!talkFrame({}, 1100).art, "no pictures: the plain panel");
+    assert(!talkFrame({ "talk_base.png": [0, 0] }, 1100).art, "a broken size: the plain panel");
   },
   "starts cleanly in play": async (game, assert) => {
     if (!game.isReal) game.enterMap("test-field").setPlayer({ life: 12, maxLife: 12 });

@@ -34,6 +34,16 @@ WANTED = {
     ("Common", "ClearMark_00"): "done.png",           # the Triforce stamp of a finished event
     ("Common", "QuestionIcon_00"): "unknown.png",
     ("Common", "ChallengeIndexDot_00"): "dot.png",
+    # the talk window, as the game draws an NPC's words
+    ("Common", "MessageWindowCommonBase_00"): "talk_base.png",
+    ("Common", "MessageWindowCommonDeco_00"): "talk_deco.png",    # its swirl corners
+    ("Common", "MessageWindowCommonBaseSh_00"): "talk_shadow.png",
+    ("Common", "MessageNameTextBg_00"): "talk_name.png",          # the speaker's name plate
+    ("Common", "NextActionDot_00"): "talk_next.png",              # the "more" mark
+    # Navi's window (her hints)
+    ("Common", "MessageWindowNaviBase_00"): "navi_base.png",
+    ("Common", "MessageWindowNaviGlow_01"): "navi_glow.png",
+    ("Common", "HUDNaviIcon_Body_00"): "navi_icon.png",
 }
 FONT = "Font2/Scalable/CetraDisplayPro-Medium.Nin_Ounce_NVN2.bfotf.zs"   # the game's serif for titles
 MAX_SIDE = 2048   # an Image's src at most 2048 a side
@@ -151,8 +161,9 @@ def main():
         with open(os.path.join(out, "index.json"), "w", encoding="utf-8") as f:
             json.dump({k: list(v) for k, v in sorted(sizes.items())}, f, indent=1)
     print(f"ui_textures: {len(sizes) if not every else wrote} pictures in {out}")
-    if not every and wrote < len(WANTED):
-        print("ui_textures: some pictures were not found: the Quest Log draws plain colours where they are missing")
+    missing = [f"{arc}/{name}" for (arc, name), dest in WANTED.items() if dest not in sizes] if not every else []
+    if missing:
+        print(f"ui_textures: not in this dump: {', '.join(missing)}: the mod draws plain colours where they are missing")
 
 
 def shape(im, kind, dest):
