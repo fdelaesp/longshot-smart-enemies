@@ -288,14 +288,23 @@ export const OPEN_FIELD = ["HyruleField", "LostWood", "SacredForestMeadow", "Zor
 // (No Octorok: it lives in water, 2 m beside it may be land. No Skulltula or Moblin: they hang or stand guard.)
 export const CLONABLE = /^Enemy_(Tektite|Peahat|Leever|Guay|Keese|Wolfos|Lizalfos)/;
 export const isOpenField = (map: string): boolean => OPEN_FIELD.some((m) => map.startsWith(m));
+// Temples (v0.5): beside a room's own ground enemy, a different kind from the pool, so rooms mix enemy types. The
+// placements the game's room-clear checks name stay the game's own; an extra only adds a fight (tested: doors open).
+export const DUNGEONS = ["InsideTheDekuTree", "DodongoCavern", "InsideJabuJabuBelly", "ForestTemple", "FireTemple",
+  "WaterTemple", "ShadowTemple", "SpiritTemple", "BottomOfTheWell", "IceCavern", "GerudoTrainingGround", "InsideGanonCastle"];
+export const isDungeon = (map: string): boolean => DUNGEONS.includes(map);
+/** Ground enemies whose spot a temple extra may share (no flyers, swimmers, wall or ceiling ones, no minibosses). */
+export const TEMPLE_ANCHOR = /^Enemy_(Stalfos|Stalfos_Weak|Wolfos|ReDead|Gibdo|Lizalfos|Dinolfos|LikeLike|Dodongo|Freezard)$/;
+export const TEMPLE_POOL = ["Enemy_Lizalfos", "Enemy_Dinolfos", "Enemy_Wolfos", "Enemy_Moblin_Club", "Enemy_Stalfos"];
 export const PER_MAP = 3;
 export const TOTAL = 12;
 
 export type Extra = { map: string; age: "child" | "adult" | "both"; actor: string; pos: [number, number, number] };
 
-/** A placement's map folder and age from its file: `Banc/HyruleField/HyruleField_Child_Dynamic.bcett.byml.zs`. */
+/** A placement's map folder and age from its file: `Banc/HyruleField/HyruleField_Child_Dynamic.bcett.byml.zs` (or
+ *  `_Static`: some maps keep their enemies there). */
 export const mapOfFile = (file: string): { map: string; age: Extra["age"] } | null => {
-  const m = /^Banc\/(\w+)\/(\w+?)_(?:(Child|Adult)_)?Dynamic\./.exec(file);
+  const m = /^Banc\/(\w+)\/(\w+?)_(?:(Child|Adult)_)?(?:Dynamic|Static)\./.exec(file);
   if (!m || /AlwaysRespawn/.test(file)) return null;
   return { map: m[1], age: m[3] === "Child" ? "child" : m[3] === "Adult" ? "adult" : "both" };
 };
@@ -307,7 +316,7 @@ export const parseExtras = (s: unknown): Extra[] => {
     const [map, age, actor, ...xyz] = part.split(":");
     const pos = xyz.map(Number);
     if (!map || !/^\w+$/.test(map) || !(age === "child" || age === "adult" || age === "both")) continue;
-    if (!CLONABLE.test(actor ?? "") || !/^\w+$/.test(actor) || pos.length !== 3 || !pos.every(Number.isFinite)) continue;
+    if (!(CLONABLE.test(actor ?? "") || TEMPLE_POOL.includes(actor)) || !/^\w+$/.test(actor) || pos.length !== 3 || !pos.every(Number.isFinite)) continue;
     out.push({ map, age, actor, pos: pos as [number, number, number] });
   }
   return out;
@@ -334,9 +343,34 @@ export const addExtras = (list: Extra[], placements: { file: string; actor: stri
   return true;
 };
 
+/** Notes up to PER_MAP spots of a temple, 10 m apart at least (other rooms, mostly), each with a pool kind that is not
+ *  the room's own (picked from its position, so the same each time). False when nothing new. */
+export const addTempleExtras = (list: Extra[], placements: { file: string; actor: string; position: [number, number, number] }[],
+  max = 4096): boolean => {
+  const fresh: Extra[] = [];
+  for (const p of placements) {
+    if (!TEMPLE_ANCHOR.test(p.actor)) continue;
+    const where = mapOfFile(p.file);
+    if (!where || !isDungeon(where.map) || list.some((e) => e.map === where.map)) continue;
+    const mine = fresh.filter((e) => e.map === where.map);
+    if (mine.length >= PER_MAP || mine.some((e) => Math.hypot(e.pos[0] - p.position[0], e.pos[2] - p.position[2]) < 10)) continue;
+    const pool = TEMPLE_POOL.filter((k) => !p.actor.startsWith(k));
+    const actor = pool[Math.abs(Math.round(p.position[0]) + Math.round(p.position[2])) % pool.length];
+    // 2 m from it, on the side farthest from the map's other placements (no crate, door or enemy under it).
+    const [x, y, z] = p.position;
+    const room = placements.filter((q) => q !== p && Math.hypot(q.position[0] - x, q.position[2] - z) < 6);
+    const clear = (c: number[]) => Math.min(99, ...room.map((q) => Math.hypot(q.position[0] - c[0], q.position[2] - c[2])));
+    const pos = [[x + 2, y, z], [x - 2, y, z], [x, y, z + 2], [x, y, z - 2]].sort((a, b) => clear(b) - clear(a))[0];
+    fresh.push({ ...where, actor, pos: pos as [number, number, number] });
+  }
+  if (!fresh.length || extrasText([...list, ...fresh]).length > max) return false;
+  list.push(...fresh);
+  return true;
+};
+
 /** What the content module places: `tier` clones per map (never more than the map's own noted enemies, nor
  *  PER_MAP), TOTAL at most, each 2 m beside the enemy it copies. */
-export const planExtras = (list: Extra[], tier: number): Extra[] => {
+export const planExtras = (list: Extra[], tier: number, beside = 2): Extra[] => {
   const out: Extra[] = [];
   const per = new Map<string, number>();
   for (const e of list) {
@@ -344,7 +378,7 @@ export const planExtras = (list: Extra[], tier: number): Extra[] => {
     const n = per.get(k) ?? 0;
     if (n >= Math.min(tier, PER_MAP) || out.length >= TOTAL) continue;
     per.set(k, n + 1);
-    out.push({ ...e, pos: [e.pos[0] + 2, e.pos[1], e.pos[2]] });
+    out.push({ ...e, pos: [e.pos[0] + beside, e.pos[1], e.pos[2]] });
   }
   return out;
 };

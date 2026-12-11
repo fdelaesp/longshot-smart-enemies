@@ -2,7 +2,7 @@
 // the content module reads are pure functions, so they are checked directly; the last test checks the mod starts cleanly.
 
 import type { Tests } from "longshot/testing";
-import { type Arch, type Habits, type Remap, type Window, PER_MAP, TOTAL, addExtras, addSpots, emptyWindow, extrasText, mapOfFile,
+import { type Arch, type Habits, type Remap, type Window, PER_MAP, TOTAL, addExtras, addTempleExtras, type Extra, addSpots, emptyWindow, extrasText, mapOfFile,
   parseExtras, planExtras, remaps, decodeStyle, encodeStyle, fresh, fromStored, learn, parseSpots, pickAttackButton,
   spotsText, stepArchetype, stepTier } from "../src/habits.ts";
 import { ARMS, type Chain, type Move, choose, contextOf, newBandit, observe, predict, reward } from "../src/live.ts";
@@ -262,6 +262,23 @@ export default {
     assert.equal(planExtras(list, 2).length, TOTAL);
   },
 
+  "temple extras: another kind beside ground enemies, 10 m apart, dungeons only": (_g, assert) => {
+    const f = "Banc/ForestTemple/ForestTemple_Dynamic.bcett.byml.zs";
+    const list: Extra[] = [];
+    const ok = addTempleExtras(list, [
+      { file: f, actor: "Enemy_Stalfos_Weak", position: [0, 0, 0] },
+      { file: f, actor: "Enemy_Stalfos_Weak", position: [3, 0, 0] },        // same room: skipped
+      { file: f, actor: "Enemy_Skulltula", position: [50, 0, 0] },          // not a ground anchor
+      { file: f, actor: "Enemy_Wolfos", position: [40, 0, 7] },
+      { file: "Banc/HyruleField/HyruleField_Child_Dynamic.bcett.byml.zs", actor: "Enemy_Wolfos", position: [0, 0, 0] },
+    ]);
+    assert(ok && list.length === 2, `two spots, got ${list.length}`);
+    assert(!list[0].actor.startsWith("Enemy_Stalfos") && !list[1].actor.startsWith("Enemy_Wolfos"), "another kind than the room's");
+    assert(parseExtras(extrasText(list)).length === 2, "round trip keeps pool kinds");
+    assert(list[0].pos[0] === -2 && list[0].pos[2] === 0, "beside it, away from the other Stalfos at +3 m");
+    assert(planExtras(list, 0).length === 0 && planExtras(list, 1).length === 1, "tier 0 none, tier 1 one a map");
+    assert(!addTempleExtras(list, [{ file: f, actor: "Enemy_Wolfos", position: [90, 0, 0] }]), "a map noted once");
+  },
   "starts cleanly in play": async (game, assert) => {
     if (!game.isReal) game.enterMap("test-field").setPlayer({ life: 12, maxLife: 12 });
     await game.frames(30);

@@ -17,9 +17,10 @@ import storage from "longshot/storage";
 import settings from "longshot/settings";
 import content from "longshot/content";
 import log from "longshot/log";
+import ui from "longshot/ui";
 import rules from "longshot/rules";
 import type { Rule } from "longshot";
-import { type Habits, KINDS, addExtras, isOpenField, addSpots, emptyWindow, encodeStyle, extrasText, fresh, fromStored, decodeStyle, learn, parseExtras,
+import { type Habits, KINDS, addExtras, addTempleExtras, isDungeon, isOpenField, addSpots, emptyWindow, encodeStyle, extrasText, fresh, fromStored, decodeStyle, learn, parseExtras,
   parseSpots, pickAttackButton, spotsText, stepArchetype, stepTier } from "./habits.ts";
 import { ARMS, type Chain, DAMAGE_BY_TIER, type Move, choose, contextOf, newBandit, observe, predict, reward } from "./live.ts";
 
@@ -36,7 +37,10 @@ const ITEM = new Set(["bomb", "hammer", "fire"]);
 const LIVE_EVERY = 600;       // frames between the live bandit's picks (10 s)
 // The smart copies' actor files (the content module's `content.actor` names them from the mod's id).
 // ponytail: written out, not passed: the content module cannot hand values to this one. Check the log if the id changes.
-const SMART_FILES = KINDS.map((k) => `Enemy_M0ff06b13_${k.copy}`);
+// Iron Knuckles keep the game's tree (theirs waits for its room's event: spawned elsewhere, smart or not, they stay
+// seated), but get the live speed and the tier damage like the smart kinds.
+const HARD = ["Enemy_IronKnuckle_Silver", "Enemy_IronKnuckle_Black", "Enemy_IronKnuckle_White", "Enemy_MiddleBoss_IronKnuckle_Nabooru"];
+const SMART_FILES = [...KINDS.map((k) => `Enemy_M0ff06b13_${k.copy}`), ...HARD];
 const SAVE_KEY = "habits.v1";
 
 let habits: Habits = fresh();
@@ -67,6 +71,15 @@ const get = (id: string): unknown => {   // ponytail: any id: the KINDS name the
   try { return settings.get(id as Parameters<typeof settings.get>[0]); } catch { return null; }
 };
 const learning = (): boolean => get("smart") !== false && get("learn") !== false;
+const STYLE_NAMES: Record<string, string> = { T: "Turtle", M: "Masher", S: "Spinner", J: "Jumper", D: "Duelist",
+  R: "Ranger", B: "Bomber", A: "Avoider", N: "Neutral" };
+let lastShownArm = -1;
+/** The "Show what it learns" toggle: a note on screen, and always the same line in the log. */
+const show = (text: string): void => {
+  log.info(`smartenemies: show: ${text}`);
+  const v = get("show");
+  if (v === true || v === 1) try { ui.notify(text, { seconds: 4 }); } catch { /* no HUD now (a menu) */ }
+};
 const debug = (): boolean => get("debug") === true || get("debug") === 1;
 
 const guard = (what: string, fn: () => void): void => {
@@ -113,10 +126,11 @@ const liveStep = (): void => {
   if (!fought && arm >= 0) return;
   armCtx = contextOf(predict(chain, prev2, prev1));
   arm = choose(bandit, armCtx);
+  if (arm !== lastShownArm) { show(`Smart Enemies: enemy speed x${ARMS[arm]}`); lastShownArm = arm; }
   const ok = actors.setAnimationRules(SMART_FILES.map((file) => ({ file, rate: ARMS[arm] })));
   if (habits.tier !== damageTier) {
     for (const r of damageRules) r.remove();
-    damageRules = KINDS.filter((k) => !("noDamageRule" in k)).map((k) => k.actor as string).map((owner) =>
+    damageRules = [...KINDS.filter((k) => !("noDamageRule" in k)).map((k) => k.actor as string), ...HARD].map((owner) =>
       rules.damageTaken.add({ scale: DAMAGE_BY_TIER[habits.tier], where: { source: { owner } } }));
     damageTier = habits.tier;
   }
@@ -135,6 +149,16 @@ const scanMap = (map: string): void => {
       if (addExtras(extras, list)) {
         settings.set("extras", extrasText(extras));
         log.info(`smartenemies: field enemies of ${map} noted for skilled play${debug() ? `: ${extrasText(extras)}` : ""}`);
+      }
+    }), (e) => log.warn(`smartenemies: placements of ${map}: ${e instanceof Error ? e.message : String(e)}`));
+  }
+  if ((get("temples") === true || get("temples") === 1) && isDungeon(map)) {
+    content.read.placements(map).then((list) => guard("temples", () => {
+      if (!list?.length) return;
+      const extras = parseExtras(get("temple_extras"));
+      if (addTempleExtras(extras, list)) {
+        settings.set("temple_extras", extrasText(extras));
+        log.info(`smartenemies: ${map}: spots for mixed enemies noted${debug() ? `: ${extrasText(extras)}` : ""}`);
       }
     }), (e) => log.warn(`smartenemies: placements of ${map}: ${e instanceof Error ? e.message : String(e)}`));
   }
@@ -163,10 +187,13 @@ const think = (): void => {
   if (targeting && Math.abs(stickX) > STICK) win.strafeSeconds += THINK_EVERY / 60;
   if (win.seconds < LEARN_EVERY) return;
   if (learning()) {
-    const was = habits.arch;
+    const was = habits.arch, tierWas = habits.tier;
     habits = stepArchetype(stepTier(learn(habits, win)), win.hits + win.kills > 0);
     habits = { ...habits, attackButton: pickAttackButton(votes, habits.attackButton) };
-    if (habits.arch !== was) log.info(`smartenemies: play style now ${habits.arch} (tier ${habits.tier})`);
+    if (habits.arch !== was || habits.tier !== tierWas) {
+      log.info(`smartenemies: play style now ${habits.arch} (tier ${habits.tier})`);
+      show(`Smart Enemies: you play like a ${STYLE_NAMES[habits.arch] ?? habits.arch}, skill tier ${habits.tier}`);
+    }
     saveHabits();
     if (debug()) log.info(`smartenemies: learned ${JSON.stringify(habits)}`);
   }

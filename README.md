@@ -156,6 +156,15 @@ Add it as a local mod in the profile's `profile.json`: `{"id": "local/SmartStalf
     once (Lizalfos, Dinolfos, Wolfos, club Moblin, ReDead, Smart Stalfos), the Nemesis and two extra Tektites at
     tier 2: no crash. Tier 2 damage seen: a club Moblin's hit went from 8 to 12 once the rule was on. Extra Tektites
     killed, then Link sent to Kokiri Forest and back: all eight Tektites, both extras among them, were back.
+  - v0.5.0 (all runs without a crash): Iron Knuckles (all colours and Nabooru's) get the live speed and tier damage (their
+    own tree waits for their room's event; put beside one in the Spirit Temple, it stayed seated, so its fight is not
+    watched). Tier 1 damage rule seen on (x1.25). Extra Tektites placed on Death Mountain Trail (a second open map).
+    Experimental, off by default: **Mixed enemies in temples**: at tier 1-2, 1-2 Lizalfos, Dinolfos, Wolfos, club
+    Moblins or Stalfos placed 2 m beside a temple's own ground enemies (seen placed in the Spirit and Forest Temples,
+    no crash; a Lizalfos there hit for 6 instead of 4 at tier 2). Not verified: that a room which opens its doors when
+    cleared still does (the test teleports into rooms, which does not start their events). Turn it on at your own risk;
+    if a door stays shut, kill the extra enemies too, or turn it off and reload. **Show what it learns**: a short
+    note when your style, tier or the enemies' speed changes.
   - Tried and left out: the spear Moblin (stands waiting), the silver Iron Knuckle (stays seated) and the Stalchild
     (digs back in) never fought when spawned in the test field, smart or the game's own, so their rules could not be
     watched; the Octorok shoots from water and has no melee to re-point.
