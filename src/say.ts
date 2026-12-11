@@ -28,9 +28,9 @@ export const runs = (s: string): [string, boolean][] => {
 };
 
 /** A line of text with its red runs, in the game's font. */
-export const line = (s: string, size = 30, color: `#${string}` = INK): ReturnType<typeof ui.h> =>
-  ui.h(ui.Box, { style: { flexDirection: "row", flexWrap: "wrap" } },
-    ...runs(s).map(([x, red]) => ui.h(ui.Text, { style: { font: "game", fontSize: size, color: red ? RED : color } }, x)));
+export const line = (s: string, size = 30, color: `#${string}` = INK, hi: `#${string}` = RED, center = false): ReturnType<typeof ui.h> =>
+  ui.h(ui.Box, { style: { flexDirection: "row", flexWrap: "wrap", ...(center ? { justifyContent: "center" as const } : {}) } },
+    ...runs(s).map(([x, red]) => ui.h(ui.Text, { style: { font: "game", fontSize: size, color: red ? hi : color } }, x)));
 
 type Msg = { speaker: string; text: string; seconds: number; navi: boolean };
 const queue: Msg[] = [];

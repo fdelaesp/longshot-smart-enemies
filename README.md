@@ -116,7 +116,20 @@ Add it as a local mod in the profile's `profile.json`: `{"id": "local/SmartStalf
 "on": true}`. It replaces the whole shared AI pack: it conflicts with any other mod that replaces
 `Pack/AI.Global.Product.111.pack.zs`. Delete the folder to undo.
 
-## Settings
+## Optional: the Quest Log in the game's own look (built on your PC)
+
+The Quest Log page (pause menu, System, Quest Log) is laid out like the game's Collection page: the chosen entry on
+the left (its item large, its name, the swirl rule, the text), the entries as slots on a carved wooden column on the
+right; up/down (d-pad or stick) choose, B goes back to the menu. Its pictures and the serif title lettering are
+the game's own, so they are not in this repository: `tools/ui_textures.py` makes them from **your own** dump into the
+mod's `tex/` folder (the menu backgrounds, rule, slot and marks from `UI/Layout2Archive/Common...bntx.zs`, the titles
+drawn in the game's title font from `Font2/Scalable`). Without them the page keeps the same layout in plain colours.
+
+```
+pip install zstandard texture2ddecoder pillow numpy
+python tools/ui_textures.py <your dump>/romfs     # run it in the installed mod's folder: writes tex/
+```
+
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -192,6 +205,9 @@ Add it as a local mod in the profile's `profile.json`: `{"id": "local/SmartStalf
       once someone told you or you tried. Once per thing per map, never twice in 40 s.
     - The Quest Log is a button in the pause menu, not the game's own log: the game's quests are Enum flags,
       which a mod cannot write (only switches and counters), and its "Event Update" pop-up comes only with them.
+      Tried for 0.7 (not shipped): `content.patch` added the rows, flags and texts without a fault, but the game's
+      flag calls did not find the added step flags, and the pop-up's state lives in a structure a patch cannot
+      extend, so the events never advanced. The page is the log.
       Navi speaks silently: the API plays only the mod's own sound files, not the game's.
     - Not possible (the API has no call for it): a fight on horseback; telling an ice arrow from a plain one (hits
       only say "arrow"); "Shadow Epona" (Phantom Ganon's horse has no health, so it cannot be beaten: dropped).

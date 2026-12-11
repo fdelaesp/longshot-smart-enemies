@@ -46,7 +46,16 @@
       "nabooru": "The Iron Knuckle in the Spirit Temple: equip [r]Biggoron's Sword[/r] to break its guard.",
       "ice": "White Wolfos, Ice Cavern: block its leap with your [r]shield[/r], burn it with [r]fire[/r] or blast it with [r]bombs[/r]. Mash [r]A[/r] if it freezes you.",
       "well": "Dead Hand, Bottom of the Well: weak to [r]Deku Sticks[/r]; the [r]Sun's Song[/r] stuns the dead."
-    }
+    },
+    "back": "Back",
+    "names": {
+      "bongo": "The Drum in the Dark",
+      "nabooru": "The Iron Guard",
+      "ice": "The White Wolf",
+      "well": "What Lives in the Well"
+    },
+    "unknown": "Not yet heard of.",
+    "select": "Select"
   },
   "shadow": {
     "stones": "Three Spiritual Stones... yet the Door of Time still waits. [r]Prove[/r] you are worthy of it.",

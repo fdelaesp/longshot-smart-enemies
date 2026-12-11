@@ -1,7 +1,7 @@
 #:schema https://longshot.magicbean.dev/schemas/mod.schema.json
 id = "fdelaesp/smartenemies"
 name = "Smart Enemies"
-version = "0.6.1"
+version = "0.7.0"
 api = "0.1"
 runtime = "js"
 entry = "src/main.ts"
@@ -68,7 +68,7 @@ id = "gates"
 type = "toggle"
 label = "Bosses that need their item"
 default = true
-help = "Bongo Bongo can only be hurt once you own the ice arrows, Nabooru's Iron Knuckle only with Biggoron's Sword equipped. You are told where to get them before the fight (Kakariko, the Graveyard, Gerudo Fortress, the Colossus, the dungeon door) and they go in the quest log (pause menu, System page: Registro de misiones). Turn it off if you are ever stuck."
+help = "Bongo Bongo can only be hurt once you own the ice arrows, Nabooru's Iron Knuckle only with Biggoron's Sword equipped. You are told where to get them before the fight (Kakariko, the Graveyard, Gerudo Fortress, the Colossus, the dungeon door) and they go in the quest log (pause menu, System page: Quest Log). Turn it off if you are ever stuck."
 
 [[settings]]
 id = "gtg_extras"

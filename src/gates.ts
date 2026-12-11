@@ -12,6 +12,8 @@ import { GOLD, line, navi, PANEL, say } from "./say.ts";
 import actors from "longshot/actors";
 import player from "longshot/player";
 import log from "longshot/log";
+import files from "longshot/files";
+import input from "longshot/input";
 import { type Rule, has } from "longshot";
 
 const heldOk = (item: string): boolean | null => {
@@ -84,13 +86,127 @@ const logLines = (): string[] => {
   });
   return l.length ? l : [t("quest.none")];
 };
-const logBody = (): ReturnType<typeof ui.h> => ui.h(ui.Box, { style: { flexDirection: "column", padding: 20, gap: 14, background: PANEL, borderRadius: 14 } },
-  ...logLines().map((l) => line(l, 26)));
+// The page as the game draws its own Collection page (the user's own screens side by side): an opaque dark brown
+// field; on the left the chosen entry, its item's picture large, its name in the game's serif title face, the
+// swirl-ended rule and the text centred under it; on the right a carved wooden column of slots, a ring on the
+// chosen one. The pictures and the serif titles are the game's, made from the player's own files by
+// tools/ui_textures.py into tex/ (never shipped); without them the page draws the same layout in plain colours.
+const MENU = { field: "#1d140c", wood: "#2e2013", slot: "#140d07", cream: "#f3ead8", gold: "#e2bd62", rule: "#b6a27c", dim: "#8c7a5e" } as const;
+const ICONS: Record<string, string> = { bongo: "Item_Arrow_Ice", nabooru: "Weapon_Sword_Biggoron", ice: "Item_Bomb", well: "Item_DekuStick" };
+let tex: Record<string, readonly [number, number]> = {};
+let sel = 0;
+type El = ReturnType<typeof ui.h>;
+const img = (name: string, style: Record<string, unknown>, tint?: `#${string}`, fit: "contain" | "cover" | "fill" = "contain"): El | null =>
+  tex[name] ? (ui.h(ui.Image, { src: `tex/${name}`, fit, ...(tint ? { tint } : {}), style: style as never }) as El) : null;
+/** A title: the game's serif picture at this height, or the menu font where there is none. */
+const title = (key: string, text: string, height: number): El => {
+  const s = tex[`title_${key}.png`];
+  return s ? img(`title_${key}.png`, { size: { width: Math.round(height * s[0] / s[1]), height } })!
+    : ui.h(ui.Text, { style: { font: "game", fontSize: Math.round(height * 0.9), fontWeight: "bold", color: "#ffffff" } }, text);
+};
+const rule2 = (width: number): El => img("divider.png", { size: { width, height: Math.round(width * (tex["divider.png"]?.[1] ?? 1) / (tex["divider.png"]?.[0] ?? 1)) } }, MENU.rule)
+  ?? ui.h(ui.Box, { style: { size: { width, height: 2 }, background: MENU.rule } });
+const known = (id: string): boolean => !!told[id];
+const entryText = (id: string): string => {
+  const g = GATES.find((x) => x.id === id);
+  return `${g ? (lastState[g.id] ? "✔ " : "") : ""}${t(`quest.entries.${id}`)}`;
+};
+const leftColumn = (): El => {
+  const w = WARNINGS[sel];
+  const on = known(w.id);
+  const done = on && GATES.some((g) => g.id === w.id && lastState[g.id]);
+  return ui.h(ui.Box, { style: { size: { width: "46%", height: "100%" }, flexDirection: "column", alignItems: "center",
+    justifyContent: "center", gap: 26, padding: { left: 70, right: 70, top: 120, bottom: 90 } } },
+    ui.h(ui.Box, { style: { size: { width: 300, height: 300 }, alignItems: "center", justifyContent: "center" } },
+      on ? ui.h(ui.Icon, { item: ICONS[w.id], style: { size: { width: 280, height: 280 } } as never })
+        : img("unknown.png", { size: { width: 150, height: 150 } }, MENU.dim) ?? ui.h(ui.Text, { style: { font: "game", fontSize: 140, color: MENU.dim } }, "?")),
+    on ? title(w.id, t(`quest.names.${w.id}`), 54) : ui.h(ui.Text, { style: { font: "game", fontSize: 56, color: MENU.dim } }, "???"),
+    rule2(640),
+    ui.h(ui.Box, { style: { size: { width: 640 }, flexDirection: "column", alignItems: "center" } },
+      on ? line(entryText(w.id), 30, MENU.cream, MENU.gold, true) : ui.h(ui.Text, { style: { font: "game", fontSize: 30, color: MENU.dim, textAlign: "center" } }, t("quest.unknown"))),
+    done ? img("done.png", { size: { width: 64, height: 64 } }, MENU.gold) : null);
+};
+const slotRow = (id: string, i: number): El => {
+  const on = known(id), here = i === sel;
+  return ui.h(ui.Box, { style: { flexDirection: "row", alignItems: "center", gap: 28 } },
+    ui.h(ui.Box, { style: { size: { width: 150, height: 150 }, alignItems: "center", justifyContent: "center" } },
+      img("slot.png", { position: "absolute", inset: 0 }, MENU.slot)
+        ?? ui.h(ui.Box, { style: { position: "absolute", inset: 8, background: MENU.slot, borderRadius: 24 } }),
+      on ? ui.h(ui.Icon, { item: ICONS[id], style: { size: { width: 104, height: 104 } } as never })
+        : img("unknown.png", { size: { width: 52, height: 52 } }, MENU.dim) ?? ui.h(ui.Text, { style: { font: "game", fontSize: 54, color: MENU.dim } }, "?"),
+      here ? (img("cursor.png", { position: "absolute", inset: 0 }, "#ffffff")
+        ?? ui.h(ui.Box, { style: { position: "absolute", inset: 0, border: 4, borderColor: "#ffffff", borderRadius: 24 } })) : null),
+    ui.h(ui.Text, { style: { font: "game", fontSize: 30, color: here ? "#ffffff" : on ? MENU.cream : MENU.dim } },
+      on ? t(`quest.names.${id}`) : "???"));
+};
+const rightColumn = (): El => ui.h(ui.Box, { style: { size: { width: "40%", height: "100%" }, flexDirection: "column",
+  justifyContent: "center", gap: 34, padding: { left: 80, top: 120, bottom: 120 }, background: tex["column.png"] ? undefined : MENU.wood } },
+  img("column.png", { position: "absolute", inset: 0 }, "#ffffff", "fill"),
+  ...WARNINGS.map((w, i) => slotRow(w.id, i)));
+const logBody = (): El => ui.h(ui.Box, { style: {
+  size: { width: "100%", height: "100%" }, flexDirection: "row", justifyContent: "spaceBetween", background: MENU.field,
+  enter: { opacity: [0, 1], duration: 0.15 }, exit: { opacity: [1, 0], duration: 0.12 } } },
+  img("bg.png", { position: "absolute", inset: 0 }, "#ffffff", "cover"),
+  leftColumn(),
+  rightColumn(),
+  ui.h(ui.Box, { style: { position: "absolute", inset: { top: 0, left: 0, right: 0 }, size: { height: 120 }, alignItems: "center", justifyContent: "center" } },
+    img("header.png", { position: "absolute", inset: 0 }, "#ffffff", "cover"),
+    title("page", t("quest.title"), 52)),
+  ui.h(ui.Box, { style: { position: "absolute", inset: { right: 60, bottom: 30 }, flexDirection: "row", alignItems: "center", gap: 14 } },
+    ui.h(ui.Text, { style: { font: "game", fontSize: 30, color: MENU.cream } }, t("quest.select")),
+    ui.h(ui.ButtonPrompt, { action: "updown" }),
+    ui.h(ui.Box, { style: { size: { width: 30 } } }),
+    ui.h(ui.Text, { style: { font: "game", fontSize: 30, color: MENU.cream } }, t("quest.back")),
+    ui.h(ui.ButtonPrompt, { action: "back" })));
+const page = (): El => ui.h(ui.Window, { title: t("quest.title"), fullscreen: true, titleBar: false, popOut: false }, logBody());
+
+/** The pictures tools/ui_textures.py made (tex/index.json: name -> size); none: plain colours. */
+export const loadQuestTex = (): void => {
+  files.text("tex/index.json").then((s) => {
+    const j = JSON.parse(s) as Record<string, [number, number]>;
+    tex = j && typeof j === "object" ? j : {};
+    log.info(`smartenemies: quest log pictures: ${Object.keys(tex).length}`);
+  }, () => { tex = {}; log.info("smartenemies: quest log pictures: none (tools/ui_textures.py makes them): plain colours"); });
+};
+
+// While the page is open the controller is the page's: up and down (the d-pad or the stick) move the ring, B closes
+// the page and leaves the game's menu open, as the game's own pages do; the game reads nothing meanwhile.
+/** One frame of the page's controls (pure: tested): the ring moves once per push of up or down, wrapping; B,
+ *  pressed (not held from the button that opened it), closes the page only: that B is the page's, the game's menu
+ *  never sees it, so the player is back on its System page, as the game's own nested pages behave. */
+export const padStep = (s: { sel: number; lastY: number; lastB: boolean }, up: boolean, down: boolean, stickY: number, b: boolean, n: number):
+  { sel: number; lastY: number; lastB: boolean; close: boolean; moved: boolean } => {
+  const y = up || stickY > 0.6 ? 1 : down || stickY < -0.6 ? -1 : 0;
+  const moved = y !== 0 && y !== s.lastY;
+  const sel = moved ? (s.sel + (y > 0 ? n - 1 : 1)) % n : s.sel;
+  return { sel, lastY: y, lastB: b, close: b && !s.lastB, moved };
+};
+let padSub: { off(): void } | null = null;
+let padState = { sel: 0, lastY: 0, lastB: true };
+let closing = false;   // the page shut by B: its controls stay the page's until B is let go, so the game never sees it
+const closeLog = (): void => { win?.unmount(); win = null; padSub?.off(); padSub = null; closing = false; };
+const takePad = (): void => {
+  if (padSub) { closing = false; return; }
+  padState = { sel, lastY: 0, lastB: true };
+  try {
+    padSub = input.pad.intercept((d) => {
+      const bt = d.buttons;
+      if (closing) { if (bt.b) d.cancel(); else closeLog(); return; }
+      const r = padStep(padState, bt.dpadUp, bt.dpadDown, d.left.y, bt.b, WARNINGS.length);
+      padState = r; sel = r.sel;
+      d.cancel();   // the game reads nothing while the page is open: its menu stays where it was
+      if (r.close) { win?.unmount(); win = null; closing = true; }
+      else if (r.moved) win?.update(page());
+    });
+  } catch (e) { log.warn(`smartenemies: quest log controls: ${e instanceof Error ? e.message : String(e)}`); }
+};
 
 const openLog = (): void => {
-  const el = ui.h(ui.Window, { title: t("quest.title"), width: 900, height: 420 }, logBody());
+  if (!win?.isMounted && !told[WARNINGS[sel].id]) sel = Math.max(0, WARNINGS.findIndex((w) => told[w.id]));   // open on something heard
+  const el = page();
   if (win?.isMounted) win.update(el);
   else win = ui.mount(el, { surface: "window", open: true, focus: true });
+  takePad();
   log.info("smartenemies: quest log opened");
 };
 
@@ -106,7 +222,7 @@ const pausedPanel = (paused: boolean): void => {
 const remember = (id: string): void => {
   told[id] = true;
   if (storage.save.slot() !== null) storage.save.set(KEY, told);
-  if (win?.isMounted) win.update(ui.h(ui.Window, { title: t("quest.title"), width: 900, height: 420 }, logBody()));   // an open log shows it at once
+  if (win?.isMounted) win.update(page());   // an open log shows it at once
 };
 
 /** Once a second: lift or put up each gate; the warnings: someone in town when Link walks up to them, Navi on
@@ -146,12 +262,14 @@ export const gatesTick = (map: string, entered: boolean, debug = false): void =>
     log.info(`smartenemies: ${who} warns ${w.id} in ${map}`);
   }
   lastState = state;
-  if (win?.isMounted) win.update(ui.h(ui.Window, { title: t("quest.title"), width: 900, height: 420 }, logBody()));
+  if (win?.isMounted) win.update(page());
 };
 
 /** Each frame from main (cheap): the paused-only fallback panel. */
 export const gatesFrame = (paused: boolean): void => {
   if (!byButton && (paused !== !!pausePanel)) pausedPanel(paused);
+  // B reaches the game's menu, not the log: the log goes when the menu does (the game back in play)
+  if (!paused && (win?.isMounted || padSub) && !closing) closeLog();
 };
 
 /** A hit on a shut boss: one reminder, so a player who skipped the hints knows why and how to get out. */
@@ -166,6 +284,7 @@ export const gateBounce = (target: string): void => {
 export const startGates = (): void => {
   storage.save.loaded.on(() => { load(); bounced = {}; });
   load();
+  loadQuestTex();
   try {
     if (has("game.pauseMenu.addButton")) {
       const b = game.pauseMenu.addButton({ label: t("quest.button") });

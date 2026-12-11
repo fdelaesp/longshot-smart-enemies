@@ -15,3 +15,5 @@ longshot-components*
 gamedata/
 *.ainb
 __pycache__/
+# The Quest Log's pictures, made from the player's own game by tools/ui_textures.py: never commit.
+tex/

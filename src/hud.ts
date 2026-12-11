@@ -29,7 +29,7 @@ export const drawLevel = (skill: number, tier: number, style: string): void => {
   levelCanvas!.redraw((d) => {
     d.rect({ x: 0, y: 14, w: 380, h: 14, radius: 6, fill: "#0a0a14d9" });
     d.rect({ x: 2, y: 16, w: Math.max(0, 376 * part), h: 10, radius: 3, fill: tier === 2 ? "#e05050" : tier === 1 ? "#e0b040" : "#50c060" });
-    d.text(t("hud.link", { level, style, tier }), { x: 2, y: 0, size: 20, font: "game", color: "#ffffff", shadow: "#000000" });
+    d.text(t("hud.link", { level, style, tier }), { x: 2, y: 0, size: 22, font: "game", color: "#f3ead8", dropShadow: { color: "#000000b0", y: 2 } });   // as the game's own HUD text: cream, a soft drop shadow
   });
 };
 

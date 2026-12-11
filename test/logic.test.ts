@@ -7,7 +7,7 @@ import { type Arch, type Habits, type Remap, type Window, PER_MAP, TOTAL, addExt
   spotsText, stepArchetype, stepTier } from "../src/habits.ts";
 import { levelOf } from "../src/hud.ts";
 import { runs } from "../src/say.ts";
-import { npcSpeaker, pickNpc } from "../src/gates.ts";
+import { npcSpeaker, padStep, pickNpc } from "../src/gates.ts";
 import { ARMS, type Chain, type Move, choose, contextOf, newBandit, observe, predict, reward, vectors } from "../src/live.ts";
 
 // Seeded random numbers (mulberry32), so a failing tournament seed can be replayed.
@@ -309,6 +309,18 @@ export default {
     assert(pickNpc(n, 7, "bongo") === pickNpc([...n].reverse(), 7, "bongo"), "order-independent");
     assert(pickNpc([], 7, "bongo") === null, "nobody");
     assert(npcSpeaker("Npc_Gerudo_008") === "speaker.gerudo" && npcSpeaker("Npc_Zora_001") === "speaker.zora", "kinds");
+  },
+  "quest log page: up/down move the ring once a push; B closes the page only when pressed afresh": (_g, assert) => {
+    let s = { sel: 0, lastY: 0, lastB: true };
+    let r = padStep(s, false, false, 0, true, 4);
+    assert(!r.close, "the B held from opening does not close it");
+    r = padStep(r, false, true, 0, false, 4); assert(r.sel === 1 && r.moved, "down");
+    r = padStep(r, false, true, 0, false, 4); assert(r.sel === 1 && !r.moved, "held down moves once");
+    r = padStep(r, true, false, 0, false, 4); assert(r.sel === 0, "up");
+    r = padStep(r, false, false, 0.9, false, 4); r = padStep(r, false, false, 0, false, 4); r = padStep(r, false, false, 0.9, false, 4);
+    assert(r.sel === 3, `the stick (the up still held counts once), wrapping: ${r.sel}`);
+    r = padStep(r, false, false, 0, true, 4); assert(r.close, "a fresh B closes");
+
   },
   "starts cleanly in play": async (game, assert) => {
     if (!game.isReal) game.enterMap("test-field").setPlayer({ life: 12, maxLife: 12 });
