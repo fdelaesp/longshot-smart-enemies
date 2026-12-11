@@ -106,6 +106,7 @@ const pausedPanel = (paused: boolean): void => {
 const remember = (id: string): void => {
   told[id] = true;
   if (storage.save.slot() !== null) storage.save.set(KEY, told);
+  if (win?.isMounted) win.update(ui.h(ui.Window, { title: t("quest.title"), width: 900, height: 420 }, logBody()));   // an open log shows it at once
 };
 
 /** Once a second: lift or put up each gate; the warnings: someone in town when Link walks up to them, Navi on
