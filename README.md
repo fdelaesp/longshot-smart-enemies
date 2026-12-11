@@ -187,8 +187,9 @@ Add it as a local mod in the profile's `profile.json`: `{"id": "local/SmartStalf
       the boss room (the harness stops at the game-over screen); turn **Bosses that need their item** off if stuck.
     - Messages in the style of the game's text box (strings/en.json; other languages can be added there). Someone
       in town warns you before each gated or special fight (a villager, a Gerudo, a Zora: one of the people on the
-      map, the same one for a save) when you walk up to them; Navi reminds you on the way into the dungeon, and
-      when you burn, freeze or hit a shut boss: once per thing per map, never twice in 40 s.
+      map, the same one for a save) when you walk up to them; Navi hints (never names the item: a vague word on the
+      way in, a clearer one after a failed try) in a bubble like her own; the plain answer goes in the Quest Log
+      once someone told you or you tried. Once per thing per map, never twice in 40 s.
     - The Quest Log is a button in the pause menu, not the game's own log: the game's quests are Enum flags,
       which a mod cannot write (only switches and counters), and its "Event Update" pop-up comes only with them.
       Navi speaks silently: the API plays only the mod's own sound files, not the game's.

@@ -4,6 +4,7 @@
 import ui from "longshot/ui";
 import { t } from "longshot/i18n";
 import log from "longshot/log";
+import actors from "longshot/actors";
 
 export const RED = "#ff4a3a" as const;
 export const PANEL = "#0a0a14d9" as const;
@@ -33,7 +34,8 @@ export const line = (s: string, size = 30, color: `#${string}` = INK): ReturnTyp
 
 type Msg = { speaker: string; text: string; seconds: number; navi: boolean };
 const queue: Msg[] = [];
-let showing: { readonly isMounted: boolean } | null = null;
+let showing: { readonly isMounted: boolean; unmount(): void } | null = null;
+let showingUntil = 0;   // a Navi bubble's end (a world label has no timer of its own)
 let hold = 0;          // test runs: every message held this long, so a screenshot finds it
 let tick = 0;          // frames, counted by sayFrame
 let naviAt = -1e9;     // Navi's last reminder
@@ -52,6 +54,16 @@ const box = (m: Msg): ReturnType<typeof ui.h> =>
   line(m.text),
   ui.h(ui.Text, { style: { font: "game", fontSize: 26, color: RED, alignSelf: "end",
     drift: { y: 14, repeat: { every: 600 } } } }, "▼"));
+
+/** Navi's bubble as the game draws her hints: a pill of dusky glass with a pale glowing rim, the game's font, over
+ *  her own head in the world (on the HUD where she is not about). */
+const bubble = (m: Msg): ReturnType<typeof ui.h> =>
+  ui.h(ui.Box, { style: {
+    padding: { left: 28, right: 28, top: 12, bottom: 14 }, background: "#141a3cc8", borderRadius: 40,
+    borderColor: "#c8d8ffb0", border: 2, boxShadow: { x: 0, y: 0, blur: 18, color: "#9fb8ff80" },
+    maxSize: { width: 760 },
+    enter: { opacity: [0, 1], scale: [0.9, 1], duration: 0.25 }, exit: { opacity: [1, 0], duration: 0.3 },
+  } }, line(m.text, 30));
 
 /** Queues a message by its key (strings/*.json), with a speaker key or none. */
 export const say = (key: string, opts: { speaker?: string; seconds?: number; vars?: Record<string, string | number> } = {}): void => {
@@ -72,10 +84,18 @@ export const navi = (event: string, map: string, key: string, vars?: Record<stri
 
 export const sayFrame = (): void => {
   tick++;
+  if (showing?.isMounted && showingUntil && tick >= showingUntil) { showing.unmount(); showing = null; showingUntil = 0; }
   if (showing?.isMounted || !queue.length) return;
   const m = queue.shift()!;
   try {
-    showing = ui.mount(box(m), { surface: "hud", region: "bottom", id: "say", title: "Messages", anchor: "center", for: m.seconds });
+    const fairy = m.navi ? actors.list({ type: "Npc_Navi", limit: 1 })[0] : undefined;
+    if (fairy) {
+      showing = ui.mount(ui.h(ui.World, { at: fairy.actor, offset: [0, 0.45, 0], maxDistance: 40 }, bubble(m)), { surface: "world" });
+      showingUntil = tick + m.seconds * 60;
+      return;
+    }
+    showingUntil = 0;
+    showing = ui.mount(m.navi ? bubble(m) : box(m), { surface: "hud", region: m.navi ? "center" : "bottom", id: "say", title: "Messages", anchor: "center", for: m.seconds });
   } catch (e) {
     log.warn(`smartenemies: message not shown: ${e instanceof Error ? e.message : String(e)}`);
     showing = null;

@@ -80,7 +80,7 @@ let byButton = false;
 const logLines = (): string[] => {
   const l = WARNINGS.filter((w) => told[w.id]).map((w) => {
     const g = GATES.find((x) => x.id === w.id);
-    return g ? `${lastState[g.id] ? "✔" : "○"} [r]${t(g.item)}[/r]: ${t(w.hint)}` : `• ${t(w.hint)}`;
+    return g ? `${lastState[g.id] ? "✔" : "○"} ${t(`quest.entries.${w.id}`)}` : `• ${t(`quest.entries.${w.id}`)}`;
   });
   return l.length ? l : [t("quest.none")];
 };
@@ -129,7 +129,7 @@ export const gatesTick = (map: string, entered: boolean, debug = false): void =>
   for (const w of WARNINGS) {
     if (state[w.id] === true || state[w.id] === null && GATES.some((g) => g.id === w.id)) continue;   // has it: nothing to say
     if (map.startsWith(w.dungeon)) {
-      if (entered && navi(`warn-${w.id}`, map, w.hint)) { remember(w.id); log.info(`smartenemies: navi reminds ${w.id} in ${map}`); }
+      if (entered && navi(`warn-${w.id}`, map, `navi.${w.id}.vague`)) { log.info(`smartenemies: navi reminds ${w.id} in ${map}`); }
       continue;
     }
     if ((told[w.id] && !(debug && !heardHere.has(w.id))) || !p || !w.towns.some((x) => map.startsWith(x))) continue;
@@ -158,7 +158,8 @@ export const gateBounce = (target: string): void => {
   const g = GATES.find((x) => x.target === target && rule[x.id]);
   if (!g || bounced[g.id]) return;
   bounced[g.id] = true;
-  navi(`bounce-${g.id}`, "boss", "msg.bounce", { item: t(g.item) });
+  navi(`bounce-${g.id}`, "boss", `navi.${g.id}.clear`);
+  remember(g.id);   // a failed try: the log now says plainly what it needs
 };
 
 export const startGates = (): void => {

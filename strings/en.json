@@ -24,15 +24,14 @@
   "msg": {
     "style": "The monsters have been watching you... They say you fight like a [r]{style}[/r]. Skill level [r]{tier}[/r].",
     "speed": "The monsters change their rhythm! Speed [r]x{rate}[/r].",
-    "burn": "Hey! Listen! You're on fire! [r]Roll[/r] to put out the flames!",
-    "freeze": "Hey! Listen! You're frozen! Mash [r]A[/r] or [r]B[/r] to break free!",
-    "bounce": "Hey! Listen! It's not even hurt! You need [r]{item}[/r]. Leave with [r]Farore's Wind[/r] or fall, then come back!"
+    "burn": "Link, the flames are clinging to you! Maybe... tumbling across the ground would smother them?",
+    "freeze": "You're stuck in the ice! Struggle, Link! Shake it off!"
   },
   "hint": {
-    "bongo": "The shadow's drum falls silent only before the desert's cold. Seek the [r]Ice Arrows[/r] at the [r]Gerudo Training Ground[/r].",
-    "nabooru": "The witch's iron guard yields only to a giant's blade. Win the [r]Biggoron's Sword[/r]... and carry it in your hand when you enter.",
-    "ice": "The white wolf of the frozen cave bites with the cold itself. Raise your [r]shield[/r] when it leaps, and bring [r]fire[/r] or [r]bombs[/r]. If the ice takes you, struggle with [r]A[/r]!",
-    "well": "The thing in the well's depths fears the humble [r]Deku Stick[/r]. And the [r]Sun's Song[/r] will still the restless dead."
+    "bongo": "They say a thing beats its drum in the dark beneath the graveyard. Old folk swear only the desert's cold could ever still those hands...",
+    "nabooru": "Our leader's iron guard laughs at ordinary blades. Only a sword forged for a giant has ever bitten through it.",
+    "ice": "The white wolf of the frozen cave... its bite steals the warmth from your bones. Warriors who went in carried fire with them.",
+    "well": "Something lives at the bottom of the old well. It flinches from the plainest stick of the forest, they say... and the dead sleep to the song of the sun."
   },
   "item": {
     "bongo": "Ice Arrows",
@@ -41,7 +40,13 @@
   "quest": {
     "title": "Quest Log",
     "none": "Nothing stands in your way... for now.",
-    "button": "Quest Log"
+    "button": "Quest Log",
+    "entries": {
+      "bongo": "Bongo Bongo, Shadow Temple: it cannot be hurt without the [r]Ice Arrows[/r] (Gerudo Training Ground).",
+      "nabooru": "The Iron Knuckle in the Spirit Temple: equip [r]Biggoron's Sword[/r] to break its guard.",
+      "ice": "White Wolfos, Ice Cavern: block its leap with your [r]shield[/r], burn it with [r]fire[/r] or blast it with [r]bombs[/r]. Mash [r]A[/r] if it freezes you.",
+      "well": "Dead Hand, Bottom of the Well: weak to [r]Deku Sticks[/r]; the [r]Sun's Song[/r] stuns the dead."
+    }
   },
   "shadow": {
     "stones": "Three Spiritual Stones... yet the Door of Time still waits. [r]Prove[/r] you are worthy of it.",
@@ -54,5 +59,21 @@
   },
   "hud": {
     "link": "Link Lv {level} · {style} · tier {tier}"
+  },
+  "navi": {
+    "bongo": {
+      "vague": "Listen... can you hear that drumming, deep down below? It feels so creepy...",
+      "clear": "It just shrugs off your attacks! Those hands... maybe something as cold as the desert's frost could freeze them still?"
+    },
+    "nabooru": {
+      "vague": "Hey, look out! That armor looks way too thick for an ordinary sword...",
+      "clear": "Your blade bounces right off! Hmm... maybe a sword made for a giant could cut through?"
+    },
+    "ice": {
+      "vague": "Brrr... Link, this cave is freezing! Watch out for anything that breathes cold..."
+    },
+    "well": {
+      "vague": "This place smells of old bones... Link, something down here doesn't like the light."
+    }
   }
 }
