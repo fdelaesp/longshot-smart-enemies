@@ -1,7 +1,7 @@
 #:schema https://longshot.magicbean.dev/schemas/mod.schema.json
 id = "fdelaesp/smartenemies"
 name = "Smart Enemies"
-version = "0.7.1"
+version = "0.7.2"
 api = "0.1"
 runtime = "js"
 entry = "src/main.ts"
@@ -10,6 +10,7 @@ description = "Enemies that learn how you fight (shield, mashing, ranged play, i
 license = "MIT"
 multiplayer = "all"
 permissions = ["state.read", "state.write", "actors.read", "actors.animate", "input.read", "storage", "content.add", "content.read", "ui.hud", "gfx.world", "actors.spawn", "actors.write", "input.write", "items.read", "ui.pausemenu", "ui.window"]
+optionalPermissions = ["camera.write"]   # hides the game's HUD (its prompts) under a message: ui.hideGameHud
 requires = [
   "actors.list", "actors.guarded", "actors.damaged", "player.state.position", "storage.save.slot", "storage.save.loaded",
   "content.tree", "content.actor", "content.change", "content.place", "content.read.placements", "game.mapLoaded",

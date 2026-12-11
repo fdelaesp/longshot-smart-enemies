@@ -11,6 +11,7 @@ Needs: pip install zstandard texture2ddecoder pillow numpy
 """
 import io
 import json
+import re
 import os
 import struct
 import sys
@@ -158,6 +159,7 @@ def main():
             wrote += 1
     if not every:
         titles(dump, out, sizes)
+        messages(dump, out, sizes)
         with open(os.path.join(out, "index.json"), "w", encoding="utf-8") as f:
             json.dump({k: list(v) for k, v in sorted(sizes.items())}, f, indent=1)
     print(f"ui_textures: {len(sizes) if not every else wrote} pictures in {out}")
@@ -189,6 +191,80 @@ def shape(im, kind, dest):
 
 def pad(box, size, n):
     return max(0, box[0] - n), max(0, box[1] - n), min(size[0], box[2] + n), min(size[1], box[3] + n)
+
+
+def cetra(dump, name):
+    """One of the game's Cetra faces as an OpenType file (unscrambled: a word XORed over it, found from "OTTO")."""
+    raw = unzs(os.path.join(dump, "Font2/Scalable", f"CetraDisplayPro-{name}.Nin_Ounce_NVN2.bfotf.zs"), dump)[8:]
+    key = bytes(a ^ b for a, b in zip(raw[:4], b"OTTO"))
+    otf = bytes(c ^ key[i % 4] for i, c in enumerate(raw))
+    return otf if otf[:4] == b"OTTO" else None
+
+
+SAY_SCALE = 1.5     # drawn at 1.5x and shown at 1x: sharp at 1440p too
+SAY_SIZE = 34       # the game's talk window: about 34 px at 1080p, lines about 1.45 apart, wrapped at 900 px
+SAY_WRAP = 860     # the window's text column: 1100 less its swirl ends (120 + 100), a little spare
+SAY_RED = (255, 106, 61, 255)
+
+
+def say_runs(text):
+    """'[r]red[/r] plain' as (word, red) pairs, the spaces kept on the words before them."""
+    out = []
+    for i, part in enumerate(re.split(r"\[r\](.*?)\[/r\]", text)):
+        for w in re.findall(r"\S+\s*|\s+", part):
+            out.append((w, i % 2 == 1))
+    return out
+
+
+def messages(dump, out, sizes):
+    """Every message without a {value} in strings/<lang>.json drawn in the game's talk window face (Cetra Display
+    Regular), cream white with its [r] words in the game's warm red, wrapped as the game wraps: say_<lang>_<key>.png.
+    The window shows the picture in place of its text; a message with values stays in the menu font."""
+    otf = cetra(dump, "Regular")
+    if not otf:
+        print("ui_textures: the talk font could not be read: messages stay in the menu font")
+        return
+    font = ImageFont.truetype(io.BytesIO(otf), round(SAY_SIZE * SAY_SCALE))
+    step, wrap = round(SAY_SIZE * 1.45 * SAY_SCALE), SAY_WRAP * SAY_SCALE
+    root = os.path.join(os.path.dirname(out), "strings")
+    if not os.path.isdir(root):
+        print("ui_textures: no strings/ beside tex/ (run it in the mod's folder): messages stay in the menu font")
+        return
+    for f in sorted(os.listdir(root)):
+        if not f.endswith(".json"):
+            continue
+        lang = f[:-5]
+
+        def walk(d, p=""):
+            for k, v in d.items():
+                if isinstance(v, dict):
+                    yield from walk(v, p + k + ".")
+                elif isinstance(v, str) and "{" not in v and not (p + k).startswith(("quest.", "hud.", "settings.")):
+                    yield p + k, v
+
+        for key, text in walk(json.load(open(os.path.join(root, f), encoding="utf-8"))):
+            lines, cur, x = [], [], 0.0
+            for w, red in say_runs(text):
+                wl = font.getlength(w.rstrip())
+                if cur and x + wl > wrap:
+                    lines.append(cur); cur, x = [], 0.0
+                    w = w.lstrip()
+                    if not w:
+                        continue
+                cur.append((w, red)); x += font.getlength(w)
+            if cur:
+                lines.append(cur)
+            width = int(max(sum(font.getlength(w) for w, _ in ln) for ln in lines)) + 8
+            im = Image.new("RGBA", (width, step * len(lines) + 8), (255, 255, 255, 0))
+            d = ImageDraw.Draw(im)
+            for row, ln in enumerate(lines):
+                x = 4
+                for w, red in ln:
+                    d.text((x, 4 + row * step), w, font=font, fill=SAY_RED if red else (255, 255, 255, 255))
+                    x += font.getlength(w)
+            name = f"say_{lang}_{key}.png"
+            im.save(os.path.join(out, name))
+            sizes[name] = im.size
 
 
 def titles(dump, out, sizes):

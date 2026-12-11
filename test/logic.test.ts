@@ -6,7 +6,7 @@ import { type Arch, type Habits, type Remap, type Window, PER_MAP, TOTAL, addExt
   parseExtras, planExtras, remaps, decodeStyle, encodeStyle, fresh, fromStored, learn, parseSpots, pickAttackButton,
   spotsText, stepArchetype, stepTier } from "../src/habits.ts";
 import { levelOf } from "../src/hud.ts";
-import { enqueue, runs, talkFrame } from "../src/say.ts";
+import { enqueue, runs, sayPicture, talkFrame } from "../src/say.ts";
 import { npcSpeaker, padStep, pickNpc } from "../src/gates.ts";
 import { ARMS, type Chain, type Move, choose, contextOf, newBandit, observe, predict, reward, vectors } from "../src/live.ts";
 
@@ -330,6 +330,10 @@ export default {
     assert(f.art && f.height === 300, `art frame: ${f.height}`);
     assert(!talkFrame({}, 1100).art, "no pictures: the plain panel");
     assert(!talkFrame({ "talk_base.png": [0, 0] }, 1100).art, "a broken size: the plain panel");
+    const pics = { "say_en_hint.well.png": [1339, 230] as const };
+    assert(sayPicture(pics, "en", "hint.well", true) === "say_en_hint.well.png", "a message drawn in the talk face");
+    assert(sayPicture(pics, "en", "hint.well", false) === "", "a message with values: the menu font");
+    assert(sayPicture(pics, "es", "hint.well", true) === "", "another language without its pictures: the menu font");
   },
   "starts cleanly in play": async (game, assert) => {
     if (!game.isReal) game.enterMap("test-field").setPlayer({ life: 12, maxLife: 12 });
