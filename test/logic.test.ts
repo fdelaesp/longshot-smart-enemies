@@ -5,7 +5,10 @@ import type { Tests } from "longshot/testing";
 import { type Arch, type Habits, type Remap, type Window, PER_MAP, TOTAL, addExtras, addTempleExtras, type Extra, addSpots, emptyWindow, extrasText, mapOfFile,
   parseExtras, planExtras, remaps, decodeStyle, encodeStyle, fresh, fromStored, learn, parseSpots, pickAttackButton,
   spotsText, stepArchetype, stepTier } from "../src/habits.ts";
-import { ARMS, type Chain, type Move, choose, contextOf, newBandit, observe, predict, reward } from "../src/live.ts";
+import { levelOf } from "../src/hud.ts";
+import { runs } from "../src/say.ts";
+import { npcSpeaker, pickNpc } from "../src/gates.ts";
+import { ARMS, type Chain, type Move, choose, contextOf, newBandit, observe, predict, reward, vectors } from "../src/live.ts";
 
 // Seeded random numbers (mulberry32), so a failing tournament seed can be replayed.
 const rng = (seed: number) => () => {
@@ -278,6 +281,34 @@ export default {
     assert(list[0].pos[0] === -2 && list[0].pos[2] === 0, "beside it, away from the other Stalfos at +3 m");
     assert(planExtras(list, 0).length === 0 && planExtras(list, 1).length === 1, "tier 0 none, tier 1 one a map");
     assert(!addTempleExtras(list, [{ file: f, actor: "Enemy_Wolfos", position: [90, 0, 0] }]), "a map noted once");
+  },
+  "vectors: kiting turtle gets faster, harder enemies; a mixed player gets neither; bounds hold": (_g, assert) => {
+    const base = { turtle: 0, counter: 0, dodge: 0, strafe: 0, kite: 0, rush: 0, ranged: 0, item: 0, spin: 0, jumpslash: 0, spam: 0 };
+    const none = vectors(base);
+    assert(none.enemy.rate === 1 && none.enemy.damage === 1, "nothing learned: game's own");
+    const turtle = vectors({ ...base, turtle: 0.9, kite: 0.6, spam: 0.3 });
+    assert(turtle.enemy.rate > 1.2 && turtle.enemy.damage > 1.2, `defensive one-trick: ${JSON.stringify(turtle.enemy)}`);
+    assert(Math.abs(Object.values(turtle.defense).reduce((a, b) => a + b, 0) - 1) < 1e-9, "defense sums to 1");
+    const mixed = vectors({ ...base, turtle: 0.3, dodge: 0.3, strafe: 0.3, kite: 0.3, spam: 0.3, ranged: 0.3, item: 0.3, spin: 0.3, jumpslash: 0.3 });
+    assert(mixed.enemy.damage < turtle.enemy.damage, "spread play is punished less");
+    const all = vectors({ turtle: 1, counter: 1, dodge: 1, strafe: 1, kite: 1, rush: 1, ranged: 1, item: 1, spin: 1, jumpslash: 1, spam: 1 });
+    assert(all.enemy.rate <= 1.25 && all.enemy.rate >= 0.9 && all.enemy.damage <= 1.3, "bounded");
+    assert(contextOf("K") === 2 && contextOf("F") === 0, "kiting reads as evasive, rushing as attack");
+  },
+  "hud: level 1 at no skill, 21 at full, part within the level": (_g, assert) => {
+    assert(levelOf(0).level === 1 && levelOf(1).level === 21 && levelOf(-1).level === 1, "ends");
+    const m = levelOf(0.525);
+    assert(m.level === 11 && Math.abs(m.part - 0.5) < 1e-9, JSON.stringify(m));
+  },
+  "say: [r] marks red runs, accents kept": (_g, assert) => {
+    const r = runs("Flechas: [r]Centro de Instrucción[/r] ¡ya!");
+    assert(r.length === 3 && r[1][0] === "Centro de Instrucción" && r[1][1] && !r[2][1] && r[2][0] === " ¡ya!", JSON.stringify(r));
+  },
+  "warnings: a stable NPC per save, named by kind": (_g, assert) => {
+    const n = ["Npc_Kakariko_002", "Npc_Kakariko_001", "Npc_Kakariko_005"];
+    assert(pickNpc(n, 7, "bongo") === pickNpc([...n].reverse(), 7, "bongo"), "order-independent");
+    assert(pickNpc([], 7, "bongo") === null, "nobody");
+    assert(npcSpeaker("Npc_Gerudo_008") === "speaker.gerudo" && npcSpeaker("Npc_Zora_001") === "speaker.zora", "kinds");
   },
   "starts cleanly in play": async (game, assert) => {
     if (!game.isReal) game.enterMap("test-field").setPlayer({ life: 12, maxLife: 12 });

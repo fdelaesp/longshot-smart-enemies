@@ -1,7 +1,7 @@
 #:schema https://longshot.magicbean.dev/schemas/mod.schema.json
 id = "fdelaesp/smartenemies"
 name = "Smart Enemies"
-version = "0.5.0"
+version = "0.6.0"
 api = "0.1"
 runtime = "js"
 entry = "src/main.ts"
@@ -9,7 +9,7 @@ content = "src/content.ts"
 description = "Enemies that learn how you fight (shield, mashing, ranged play, items, sidehops and backflips, counters, spin and jump attacks, strafing): live, their speed adapts; at the next start, the Lizalfos' behaviour tree is recomposed against your style and skilled players meet more enemies in the open field."
 license = "MIT"
 multiplayer = "all"
-permissions = ["state.read", "state.write", "actors.read", "actors.animate", "input.read", "storage", "content.add", "content.read", "ui.hud"]
+permissions = ["state.read", "state.write", "actors.read", "actors.animate", "input.read", "storage", "content.add", "content.read", "ui.hud", "gfx.world", "actors.spawn", "actors.write", "input.write", "items.read", "ui.pausemenu", "ui.window"]
 requires = [
   "actors.list", "actors.guarded", "actors.damaged", "player.state.position", "storage.save.slot", "storage.save.loaded",
   "content.tree", "content.actor", "content.change", "content.place", "content.read.placements", "game.mapLoaded",
@@ -40,6 +40,44 @@ type = "toggle"
 label = "Show what it learns"
 default = false
 help = "A short note on screen when your play style or skill tier changes, and when the enemies' live speed changes."
+
+[[settings]]
+id = "hud"
+type = "toggle"
+label = "Level and health bars"
+default = true
+help = "Your level bar (from how well you fight, bottom left) and a health bar over each enemy you fight."
+
+[[settings]]
+id = "shadow"
+type = "toggle"
+label = "Shadow Link"
+default = true
+help = "Your shadow (Dark Link) waits for you three times: at the Temple of Time once you hold the three stones, when you wake as an adult, and at the foot of Ganon's tower. Beat him and he is gone for that save; die or leave and he waits again."
+
+[[settings]]
+id = "mini"
+type = "toggle"
+label = "Harder mini-dungeons"
+default = true
+restart = true
+help = "Ice Cavern: the white Wolfos is tougher and its bite freezes you (mash A or B; guard its bite to stun it; fire and bombs hurt it more). Bottom of the Well: Dead Hand is tougher, Deku sticks hurt it double. Gerudo Training Ground: its fighters are tougher. Gerudo Fortress: the thieves hit harder and their swords set you on fire (roll to put it out). Shadow Link's hits darken your sight for a moment."
+
+[[settings]]
+id = "gates"
+type = "toggle"
+label = "Bosses that need their item"
+default = true
+help = "Bongo Bongo can only be hurt once you own the ice arrows, Nabooru's Iron Knuckle only with Biggoron's Sword equipped. You are told where to get them before the fight (Kakariko, the Graveyard, Gerudo Fortress, the Colossus, the dungeon door) and they go in the quest log (pause menu, System page: Registro de misiones). Turn it off if you are ever stuck."
+
+[[settings]]
+id = "gtg_extras"
+type = "text"
+label = "Training Ground miniboss spots (auto)"
+default = ""
+maxLength = 4096
+restart = true
+help = "Written when you enter the Gerudo Training Ground; its minibosses come from the next start. Empty it to stop."
 
 [[settings]]
 id = "debug"
@@ -134,6 +172,13 @@ type = "toggle"
 label = "Adapt while I play"
 default = true
 help = "Smart Lizalfos and Dinolfos change their attack speed (0.9x to 1.5x) every 10 s to what catches you, and hit harder at higher skill tiers (all Lizalfos and Dinolfos)."
+
+[[settings]]
+id = "hard_dungeons"
+type = "toggle"
+label = "Harder dungeons"
+default = true
+help = "Inside dungeons and temples, enemies hit 1.5x harder (3 hearts a hit at most, on top of the skill tier) and the smart ones and Stalfos, Gibdo, Dodongos and white Wolfos move 15% faster."
 
 [[settings]]
 id = "scaling"

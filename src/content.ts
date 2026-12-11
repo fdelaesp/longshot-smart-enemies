@@ -8,6 +8,7 @@ import settings from "longshot/settings";
 import log from "longshot/log";
 import { KINDS, decodeStyle, parseExtras, parseSpots, planExtras, remaps } from "./habits.ts";
 
+const copies = new Map<string, string>();   // game actor -> its smart copy made below
 const on = (() => { try { return settings.get("smart") !== false; } catch { return true; } })();
 
 if (on) {
@@ -25,6 +26,7 @@ if (on) {
       // ponytail: changeActor on Enemy_Lizalfos is refused by Longshot 4.1.0 ("ActorParam could not go into the
       // pack (its name)"), so a copy of the actor carries the tree and the game's placements are swapped to it.
       const a = content.actor({ id: k.copy, from: k.actor, components: { BSA: { ActionSlotMainAin: t } } });
+      copies.set(k.actor, a);
       let n = 0;
       for (const [file, ids] of parseSpots(settings.get(k.spots))) {
         for (const placement of ids) { content.change({ file, placement, actor: a }); n++; }
@@ -51,16 +53,32 @@ if (on && (() => { try { return settings.get("scaling") !== false; } catch { ret
   if (plan.length) log.info(`smartenemies: content: ${plan.length} extra enemies (tier ${tier}): ${plan.map((e) => `${e.actor}@${e.map}`).join(" ")}`);
 }
 
+// Gerudo Training Ground (Harder mini-dungeons): a smart miniboss beside each fighter spot seen (3 at most),
+// tougher than its kind (life x2), whatever the tier.
+if (on && (() => { try { const v: unknown = settings.get("mini"); return v !== false && v !== 0; } catch { return true; } })()) {
+  const plan = planExtras(parseExtras(settings.get("gtg_extras")), 2, 0).slice(0, 3);
+  plan.forEach((e, i) => {
+    const actor = copies.get(e.actor) ?? e.actor;
+    try {
+      content.place({ id: `gtg${i}`, map: e.map, actor, position: e.pos, age: e.age });
+    } catch (err) {
+      log.warn(`smartenemies: content: GTG miniboss ${actor} not placed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  });
+  if (plan.length) log.info(`smartenemies: content: ${plan.length} GTG minibosses: ${plan.map((e) => copies.get(e.actor) ?? e.actor).join(" ")}`);
+}
+
 // Temples: at tier 1 or 2, 1 or 2 enemies of another kind beside a room's own ground enemy (mixed rooms).
 if (on && (() => { try { const v: unknown = settings.get("temples"); return v === true || v === 1; } catch { return false; } })()) {
   const tier = decodeStyle(settings.get("style")).tier;
   const plan = planExtras(parseExtras(settings.get("temple_extras")), tier, 0);   // spot already chosen beside it
   plan.forEach((e, i) => {
     try {
-      content.place({ id: `temple${i}`, map: e.map, actor: e.actor, position: e.pos, age: e.age });
+      // the smart copy where there is one: temple extras are the learned trees, not the game's own
+      content.place({ id: `temple${i}`, map: e.map, actor: copies.get(e.actor) ?? e.actor, position: e.pos, age: e.age });
     } catch (err) {
       log.warn(`smartenemies: content: temple ${e.actor} in ${e.map} not placed: ${err instanceof Error ? err.message : String(err)}`);
     }
   });
-  if (plan.length) log.info(`smartenemies: content: ${plan.length} temple enemies (tier ${tier}): ${plan.map((e) => `${e.actor}@${e.map}`).join(" ")}`);
+  if (plan.length) log.info(`smartenemies: content: ${plan.length} temple enemies (tier ${tier}): ${plan.map((e) => `${copies.get(e.actor) ?? e.actor}@${e.map}`).join(" ")}`);
 }

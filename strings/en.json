@@ -1,0 +1,58 @@
+{
+  "speaker": {
+    "sheik": "Sheik",
+    "shadow": "Shadow Link",
+    "gerudo": "Gerudo Warrior",
+    "navi": "Navi",
+    "malon": "Malon",
+    "zora": "Zora",
+    "goron": "Goron",
+    "villager": "Kakariko Villager",
+    "traveler": "Traveler"
+  },
+  "style": {
+    "T": "Turtle",
+    "M": "Masher",
+    "S": "Spinner",
+    "J": "Jumper",
+    "D": "Duelist",
+    "R": "Archer",
+    "B": "Bomber",
+    "A": "Dodger",
+    "N": "Wanderer"
+  },
+  "msg": {
+    "style": "The monsters have been watching you... They say you fight like a [r]{style}[/r]. Skill level [r]{tier}[/r].",
+    "speed": "The monsters change their rhythm! Speed [r]x{rate}[/r].",
+    "burn": "Hey! Listen! You're on fire! [r]Roll[/r] to put out the flames!",
+    "freeze": "Hey! Listen! You're frozen! Mash [r]A[/r] or [r]B[/r] to break free!",
+    "bounce": "Hey! Listen! It's not even hurt! You need [r]{item}[/r]. Leave with [r]Farore's Wind[/r] or fall, then come back!"
+  },
+  "hint": {
+    "bongo": "The shadow's drum falls silent only before the desert's cold. Seek the [r]Ice Arrows[/r] at the [r]Gerudo Training Ground[/r].",
+    "nabooru": "The witch's iron guard yields only to a giant's blade. Win the [r]Biggoron's Sword[/r]... and carry it in your hand when you enter.",
+    "ice": "The white wolf of the frozen cave bites with the cold itself. Raise your [r]shield[/r] when it leaps, and bring [r]fire[/r] or [r]bombs[/r]. If the ice takes you, struggle with [r]A[/r]!",
+    "well": "The thing in the well's depths fears the humble [r]Deku Stick[/r]. And the [r]Sun's Song[/r] will still the restless dead."
+  },
+  "item": {
+    "bongo": "Ice Arrows",
+    "nabooru": "Biggoron's Sword (equipped)"
+  },
+  "quest": {
+    "title": "Quest Log",
+    "none": "Nothing stands in your way... for now.",
+    "button": "Quest Log"
+  },
+  "shadow": {
+    "stones": "Three Spiritual Stones... yet the Door of Time still waits. [r]Prove[/r] you are worthy of it.",
+    "stones_beaten": "Then open it... and see what you become.",
+    "adult": "Seven years. Your shadow never slept. [r]I learned every move[/r] you made while you dreamed.",
+    "adult_beaten": "You've grown. So will I.",
+    "castle": "He gave me your face. He will never have your [r]courage[/r]... unless I win.",
+    "castle_beaten": "Go, then. Climb. I was only ever the part of you that was afraid.",
+    "dark": "A [r]dark arrow[/r]! Your sight grows dim..."
+  },
+  "hud": {
+    "link": "Link Lv {level} · {style} · tier {tier}"
+  }
+}

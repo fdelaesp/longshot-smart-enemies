@@ -165,6 +165,35 @@ Add it as a local mod in the profile's `profile.json`: `{"id": "local/SmartStalf
     cleared still does (the test teleports into rooms, which does not start their events). Turn it on at your own risk;
     if a door stays shut, kill the extra enemies too, or turn it off and reload. **Show what it learns**: a short
     note when your style, tier or the enemies' speed changes.
+  - v0.6.0 (every run without a crash, adult and child, temples and mini-dungeons):
+    - **Learning as vectors**: your attack (sword, ranged, items, spin, jump attack, rushing in) and defense (shield,
+      counter, dodge, strafe, kiting away, read from how the distance to the nearest enemy changes) as two vectors.
+      A defensive player gets faster enemies, a one-trick player harder hits (live speed capped at x1.6, hits at
+      4 hearts). Seen in the log every 10 s.
+    - **Harder dungeons** (on by default): enemies hit 1.5x inside dungeons, at most 3 hearts a hit; seen: Forest
+      Temple Stalfos 4 to 6 and 8 to 12. Temple extras are the smart copies.
+    - **Bars**: your level (bottom left), Rhasgar's level (bottom right), a health bar over each enemy you fight.
+    - **Shadow Link** (the game's Dark Link): at the Temple of Time (Market) once you hold the three stones, when you
+      first wake as an adult, and at the foot of Ganon's tower once the five sages are free. Seen spawning and
+      fighting (as an adult his hits went 4 to 6). His hits darken your sight for 3 s ("dark arrows": his own
+      sword hits, he has no bow).
+    - **Mini-dungeons**: Ice Cavern white Wolfos (freezes you, mash A/B; guard stuns it; fire 4x, bombs 2x), Bottom
+      of the Well Dead Hand (Deku sticks 2x), Gerudo Training Ground (fighters 1.5x, smart minibosses placed beside
+      them, seen placed). Gerudo Fortress thieves hit 1.5x and set you on fire (emulated: half-heart ticks, roll to
+      put it out). Not watched in a fight: the white Wolfos and the thieves come with their room's event.
+    - **Bosses that need their item** (hard gates, with a warning before the fight and a Quest Log in the pause menu,
+      System page): Bongo Bongo is hurt only once you own the ice arrows, Nabooru's Iron Knuckle only with
+      Biggoron's Sword equipped. Fails open if the game cannot say. Not observed: where Link wakes after dying in
+      the boss room (the harness stops at the game-over screen); turn **Bosses that need their item** off if stuck.
+    - Messages in the style of the game's text box (strings/en.json; other languages can be added there). Someone
+      in town warns you before each gated or special fight (a villager, a Gerudo, a Zora: one of the people on the
+      map, the same one for a save) when you walk up to them; Navi reminds you on the way into the dungeon, and
+      when you burn, freeze or hit a shut boss: once per thing per map, never twice in 40 s.
+    - The Quest Log is a button in the pause menu, not the game's own log: the game's quests are Enum flags,
+      which a mod cannot write (only switches and counters), and its "Event Update" pop-up comes only with them.
+      Navi speaks silently: the API plays only the mod's own sound files, not the game's.
+    - Not possible (the API has no call for it): a fight on horseback; telling an ice arrow from a plain one (hits
+      only say "arrow"); "Shadow Epona" (Phantom Ganon's horse has no health, so it cannot be beaten: dropped).
   - Tried and left out: the spear Moblin (stands waiting), the silver Iron Knuckle (stays seated) and the Stalchild
     (digs back in) never fought when spawned in the test field, smart or the game's own, so their rules could not be
     watched; the Octorok shoots from water and has no melee to re-point.

@@ -17,12 +17,18 @@ import storage from "longshot/storage";
 import settings from "longshot/settings";
 import content from "longshot/content";
 import log from "longshot/log";
-import ui from "longshot/ui";
 import rules from "longshot/rules";
+import { drawEnemyBars, drawLevel, hideHud } from "./hud.ts";
+import { say, sayFrame, sayHold } from "./say.ts";
+import { t } from "longshot/i18n";
+import { shadowTick, startShadow } from "./shadow.ts";
+import { gateBounce, gatesFrame, gatesTick, startGates } from "./gates.ts";
+import { enterFx, fxFrame, fxHurt } from "./fx.ts";
+import { enterMini, miniFrame, onLinkGuard, onLinkHurt, startMini } from "./mini.ts";
 import type { Rule } from "longshot";
-import { type Habits, KINDS, addExtras, addTempleExtras, isDungeon, isOpenField, addSpots, emptyWindow, encodeStyle, extrasText, fresh, fromStored, decodeStyle, learn, parseExtras,
-  parseSpots, pickAttackButton, spotsText, stepArchetype, stepTier } from "./habits.ts";
-import { ARMS, type Chain, DAMAGE_BY_TIER, type Move, choose, contextOf, newBandit, observe, predict, reward } from "./live.ts";
+import { type Habits, KINDS, DUNGEON_FOES, DUNGEON_SPEED, DUNGEON_DAMAGE, addExtras, addTempleExtras, isDungeon, isOpenField, addSpots, emptyWindow, encodeStyle, extrasText, fresh, fromStored, decodeStyle, learn, parseExtras,
+  parseSpots, pickAttackButton, skill, spotsText, stepArchetype, stepTier } from "./habits.ts";
+import { ARMS, type Chain, DAMAGE_BY_TIER, type Move, choose, contextOf, newBandit, observe, predict, reward, vectors } from "./live.ts";
 
 const THINK_EVERY = 6;        // frames between looks at the fight (10 a second at 60 fps)
 const FIGHT_RANGE = 10;       // metres: an enemy this near means Link is fighting
@@ -65,21 +71,25 @@ const chain: Chain = new Map();
 let prev2: Move | null = null, prev1: Move | null = null;
 const bandit = newBandit();
 let arm = -1, armCtx = 0, liveFight = 0, hurtSince = false;
-let damageRules: Rule[] = [], damageTier = -1;
+let damageRules: Rule[] = [], damageScale = -1;
+let dungeonRules: Rule[] = [], inDungeon = false;
+let lastDist = -1, lastStepMove = -1e9;   // nearest enemy distance at the last look; frame of the last K/F move
 
 const get = (id: string): unknown => {   // ponytail: any id: the KINDS name their own spots settings
   try { return settings.get(id as Parameters<typeof settings.get>[0]); } catch { return null; }
 };
 const learning = (): boolean => get("smart") !== false && get("learn") !== false;
-const STYLE_NAMES: Record<string, string> = { T: "Turtle", M: "Masher", S: "Spinner", J: "Jumper", D: "Duelist",
-  R: "Ranger", B: "Bomber", A: "Avoider", N: "Neutral" };
 let lastShownArm = -1;
 /** The "Show what it learns" toggle: a note on screen, and always the same line in the log. */
-const show = (text: string): void => {
-  log.info(`smartenemies: show: ${text}`);
+const show = (key: string, vars: Record<string, string | number>): void => {
+  log.info(`smartenemies: show: ${key} ${JSON.stringify(vars)}`);
   const v = get("show");
-  if (v === true || v === 1) try { ui.notify(text, { seconds: 4 }); } catch { /* no HUD now (a menu) */ }
+  if (v === true || v === 1) say(key, { seconds: 4, vars });
 };
+const gatesOn = (): boolean => get("gates") !== false && get("gates") !== 0;
+let gateMap = "";
+const miniOn = (): boolean => get("mini") !== false && get("mini") !== 0;
+const hudOn = (): boolean => get("hud") !== false && get("hud") !== 0;
 const debug = (): boolean => get("debug") === true || get("debug") === 1;
 
 const guard = (what: string, fn: () => void): void => {
@@ -98,6 +108,7 @@ const guard = (what: string, fn: () => void): void => {
 
 const loadHabits = (): void => guard("load", () => {
   const stored = storage.save.get(SAVE_KEY);
+  if (debug()) sayHold(30);   // test runs: messages stay up long enough for a screenshot
   // ponytail: debug only, so a test run starts at the style setting's tier (no save holds habits there).
   habits = stored == null && debug() ? decodeStyle(get("style")) : fromStored(stored);
   if (debug()) log.info(`smartenemies: habits ${JSON.stringify(habits)}`);
@@ -126,15 +137,43 @@ const liveStep = (): void => {
   if (!fought && arm >= 0) return;
   armCtx = contextOf(predict(chain, prev2, prev1));
   arm = choose(bandit, armCtx);
-  if (arm !== lastShownArm) { show(`Smart Enemies: enemy speed x${ARMS[arm]}`); lastShownArm = arm; }
-  const ok = actors.setAnimationRules(SMART_FILES.map((file) => ({ file, rate: ARMS[arm] })));
-  if (habits.tier !== damageTier) {
+  if (arm !== lastShownArm) { show("msg.speed", { rate: ARMS[arm] }); lastShownArm = arm; }
+  const v = vectors(habits);
+  const rate = Math.min(1.6, Math.round(ARMS[arm] * v.enemy.rate * 100) / 100);   // 1.88 seen uncapped: too fast to read
+  const ok = setSpeeds(rate);
+  const scale = Math.round(DAMAGE_BY_TIER[habits.tier] * v.enemy.damage * 20) / 20;   // 0.05 steps: few re-adds
+  if (scale !== damageScale) {
     for (const r of damageRules) r.remove();
     damageRules = [...KINDS.filter((k) => !("noDamageRule" in k)).map((k) => k.actor as string), ...HARD].map((owner) =>
-      rules.damageTaken.add({ scale: DAMAGE_BY_TIER[habits.tier], where: { source: { owner } } }));
-    damageTier = habits.tier;
+      rules.damageTaken.add({ scale, max: 16, where: { source: { owner } } }));
+    damageScale = scale;
   }
-  if (debug()) log.info(`smartenemies: live ctx=${armCtx} rate=${ARMS[arm]} rules=${ok} tier=${habits.tier} damage=x${DAMAGE_BY_TIER[habits.tier]}`);
+  if (debug()) {
+    const dots = (o: Record<string, number>) => Object.entries(o).map(([k, x]) => `${k}=${x.toFixed(2)}`).join(",");
+    log.info(`smartenemies: live ctx=${armCtx} rate=${rate} rules=${ok} tier=${habits.tier} damage=x${scale} attack[${dots(v.attack)}] defense[${dots(v.defense)}]`);
+  }
+};
+
+/** Animation speed: the smart ones at the live rate; in a dungeon (Harder dungeons on) 15% faster, with the
+ *  first 5 of the dungeon's regulars (16 rules at most: 10 smart + 5; ponytail: the 5 most common, the rest at
+ *  their own speed, more when the rule limit grows). Their damage rule covers all of DUNGEON_FOES. */
+let lastRate = 1;
+const setSpeeds = (rate: number): boolean => {
+  lastRate = rate;
+  const k = inDungeon ? DUNGEON_SPEED : 1;
+  const extra = inDungeon ? DUNGEON_FOES.slice(0, 5).map((file) => ({ file, rate: k })) : [];
+  return actors.setAnimationRules([...SMART_FILES.map((file) => ({ file, rate: Math.round(rate * k * 100) / 100 })), ...extra]);
+};
+
+/** On each map: inside a dungeon, its enemies hit harder (one rule per kind, capped at 3 hearts a hit). */
+const enterMap = (map: string): void => {
+  const want = get("smart") !== false && get("hard_dungeons") !== false && isDungeon(map);
+  if (want === inDungeon) return;
+  inDungeon = want;
+  for (const r of dungeonRules) r.remove();
+  dungeonRules = want ? DUNGEON_FOES.map((owner) => rules.damageTaken.add({ ...DUNGEON_DAMAGE, where: { source: { owner } } })) : [];
+  setSpeeds(lastRate);
+  log.info(`smartenemies: ${map}: ${want ? `harder dungeon (damage x${DUNGEON_DAMAGE.scale}, speed x${DUNGEON_SPEED})` : "dungeon rules off"}`);
 };
 
 /** Notes the map's Lizalfos placements, for the content module to swap at the next start. */
@@ -149,6 +188,16 @@ const scanMap = (map: string): void => {
       if (addExtras(extras, list)) {
         settings.set("extras", extrasText(extras));
         log.info(`smartenemies: field enemies of ${map} noted for skilled play${debug() ? `: ${extrasText(extras)}` : ""}`);
+      }
+    }), (e) => log.warn(`smartenemies: placements of ${map}: ${e instanceof Error ? e.message : String(e)}`));
+  }
+  if (miniOn() && map === "GerudoTrainingGround") {   // its fighting rooms get a smart miniboss beside a fighter
+    content.read.placements(map).then((list) => guard("gtg", () => {
+      if (!list?.length) return;
+      const extras = parseExtras(get("gtg_extras"));
+      if (addTempleExtras(extras, list)) {
+        settings.set("gtg_extras", extrasText(extras));
+        log.info(`smartenemies: ${map}: miniboss spots noted${debug() ? `: ${extrasText(extras)}` : ""}`);
       }
     }), (e) => log.warn(`smartenemies: placements of ${map}: ${e instanceof Error ? e.message : String(e)}`));
   }
@@ -177,9 +226,20 @@ const scanMap = (map: string): void => {
 const think = (): void => {
   const p = player.state();
   if (!p?.position) return;
-  const near = actors.list({ typePrefix: "Enemy_", near: { position: p.position, within: FIGHT_RANGE }, limit: 1 });
+  const near = actors.list({ typePrefix: "Enemy_", near: { position: p.position, within: FIGHT_RANGE }, nearest: true, limit: 1 });
   fighting = near.length > 0;
-  if (!fighting) return;
+  if (hudOn()) drawEnemyBars(fighting ? actors.list({ typePrefix: "Enemy_", near: { position: p.position, within: 15 }, nearest: true, limit: 8 }) : [], frame);
+  if (!fighting) { lastDist = -1; return; }
+  const e = near[0].position;
+  const dist = e ? Math.hypot(e.x - p.position.x, e.z - p.position.z) : -1;
+  if (dist >= 0 && lastDist >= 0) {   // 0.1 s apart: more than 0.25 m is moving with purpose (walk ~ 0.3 m per look)
+    const moved = dist - lastDist;
+    if (Math.abs(moved) > 0.25) {
+      if (moved > 0) win.kiteSeconds += THINK_EVERY / 60; else win.rushSeconds += THINK_EVERY / 60;
+      if (frame - lastStepMove >= 60) { move(moved > 0 ? "K" : "F"); lastStepMove = frame; }   // one per second at most
+    }
+  }
+  lastDist = dist;
   win.seconds += THINK_EVERY / 60;
   liveFight += THINK_EVERY / 60;
   if (actors.list({ typePrefix: "Enemy_", near: { position: p.position, within: CLOSE_RANGE }, limit: 1 }).length)
@@ -192,7 +252,7 @@ const think = (): void => {
     habits = { ...habits, attackButton: pickAttackButton(votes, habits.attackButton) };
     if (habits.arch !== was || habits.tier !== tierWas) {
       log.info(`smartenemies: play style now ${habits.arch} (tier ${habits.tier})`);
-      show(`Smart Enemies: you play like a ${STYLE_NAMES[habits.arch] ?? habits.arch}, skill tier ${habits.tier}`);
+      show("msg.style", { style: t(`style.${habits.arch}`), tier: habits.tier });
     }
     saveHabits();
     if (debug()) log.info(`smartenemies: learned ${JSON.stringify(habits)}`);
@@ -244,15 +304,18 @@ guard("start", () => {
   loadHabits();
 
   actors.guarded.on((e) => guard("guarded", () => {
+    if (e.type === "Player" && miniOn()) onLinkGuard(e.sourceType, e.sourceKey, frame);
     if (fighting && e.type === "Player" && !e.nayrusLove) { win.blocks++; lastBlock = frame; move("G"); }
   }));
 
   actors.damaged.on((e) => guard("damaged", () => {
+    if (e.type === "Player" && miniOn() && e.amount > 0) { onLinkHurt(e.sourceType, e.sourceKey, frame); fxHurt(e.sourceType, frame); }
     if (e.type === "Player") {          // Link hurt by an enemy in a fight
       if (fighting && e.sourceKind === "other" && e.amount > 0) { win.hurts++; hurtSince = true; }
       return;
     }
     if (e.sourceKind !== "player") return;
+    if (gatesOn()) gateBounce(e.type);
     hitSince = true;
     if (!fighting) return;
     win.hits++;
@@ -265,18 +328,25 @@ guard("start", () => {
     for (const k of ["a", "b", "x", "y"]) if (frame - pressedAt[k] <= 20) votes[k] = (votes[k] ?? 0) + 1;
   }));
 
-  game.mapLoaded.on((e) => guard("map", () => scanMap(e.map)));
+  game.mapLoaded.on((e) => guard("map", () => { enterMap(e.map); if (miniOn()) { enterMini(e.map); enterFx(e.map); } scanMap(e.map); }));
+  if (miniOn()) startMini();
 
   update.on((f) => {
     frame = f.frame;
     if (off) return;
     guard("frame", () => {
       const st = game.state();
+      sayFrame();
+      if (gatesOn()) gatesFrame(st.mode === "paused");
       if (st.mode !== "play") return;
-      if (frame % 60 === 0) scanMap(st.map ?? "");   // the map the mod started in is not told by mapLoaded
+      if (frame % 60 === 0) { enterMap(st.map ?? ""); if (miniOn()) { enterMini(st.map ?? ""); enterFx(st.map ?? ""); } scanMap(st.map ?? ""); }
+      if (miniOn()) { miniFrame(frame); fxFrame(frame); }   // the map the mod started in is not told by mapLoaded
       watchPad();
       if (frame % THINK_EVERY === 0) think();
       if (frame % LIVE_EVERY === 0) liveStep();
+      if (frame % 60 === 45 && gatesOn() && st.map) { gatesTick(st.map, st.map !== gateMap, debug()); gateMap = st.map; }
+      if (frame % 60 === 30 && get("shadow") !== false && get("shadow") !== 0) shadowTick(frame, debug());
+      if (frame % 60 === 0) { if (hudOn()) drawLevel(skill(habits), habits.tier, t(`style.${habits.arch}`)); else hideHud(); }
       if (debug() && frame - lastStats >= 600) {
         lastStats = frame;
         log.info(`smartenemies: style ${encodeStyle(habits)} attack=${habits.attackButton} fight=${win.seconds.toFixed(1)}s maps=${seenMaps.size}`);
@@ -284,6 +354,8 @@ guard("start", () => {
     });
   });
 
+  startShadow();
+  if (gatesOn()) startGates();
   game.saveWriting.on(() => saveHabits());
   log.info("smartenemies: on");
 });

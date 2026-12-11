@@ -28,6 +28,10 @@ export type Habits = {
   hurt: number;
   /** 0..1: enemies Link finishes, per fight-second, squashed. */
   kill: number;
+  /** 0..1: share of fight time spent backing away from the nearest enemy (kiting). Not in the style text. */
+  kite: number;
+  /** 0..1: share of fight time spent closing in on the nearest enemy (rushing). Not in the style text. */
+  rush: number;
   /** The play style's label (ARCHETYPES), changed only with hysteresis (stepArchetype). */
   arch: Arch;
   /** A label beating `arch` by the margin, and for how many learning steps in a row. */
@@ -52,7 +56,7 @@ type Trait = (typeof TRAITS)[number];
 
 export const fresh = (): Habits => ({
   turtle: 0.2, spam: 0.3, whiff: 0.4, ranged: 0, dodge: 0, counter: 0, spin: 0, jumpslash: 0, strafe: 0,
-  item: 0, close: 0, hurt: 0, kill: 0, arch: "N", challenger: "", streak: 0, tier: 0,
+  item: 0, close: 0, hurt: 0, kill: 0, kite: 0, rush: 0, arch: "N", challenger: "", streak: 0, tier: 0,
   seconds: 0, attackButton: "b",
 });
 
@@ -62,6 +66,10 @@ export const fromStored = (v: unknown): Habits => {
   if (!v || typeof v !== "object") return h;
   const o = v as Record<string, unknown>;
   for (const k of TRAITS) {
+    const n = o[k];
+    if (typeof n === "number" && Number.isFinite(n)) h[k] = Math.min(1, Math.max(0, n));
+  }
+  for (const k of ["kite", "rush"] as const) {
     const n = o[k];
     if (typeof n === "number" && Number.isFinite(n)) h[k] = Math.min(1, Math.max(0, n));
   }
@@ -80,11 +88,12 @@ export type Window = {
   seconds: number; blocks: number; presses: number; whiffs: number;
   hits?: number; rangedHits?: number; dodges?: number; counters?: number; spins?: number; jumpslashes?: number;
   strafeSeconds?: number; itemHits?: number; closeSeconds?: number; hurts?: number; kills?: number;
+  kiteSeconds?: number; rushSeconds?: number;
 };
 
 export const emptyWindow = (): Required<Window> => ({
   seconds: 0, blocks: 0, presses: 0, whiffs: 0, hits: 0, rangedHits: 0, dodges: 0, counters: 0, spins: 0,
-  jumpslashes: 0, strafeSeconds: 0, itemHits: 0, closeSeconds: 0, hurts: 0, kills: 0,
+  jumpslashes: 0, strafeSeconds: 0, itemHits: 0, closeSeconds: 0, hurts: 0, kills: 0, kiteSeconds: 0, rushSeconds: 0,
 });
 
 // ponytail: exponential moving average with a ~3 minute memory of fighting; tune TAU if it adapts too fast/slow.
@@ -116,6 +125,8 @@ export const learn = (h: Habits, w: Window): Habits => {
     const v = seen[k];
     if (v !== undefined) out[k] = h[k] + a * (v - h[k]);
   }
+  out.kite = h.kite + a * (Math.min(1, n(w.kiteSeconds) / w.seconds) - h.kite);
+  out.rush = h.rush + a * (Math.min(1, n(w.rushSeconds) / w.seconds) - h.rush);
   return out;
 };
 
@@ -296,6 +307,12 @@ export const isDungeon = (map: string): boolean => DUNGEONS.includes(map);
 /** Ground enemies whose spot a temple extra may share (no flyers, swimmers, wall or ceiling ones, no minibosses). */
 export const TEMPLE_ANCHOR = /^Enemy_(Stalfos|Stalfos_Weak|Wolfos|ReDead|Gibdo|Lizalfos|Dinolfos|LikeLike|Dodongo|Freezard)$/;
 export const TEMPLE_POOL = ["Enemy_Lizalfos", "Enemy_Dinolfos", "Enemy_Wolfos", "Enemy_Moblin_Club", "Enemy_Stalfos"];
+/** Enemies made harder inside dungeons (damage rule owners; the animation rules take the non-smart ones too). */
+export const DUNGEON_FOES = ["Enemy_Stalfos", "Enemy_Stalfos_Weak", "Enemy_Gibdo", "Enemy_Dodongo", "Enemy_Wolfos_White",
+  "Enemy_Lizalfos", "Enemy_Dinolfos", "Enemy_Wolfos", "Enemy_Moblin_Club", "Enemy_LikeLike", "Enemy_Freezard", "Enemy_ReDead",
+  "Enemy_MiddleBoss_Lizalfos", "Enemy_MiddleBoss_DarkLink"];
+export const DUNGEON_SPEED = 1.15;
+export const DUNGEON_DAMAGE = { scale: 1.5, max: 12 } as const;
 export const PER_MAP = 3;
 export const TOTAL = 12;
 
