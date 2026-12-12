@@ -25,7 +25,7 @@ let veil: { update(e: ReturnType<typeof ui.h>): void; unmount(): void } | null =
 /** Fail open (the mod switched off): the thieves' rule off, no burn, no veil. */
 export const stopFx = (): void => {
   for (const r of fortRules) { try { r.remove(); } catch { /* gone */ } }
-  fortRules = []; burnLeft = 0; here = "";
+  fortRules = []; burnLeft = 0; burnImmune = -1; here = "";
   try { veil?.unmount(); } catch { /* gone */ }
   veil = null; veilUntil = -1;
 };
@@ -36,7 +36,7 @@ export const enterFx = (map: string): void => {
   for (const r of fortRules) r.remove();
   fortRules = map.startsWith("GerudoFortress")   // GerudoFortress_Adult in game
     ? THIEVES.map((owner) => rules.damageTaken.add({ scale: 1.5, max: THIEF_MAX, where: { source: { owner } } })) : [];
-  burnLeft = 0;
+  burnLeft = 0; burnImmune = -1;   // a new map: no burn carried over, none barred
   if (fortRules.length) log.info(`smartenemies: ${map}: thieves hit harder and burn`);
 };
 
@@ -45,7 +45,7 @@ export const fxHurt = (sourceType: string | null, frame: number): void => {
   const life = player.state()?.life;
   if (sourceType && THIEF.test(sourceType) && (here.startsWith("GerudoFortress") || here === "GerudoTrainingGround") &&
       frame >= burnImmune && life != null && life > BURN.minLife && burnLeft === 0) {
-    burnLeft = BURN.ticks; nextTick = frame + BURN.every; burnImmune = frame + BURN.every * BURN.ticks + BURN.immune;
+    burnLeft = BURN.ticks; nextTick = frame + BURN.every; burnImmune = Infinity;   // immune from the burn's end (set there)
     navi("burn", here, "msg.burn");
     log.info("smartenemies: Link set alight");
   }
@@ -64,12 +64,13 @@ export const fxFrame = (frame: number): void => {
   if (burnLeft <= 0) return;
   const pad = input.pad.state();
   if (pad.connected && pad.buttons.a && Math.hypot(pad.left.x, pad.left.y) > 0.5) {
-    burnLeft = 0; log.info("smartenemies: rolled the fire out"); return;
+    burnLeft = 0; burnImmune = frame + BURN.immune; log.info("smartenemies: rolled the fire out"); return;
   }
   if (frame < nextTick) return;
   const life = player.state()?.life;
-  if (life == null || life <= BURN.floor) { burnLeft = 0; return; }   // never heals, never below 1 heart
+  if (life == null || life <= BURN.floor) { burnLeft = 0; burnImmune = frame + BURN.immune; return; }   // never heals, never below 1 heart
   player.set({ life: Math.max(BURN.floor, life - BURN.hurt) });
   input.rumble({ strength: 0.5, seconds: 0.2 });
   burnLeft--; nextTick = frame + BURN.every;
+  if (burnLeft === 0) burnImmune = frame + BURN.immune;   // 5 s after the last tick
 };
