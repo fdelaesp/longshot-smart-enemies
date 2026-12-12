@@ -39,9 +39,10 @@ export const startMini = (): void => {
   }
 };
 
-const thaw = (): void => {
-  filter?.off(); filter = null;
-  freezeUntil = -1;
+const thaw = (): void => {   // the state cleared even if the filter's release throws (it is then the host's to drop)
+  const f = filter;
+  filter = null; freezeUntil = -1;
+  try { f?.off(); } catch (e) { log.warn(`smartenemies: freeze filter release: ${e instanceof Error ? e.message : String(e)}`); }
 };
 
 /** Rules this module holds now (tests: none after stopMini). */
@@ -51,7 +52,7 @@ export const miniRuleCount = (): number => mapRules.length + lifeRules.length;
 export const stopMini = (): void => {
   for (const r of [...mapRules, ...lifeRules]) { try { r.remove(); } catch { /* gone */ } }
   mapRules = []; lifeRules = [];
-  try { thaw(); } catch { filter = null; freezeUntil = -1; }
+  thaw();
   for (const w of wolvesFrozen.splice(0)) { try { actors.freeze(w.actor, false); } catch { /* gone */ } }
 };
 const safe = <A extends unknown[]>(fn: (...a: A) => void) => (...a: A): void => { try { fn(...a); } catch (e) { stopMini(); throw e; } };
@@ -94,7 +95,8 @@ export const onLinkHurt = safe((sourceType: string | null, sourceKey: string | n
   freezeUntil = frame + FREEZE.frames;
   immuneUntil = freezeUntil + FREEZE.immune;
   pressed = { a: false, b: false };
-  filter = input.pad.intercept((d) => d.cancel());
+  const mine = input.pad.intercept((d) => { if (filter === mine) d.cancel(); });   // inert once thawed, even if off() failed
+  filter = mine;
   stopWolf(sourceKey, FREEZE.wolfStop, frame);   // it cannot chain bites on a frozen Link
   input.rumble({ strength: 0.8, seconds: 0.5 });
   navi("freeze", current, "msg.freeze");
