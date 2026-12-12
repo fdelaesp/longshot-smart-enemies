@@ -6,7 +6,7 @@ import player from "longshot/player";
 import actors from "longshot/actors";
 import storage from "longshot/storage";
 import rules from "longshot/rules";
-import { say } from "./say.ts";
+import { navi, say } from "./say.ts";
 import log from "longshot/log";
 import type { Rule } from "longshot";
 
@@ -19,12 +19,19 @@ const done = (n: string): boolean => {
 const STONES = ["Get_StoneOfForest_IsCompleted_Exp", "Get_StoneOfFire_IsCompleted_Exp", "Get_StoneOfWater_IsCompleted_Exp"];
 const SAGES = ["SageOfForest", "SageOfFire", "SageOfWater", "SageOfShadow", "SageOfSpirit"].map((s) => `${s}_IsCompleted_Exp`);
 
-/** The three meetings: where, when, how hard (his hits on Link), and what he says. Pure data. */
+/** The field meeting (in place of a "Shadow Epona": no horse can be beaten, see README): Epona won, the Water Temple
+ *  done, one sage left. Pure: tested. */
+export const fieldDue = (epona: boolean, sages: readonly boolean[]): boolean =>
+  epona && sages[2] === true && sages.filter(Boolean).length === sages.length - 1;
+
+/** The meetings: where, when, how hard (his hits on Link), and what he says. Pure data. */
 export const MEETINGS = [
   { id: "stones", map: "Market_Child", when: () => STONES.every(done) && !done("DoorOfTime_IsCompleted_Exp"), hits: 1.25,
     say: "shadow.stones", beaten: "shadow.stones_beaten" },
   { id: "adult", map: "Market_Adult", when: () => true, hits: 1.5,
     say: "shadow.adult", beaten: "shadow.adult_beaten" },
+  { id: "field", map: "HyruleField_Adult", when: () => fieldDue(done("Get_Epona_IsCompleted_Exp"), SAGES.map(done)), hits: 1.75,
+    say: "shadow.field", beaten: "shadow.field_beaten" },
   { id: "castle", map: "GanonCastle", when: () => SAGES.every(done), hits: 2,
     say: "shadow.castle", beaten: "shadow.castle_beaten" },
 ] as const;
@@ -50,6 +57,8 @@ export const shadowTick = (frame: number, test = false): void => {   // test (de
   if (st.mode !== "play" || !st.map) return;
   if (st.map !== mapNow) { mapNow = st.map; readyAt = frame + 300; if (key) clear(); return; }   // 5 s after arriving
   if (key || frame < readyAt) return;
+  if (st.map.startsWith("LonLonRanch") && !seen.field && (test || MEETINGS[2].when()))   // Lon Lon: where the field meeting is hinted
+    navi("shadow-field", st.map, "navi.shadow_field");
   const m = MEETINGS.find((x) => x.map === st.map && !seen[x.id] && (x.id !== "adult" || st.age === "adult") &&
     (x.id !== "stones" || st.age === "child") && (test || x.when()));
   if (!m) return;

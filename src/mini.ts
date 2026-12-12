@@ -44,8 +44,17 @@ const thaw = (): void => {
   freezeUntil = -1;
 };
 
+/** Fail open: this map's rules off, Link thawed, wolves let go (an error, or the mod switched off). */
+export const stopMini = (): void => {
+  for (const r of mapRules) { try { r.remove(); } catch { /* gone */ } }
+  mapRules = [];
+  try { thaw(); } catch { filter = null; freezeUntil = -1; }
+  for (const w of wolvesFrozen.splice(0)) { try { actors.freeze(w.actor, false); } catch { /* gone */ } }
+};
+const safe = <A extends unknown[]>(fn: (...a: A) => void) => (...a: A): void => { try { fn(...a); } catch (e) { stopMini(); throw e; } };
+
 /** On each map change: this map's damage rules (and no freeze carried over). */
-export const enterMini = (map: string): void => {
+export const enterMini = safe((map: string): void => {
   if (map === current) return;
   current = map;
   for (const r of mapRules) r.remove();
@@ -65,7 +74,7 @@ export const enterMini = (map: string): void => {
     rules.damageDealt.add({ scale: 2, where: { target: "Enemy_Stalfos", damageType: "bomb" } }),
   ];
   if (mapRules.length) log.info(`smartenemies: ${map}: mini-dungeon rules on (${mapRules.length})`);
-};
+});
 
 const stopWolf = (key: string | null, frames: number, frame: number): void => {
   const w = key ? actors.list({ key, limit: 1 })[0] : undefined;
@@ -75,7 +84,7 @@ const stopWolf = (key: string | null, frames: number, frame: number): void => {
 const wolvesFrozen: { actor: Parameters<typeof actors.freeze>[0]; until: number }[] = [];
 
 /** Link bitten by the white Wolfos: freeze him (no controls) unless immune or low. */
-export const onLinkHurt = (sourceType: string | null, sourceKey: string | null, frame: number): void => {
+export const onLinkHurt = safe((sourceType: string | null, sourceKey: string | null, frame: number): void => {
   if (current !== "IceCavern" || sourceType !== WOLF || frame < immuneUntil || filter) return;
   const life = player.state()?.life;
   if (life == null || life <= FREEZE.minLife) return;
@@ -87,7 +96,7 @@ export const onLinkHurt = (sourceType: string | null, sourceKey: string | null, 
   input.rumble({ strength: 0.8, seconds: 0.5 });
   navi("freeze", current, "msg.freeze");
   log.info(`smartenemies: Link frozen by the white Wolfos (life ${life})`);
-};
+});
 
 /** A guard against the white Wolfos: it is stunned (frozen) for a second. */
 export const onLinkGuard = (sourceType: string | null, sourceKey: string | null, frame: number): void => {
@@ -97,7 +106,7 @@ export const onLinkGuard = (sourceType: string | null, sourceKey: string | null,
 };
 
 /** Every frame: mashing thaws Link faster; frozen wolves let go when their time is up. */
-export const miniFrame = (frame: number): void => {
+export const miniFrame = safe((frame: number): void => {
   for (let i = wolvesFrozen.length - 1; i >= 0; i--) {
     if (frame >= wolvesFrozen[i].until) { actors.freeze(wolvesFrozen[i].actor, false); wolvesFrozen.splice(i, 1); }
   }
@@ -110,4 +119,4 @@ export const miniFrame = (frame: number): void => {
     pressed[k] = !!b[k];
   }
   if (frame >= freezeUntil) { thaw(); log.info("smartenemies: Link thawed"); }
-};
+});

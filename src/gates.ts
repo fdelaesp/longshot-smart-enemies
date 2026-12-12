@@ -241,7 +241,16 @@ const remember = (id: string): void => {
 
 /** Once a second: lift or put up each gate; the warnings: someone in town when Link walks up to them, Navi on
  *  the way into the dungeon (her reminder, or the first word if nobody told it). */
+/** Fail open: every shut boss opened (an error, or the mod switched off, never leaves a boss unbeatable). */
+export const openGates = (): void => {
+  for (const g of GATES) { try { rule[g.id]?.remove(); } catch { /* gone with the mod */ } rule[g.id] = null; stuck[g.id] = 0; }
+};
+
 export const gatesTick = (map: string, entered: boolean, debug = false): void => {
+  try { tick(map, entered, debug); } catch (e) { openGates(); throw e; }
+};
+
+const tick = (map: string, entered: boolean, debug: boolean): void => {
   if (entered && escaped) { escaped = false; say("navi.escape", { speaker: "speaker.navi", seconds: 7 }); }
   const state: Record<string, boolean | null> = {};
   for (const g of GATES) {

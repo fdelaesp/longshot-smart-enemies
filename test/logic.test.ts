@@ -7,7 +7,9 @@ import { type Arch, type Habits, type Remap, type Window, PER_MAP, TOTAL, addExt
   spotsText, stepArchetype, stepTier } from "../src/habits.ts";
 import { levelOf } from "../src/hud.ts";
 import { enqueue, runs, sayPicture, talkFrame } from "../src/say.ts";
-import { ESCAPE_AFTER, escapeStep, pickMap, npcSpeaker, padStep, pickNpc } from "../src/gates.ts";
+import { ESCAPE_AFTER, escapeStep, openGates, pickMap, npcSpeaker, padStep, pickNpc } from "../src/gates.ts";
+import { stopMini } from "../src/mini.ts";
+import { fieldDue } from "../src/shadow.ts";
 import { ARMS, type Chain, type Move, choose, contextOf, newBandit, observe, predict, reward, vectors } from "../src/live.ts";
 
 // Seeded random numbers (mulberry32), so a failing tournament seed can be replayed.
@@ -345,6 +347,9 @@ export default {
     const names = ["DesertColossus_Adult", "Graveyard_Child", "Graveyard_Adult", "SpiritTemple"];
     assert(pickMap(names, "DesertColossus") === "DesertColossus_Adult", "a place by its age's name");
     assert(pickMap(names, "SpiritTemple") === "SpiritTemple", "an exact name first");
+    openGates(); stopMini(); openGates();   // fail open: releasing with nothing set, twice, never throws
+    assert(fieldDue(true, [true, true, true, false, true]) && !fieldDue(false, [true, true, true, false, true]), "field: Epona and one sage left");
+    assert(!fieldDue(true, [true, true, false, true, true]) && !fieldDue(true, [true, true, true, true, true]) && !fieldDue(true, [true, false, true, false, true]), "field: not without the Water Temple, not after all five, not with two left");
     assert(pickMap(names, "Nowhere") === null && pickMap(names, "") === null, "none: null");
   },
   "starts cleanly in play": async (game, assert) => {

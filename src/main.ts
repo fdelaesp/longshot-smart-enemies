@@ -22,9 +22,9 @@ import { drawEnemyBars, drawLevel, hideHud } from "./hud.ts";
 import { say, sayFrame, sayHold } from "./say.ts";
 import { t } from "longshot/i18n";
 import { shadowTick, startShadow } from "./shadow.ts";
-import { gateBounce, gatesFrame, gatesTick, startGates } from "./gates.ts";
+import { gateBounce, gatesFrame, gatesTick, openGates, startGates } from "./gates.ts";
 import { enterFx, fxFrame, fxHurt } from "./fx.ts";
-import { enterMini, miniFrame, onLinkGuard, onLinkHurt, startMini } from "./mini.ts";
+import { enterMini, miniFrame, onLinkGuard, onLinkHurt, startMini, stopMini } from "./mini.ts";
 import type { Rule } from "longshot";
 import { type Habits, KINDS, DUNGEON_FOES, DUNGEON_SPEED, DUNGEON_DAMAGE, addExtras, addTempleExtras, isDungeon, isOpenField, addSpots, emptyWindow, encodeStyle, extrasText, fresh, fromStored, decodeStyle, learn, parseExtras,
   parseSpots, pickAttackButton, skill, spotsText, stepArchetype, stepTier } from "./habits.ts";
@@ -101,6 +101,8 @@ const guard = (what: string, fn: () => void): void => {
     log.warn(`smartenemies: ${what} failed: ${e instanceof Error ? e.message : String(e)}`);
     if (errors.length >= 5) {
       off = true;
+      try { openGates(); } catch { /* best effort */ }
+      try { stopMini(); } catch { /* best effort */ }
       log.error("smartenemies: 5 errors in a minute: switched off until the game restarts");
     }
   }

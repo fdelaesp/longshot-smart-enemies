@@ -201,8 +201,9 @@ python tools/ui_textures.py <your dump>/romfs     # run it in the installed mod'
       put it out). Not watched in a fight: the white Wolfos and the thieves come with their room's event.
     - **Bosses that need their item** (hard gates, with a warning before the fight and a Quest Log in the pause menu,
       System page): Bongo Bongo is hurt only once you own the ice arrows, Nabooru's Iron Knuckle only with
-      Biggoron's Sword equipped. Fails open if the game cannot say. Not observed: where Link wakes after dying in
-      the boss room (the harness stops at the game-over screen); turn **Bosses that need their item** off if stuck.
+      Biggoron's Sword equipped. Fails open if the game cannot say. Since v0.7.3 a shut boss can never trap a
+      save: after Navi's reminder, if you stay near it for about 25 s she takes you out of the dungeon (Graveyard or
+      Desert Colossus; seen working in a test run). You can also turn **Bosses that need their item** off.
     - Messages in the style of the game's text box (strings/en.json; other languages can be added there). Someone
       in town warns you before each gated or special fight (a villager, a Gerudo, a Zora: one of the people on the
       map, the same one for a save) when you walk up to them; Navi hints (never names the item: a vague word on the
@@ -214,8 +215,23 @@ python tools/ui_textures.py <your dump>/romfs     # run it in the installed mod'
       flag calls did not find the added step flags, and the pop-up's state lives in a structure a patch cannot
       extend, so the events never advanced. The page is the log.
       Navi speaks silently: the API plays only the mod's own sound files, not the game's.
-    - Not possible (the API has no call for it): a fight on horseback; telling an ice arrow from a plain one (hits
-      only say "arrow"); "Shadow Epona" (Phantom Ganon's horse has no health, so it cannot be beaten: dropped).
+    - Not possible (the API has no call for it): a fight on horseback; telling an ice arrow from a plain one (tested
+      in v0.7.4: plain, fire and ice arrows are all the same `NormalArrow` actor, and a hit only says "arrow");
+      "Shadow Epona": the field horses (Epona, Ingo's, the ranch horses) have life, but a mod's damage and Link's
+      arrows do not lower it, a life of 0 is refused ("a defeat is the game's"), and Phantom Ganon's and
+      Ganondorf's horses have no life at all. In its place (v0.7.4), **Shadow Link meets you in Hyrule Field** once
+      you have Epona, the Water Temple is done and one temple is left (Navi hints at it at Lon Lon Ranch); seen
+      spawning, talking and fighting in a test run.
+  - **Built, untested in a real playthrough** (these fights start only with their room's event, which a test run
+    cannot reach: the room's enemies are not made until you walk the dungeon's own path, and its doors open by
+    event, not by a flag a mod can set). Each one fails open: if anything is off (a missing actor, an unknown map,
+    an error), no gate and no extra applies, and if the mod ever switches itself off after errors, every gate,
+    rule and freeze it set is released. **Please report how they play** (GitHub issues):
+    - the Ice Cavern white Wolfos (freeze, guard stun, fire/bombs), the Gerudo Training Ground fighters and smart
+      minibosses, the Gerudo Fortress burn;
+    - the boss gates in a real fight (Bongo Bongo, Nabooru's Iron Knuckle) and Navi's way out;
+    - the Dodongo's Cavern Lizalfos miniboss room and the temple rooms with **Mixed enemies in temples** (off by
+      default for that reason).
   - Tried and left out: the spear Moblin (stands waiting), the silver Iron Knuckle (stays seated) and the Stalchild
     (digs back in) never fought when spawned in the test field, smart or the game's own, so their rules could not be
     watched; the Octorok shoots from water and has no melee to re-point.

@@ -64,7 +64,9 @@
     "adult_beaten": "You've grown. So will I.",
     "castle": "He gave me your face. He will never have your [r]courage[/r]... unless I win.",
     "castle_beaten": "Go, then. Climb. I was only ever the part of you that was afraid.",
-    "dark": "A [r]dark arrow[/r]! Your sight grows dim..."
+    "dark": "A [r]dark arrow[/r]! Your sight grows dim...",
+    "field": "You won her with a song. I won nothing... I only [r]watched[/r]. One temple left, hero. Let's see if you deserve it.",
+    "field_beaten": "Ride on, then. The last sage is waiting... and so am I."
   },
   "hud": {
     "link": "Link Lv {level} · {style} · tier {tier}"
@@ -84,6 +86,7 @@
     "well": {
       "vague": "This place smells of old bones... Link, something down here doesn't like the light."
     },
-    "escape": "Phew, we made it out! We can't win that fight yet... let's find what it needs first."
+    "escape": "Phew, we made it out! We can't win that fight yet... let's find what it needs first.",
+    "shadow_field": "Hey! Malon says a dark rider was seen in Hyrule Field... someone who looks [r]just like you[/r]!"
   }
 }
