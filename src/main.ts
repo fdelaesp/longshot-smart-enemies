@@ -22,7 +22,7 @@ import { drawEnemyBars, drawLevel, hideHud } from "./hud.ts";
 import { say, sayFrame, sayHold, stopSay } from "./say.ts";
 import { t } from "longshot/i18n";
 import { dungeonsDone, rhasgarKey, shadowKey, rhasgarTick, shadowTick, startRhasgar, startShadow, stopShadow } from "./shadow.ts";
-import { setDamage, stopDamage } from "./caps.ts";
+import { NORMAL_MAX, setDamage, stopDamage } from "./caps.ts";
 import { itemFrame, itemUserKey, pickUse, setItemUser, stopItems } from "./items.ts";
 import { gateBounce, gatesFrame, gatesTick, openGates, startGates } from "./gates.ts";
 import { enterFx, fxFrame, fxHurt, stopFx } from "./fx.ts";
@@ -180,12 +180,12 @@ const setSpeeds = (rate: number): boolean => {
 const addDamageRules = (): void => {
   for (const r of damageRules) r.remove();
   damageRules = [...KINDS.filter((k) => !("noDamageRule" in k)).map((k) => k.actor as string)].map((owner) =>
-    rules.damageTaken.add({ scale: damageScale, where: { source: { owner } } }));
+    rules.damageTaken.add({ scale: damageScale, max: NORMAL_MAX, where: { source: { owner } } }));
 };
 const addDungeonRules = (): void => {
   for (const r of dungeonRules) r.remove();
   dungeonRules = inDungeon ? DUNGEON_FOES.map((owner) =>
-    rules.damageTaken.add({ scale: DUNGEON_DAMAGE.scale, where: { source: { owner } } })) : [];
+    rules.damageTaken.add({ scale: DUNGEON_DAMAGE.scale, max: NORMAL_MAX, where: { source: { owner } } })) : [];
 };
 
 /** On each map: inside a dungeon, its enemies hit harder (one rule per kind). */

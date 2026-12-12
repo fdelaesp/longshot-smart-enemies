@@ -9,6 +9,7 @@ import rules from "longshot/rules";
 import { navi, say } from "./say.ts";
 import log from "longshot/log";
 import type { Rule } from "longshot";
+import { NORMAL_MAX } from "./caps.ts";
 
 const TYPE = "Enemy_MiddleBoss_DarkLink";
 const KEY = "shadow.v1";
@@ -68,7 +69,7 @@ export const shadowTick = (frame: number, test = false): void => {   // test (de
   const me = actors.list({ type: "Player", limit: 1 })[0];
   const yaw = me?.rotation?.yaw ?? 0;
   const pos = { x: p.position.x + Math.sin(yaw) * 5, y: p.position.y + 0.5, z: p.position.z + Math.cos(yaw) * 5 };
-  rule = rules.damageTaken.add({ scale: m.hits, where: { source: { owner: TYPE } } });
+  rule = rules.damageTaken.add({ scale: m.hits, max: NORMAL_MAX, where: { source: { owner: TYPE } } });
   meeting = m;
   actors.spawn({ type: TYPE, position: pos }).then((k) => {
     if (!k) { log.warn(`smartenemies: shadow link (${m.id}) could not be made`); clear(); return; }

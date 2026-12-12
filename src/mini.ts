@@ -14,6 +14,7 @@ import rules from "longshot/rules";
 import { navi } from "./say.ts";
 import log from "longshot/log";
 import type { Rule, Subscription } from "longshot";
+import { NORMAL_MAX } from "./caps.ts";
 
 const WOLF = "Enemy_Wolfos_White";
 const GTG = ["Enemy_Stalfos", "Enemy_Lizalfos", "Enemy_Dinolfos", "Enemy_Wolfos"];
@@ -71,7 +72,7 @@ export const enterMini = safe((map: string): void => {
 const buildMapRules = (map: string): Rule[] => {
   if (map === "IceCavern") return [
     // x1.35 here on top of Harder dungeons' x1.5: about 2x
-    rules.damageTaken.add({ scale: 1.35, where: { source: { owner: WOLF } } }),
+    rules.damageTaken.add({ scale: 1.35, max: NORMAL_MAX, where: { source: { owner: WOLF } } }),
     rules.damageDealt.add({ scale: 4, where: { target: WOLF, damageType: "fire" } }),
     rules.damageDealt.add({ scale: 2, where: { target: WOLF, damageType: "bomb" } }),
   ];
@@ -79,7 +80,7 @@ const buildMapRules = (map: string): Rule[] => {
     rules.damageDealt.add({ scale: 2, where: { target: "Enemy_DeadHand", damageType: "largeWeapon" } }),
   ];
   if (map === "GerudoTrainingGround") return [
-    ...GTG.map((owner) => rules.damageTaken.add({ scale: 1.5, where: { source: { owner } } })),
+    ...GTG.map((owner) => rules.damageTaken.add({ scale: 1.5, max: NORMAL_MAX, where: { source: { owner } } })),
     rules.damageDealt.add({ scale: 2, where: { target: "Enemy_Stalfos", damageType: "bomb" } }),
   ];
   return [];

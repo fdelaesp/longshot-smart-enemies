@@ -10,7 +10,7 @@ import { enqueue, flowWords, runs, sayPicture, talkFrame } from "../src/say.ts";
 import { ESCAPE_AFTER, escapeStep, openGates, pickMap, npcSpeaker, padStep, pickNpc } from "../src/gates.ts";
 import { miniRuleCount, startMini, stopMini } from "../src/mini.ts";
 import { BURN, stopFx } from "../src/fx.ts";
-import { EARLY_MAX, finalHit, globalScale, hitsToDie } from "../src/caps.ts";
+import { CEILING, EARLY_MAX, NORMAL_MAX, finalHit, globalScale, hitsToDie } from "../src/caps.ts";
 import { burstLife, cooldown, pickUse } from "../src/items.ts";
 import { stopSay } from "../src/say.ts";
 import { stopShadow } from "../src/shadow.ts";
@@ -358,8 +358,9 @@ export default {
     assert(BURN.floor >= 4 && BURN.minLife >= 8, "fairness: a burn never takes the last heart, never starts at 2 hearts or less");
     // absolute damage: the game's hit x the mod's multiplier x progress x tier, never x Link's hearts
     assert(globalScale(0, 0) === 1 && globalScale(4, 0) === 1.4 && globalScale(8, 2) === 2.16, "progress +10% a dungeon done, tier x1.1/x1.2");
-    assert(finalHit(2, 1, 0, 0, 12) === 2 && finalHit(2, 1, 8, 0, 80) === 4 && finalHit(16, 1.5, 4, 2, 52) === 40, "a hit grows with dungeons and tier");
-    assert(finalHit(16, 1.5, 0, 0, 12) === EARLY_MAX && finalHit(16, 1.5, 0, 0, 16) === EARLY_MAX && finalHit(16, 1.5, 0, 0, 20) === 24, "the one rail: 2 hearts a hit at most while 4 hearts or less");
+    assert(finalHit(2, 1, 0, 0, 12) === 2 && finalHit(2, 1, 8, 0, 80) === 4 && finalHit(4, 1.5, 4, 2, 52) === 10, "a hit grows with dungeons and tier");
+    assert(finalHit(32, 1, 8, 2, 80, false) === CEILING && finalHit(4, 2.25, 8, 2, 80) === NORMAL_MAX && finalHit(4, 1, 0, 0, 80) === 4, "ceilings after everything (a 2x mod too): 6 hearts any hit, 3 hearts a normal enemy");
+    assert(finalHit(16, 1.5, 0, 0, 12) === EARLY_MAX && finalHit(16, 1.5, 0, 0, 16) === EARLY_MAX && finalHit(16, 1.5, 0, 0, 20, false) === 24, "the one rail: 2 hearts a hit at most while 4 hearts or less");
     assert(finalHit(8, 1, 4, 1, 32) === finalHit(8, 1, 4, 1, 80), "Link's hearts never change a hit (beyond 4 hearts)");
     assert(hitsToDie(3, 4) === 3 && hitsToDie(20, 4) === 20 && hitsToDie(13, 0) === Infinity, "more hearts, more hits to fall: the reason to hunt them");
     assert(pickUse({ item: 0.5, ranged: 0.2 }) === "bomb" && pickUse({ item: 0.1, ranged: 0.4 }) === "bomb" && pickUse({ sword: 1 }) === "burst", "items: an item or ranged player gets bombs back, a swordsman the burst");

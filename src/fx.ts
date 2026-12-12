@@ -12,6 +12,7 @@ import ui from "longshot/ui";
 import { navi, say } from "./say.ts";
 import log from "longshot/log";
 import type { Rule } from "longshot";
+import { NORMAL_MAX } from "./caps.ts";
 
 const THIEF = /^Enemy_MiddleBoss_GerudoThief/;
 const THIEVES = ["Enemy_MiddleBoss_GerudoThief", "Enemy_MiddleBoss_GerudoThief_02", "Enemy_MiddleBoss_GerudoThief_03", "Enemy_MiddleBoss_GerudoThief_04"];
@@ -34,7 +35,7 @@ export const enterFx = (map: string): void => {
   here = map;
   for (const r of fortRules) r.remove();
   fortRules = map.startsWith("GerudoFortress")   // GerudoFortress_Adult in game
-    ? THIEVES.map((owner) => rules.damageTaken.add({ scale: 1.5, where: { source: { owner } } })) : [];
+    ? THIEVES.map((owner) => rules.damageTaken.add({ scale: 1.5, max: NORMAL_MAX, where: { source: { owner } } })) : [];
   burnLeft = 0; burnImmune = -1;   // a new map: no burn carried over, none barred
   if (fortRules.length) log.info(`smartenemies: ${map}: thieves hit harder and burn`);
 };

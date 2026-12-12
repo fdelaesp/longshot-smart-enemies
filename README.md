@@ -192,6 +192,10 @@ python tools/ui_textures.py <your dump>/romfs     # run it in the installed mod'
     and blast; seen hitting Link for half a heart); fight with the sword and they call a fire burst (1 heart, with progress and tier, if you are within 5 m when it goes off, never your last heart). Each is called out first, every
     6 to 10 s for Shadow Link, once a meeting for Rhasgar. No arrows: a mod's arrow only drops to the ground (it
     takes no throw) and the game removes it.
+  - v0.7.13: **Ceilings that hold with other mods too**: one enemy hit never takes more than 6 hearts (Iron
+    Knuckles, bosses), and never more than 3 for the enemies this mod makes harder (its smart kinds, dungeon
+    regulars, thieves, white Wolfos, Shadow Link). They apply to the final hit, so a damage mod such as
+    HarderCombat2x stacks under them, not over. Seen: Gerudo thieves 3 hearts a hit, 2 while at 3 hearts.
   - v0.7.12: **Enemy damage in hearts, growing with the adventure**: every enemy hit is the game's own, times
     this mod's multiplier for that enemy, times +10% for each dungeon done (stones and medallions, in any order)
     and x1.1 / x1.2 at skill tiers 1 / 2. It never depends on your hearts, so every heart piece you find is a hit
