@@ -12,7 +12,7 @@ import { miniRuleCount, startMini, stopMini } from "../src/mini.ts";
 import { BURN, stopFx } from "../src/fx.ts";
 import { CEILING, EARLY_MAX, NORMAL_MAX, finalHit, globalScale, hitsToDie } from "../src/caps.ts";
 import { burstLife, cooldown, levelScale, pickUse } from "../src/items.ts";
-import { type Seen, STUCK_MS, limiter, stuck } from "../src/journal.ts";
+import { type Seen, STUCK_MS, limiter, mayPrint, stuck } from "../src/journal.ts";
 import { stopSay } from "../src/say.ts";
 import { stopShadow } from "../src/shadow.ts";
 import { fieldDue, rhasgarLine } from "../src/shadow.ts";
@@ -368,6 +368,9 @@ export default {
     assert(hitsToDie(3, 4) === 3 && hitsToDie(20, 4) === 20 && hitsToDie(13, 0) === Infinity, "more hearts, more hits to fall: the reason to hunt them");
     const lim = limiter(3000);
     assert(lim("a", 0) && !lim("a", 2999) && lim("a", 3000) && lim("b", 1), "journal: one line per kind per 3 s");
+    const lim2 = limiter(3000);
+    assert([0, 300, 900].every((t) => mayPrint(lim2, "", "hit Enemy_Lizalfos", t)), "journal: 3 hits within 1 s, all logged");
+    assert(mayPrint(lim2, "", "scene", 0) && !mayPrint(lim2, "", "scene", 900) && mayPrint(lim2, "GLITCH ", "hit x", 0) && !mayPrint(lim2, "GLITCH ", "hit x", 900), "journal: other kinds (glitches too) still limited");
     const seen: Seen = new Map();
     assert(!stuck(seen, "k", "Wait", 0, 0, 0) && !stuck(seen, "k", "Wait", 0.1, 0, STUCK_MS - 1) && stuck(seen, "k", "Wait", 0.1, 0, STUCK_MS) && !stuck(seen, "k", "Wait", 0.1, 0, STUCK_MS * 3), "journal: stuck once after 8 s in one behaviour, in place");
     assert(!stuck(seen, "m", "Wait", 0, 0, 0) && !stuck(seen, "m", "Walk", 0, 0, STUCK_MS) && !stuck(seen, "m", "Walk", 1, 0, STUCK_MS * 2), "journal: a new behaviour or a move resets the clock");

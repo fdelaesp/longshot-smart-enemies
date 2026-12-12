@@ -14,9 +14,13 @@ export const limiter = (every: number) => {
   };
 };
 
+/** Whether a line may print: every hit on Link always (the learner counts them), the rest once per kind per 3 s.
+ *  Pure but for the limiter's map: tested. */
+export const mayPrint = (allow: (key: string, now: number) => boolean, tag: string, kind: string, now: number): boolean =>
+  (tag === "" && kind.startsWith("hit ")) || allow(`${tag}${kind}`, now);
 const allow = limiter(3000);
 const line = (tag: string, kind: string, data: Record<string, unknown>): void => {
-  try { if (allow(`${tag}${kind}`, Date.now())) log.info(`[SE-J] ${tag}${kind} ${JSON.stringify(data)}`); } catch { /* never in the way */ }
+  try { if (mayPrint(allow, tag, kind, Date.now())) log.info(`[SE-J] ${tag}${kind} ${JSON.stringify(data)}`); } catch { /* never in the way */ }
 };
 export const jEvent = (kind: string, data: Record<string, unknown> = {}): void => line("", kind, data);
 export const jGlitch = (kind: string, data: Record<string, unknown> = {}): void => line("GLITCH ", kind, data);
