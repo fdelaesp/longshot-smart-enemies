@@ -187,6 +187,12 @@ python tools/ui_textures.py <your dump>/romfs     # run it in the installed mod'
     cleared still does (the test teleports into rooms, which does not start their events). Turn it on at your own risk;
     if a door stays shut, kill the extra enemies too, or turn it off and reload. **Show what it learns**: a short
     note when your style, tier or the enemies' speed changes.
+  - v0.7.11: **Hit caps follow your hearts** (3 to 20). One enemy hit takes at most 20% of your hearts early, up to
+    25% with the stones, medallions and your skill tier; minibosses (thieves, white Wolfos, Shadow Link) 25% up
+    to 33%. Never under 1 heart, never half your hearts in one hit, so no single hit kills you from above half.
+    A burn is 1/12 of your hearts at most. Recomputed when a heart container lands (rules replaced, never
+    stacked). Seen: a thief's hit 4 at 3 hearts, 8 at 8 hearts, the roll putting the fire out. Double Defense is
+    not counted (no readable flag).
   - v0.6.0 (every run without a crash, adult and child, temples and mini-dungeons):
     - **Learning as vectors**: your attack (sword, ranged, items, spin, jump attack, rushing in) and defense (shield,
       counter, dodge, strafe, kiting away, read from how the distance to the nearest enemy changes) as two vectors.

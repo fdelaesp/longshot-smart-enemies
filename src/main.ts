@@ -21,10 +21,11 @@ import rules from "longshot/rules";
 import { drawEnemyBars, drawLevel, hideHud } from "./hud.ts";
 import { say, sayFrame, sayHold, stopSay } from "./say.ts";
 import { t } from "longshot/i18n";
-import { rhasgarTick, shadowTick, startRhasgar, startShadow, stopShadow } from "./shadow.ts";
+import { progress, recapShadow, rhasgarTick, shadowTick, startRhasgar, startShadow, stopShadow } from "./shadow.ts";
+import { cap, kindOf, setCaps } from "./caps.ts";
 import { gateBounce, gatesFrame, gatesTick, openGates, startGates } from "./gates.ts";
 import { enterFx, fxFrame, fxHurt, stopFx } from "./fx.ts";
-import { enterMini, miniFrame, onLinkGuard, onLinkHurt, startMini, stopMini } from "./mini.ts";
+import { enterMini, recapMini, miniFrame, onLinkGuard, onLinkHurt, startMini, stopMini } from "./mini.ts";
 import type { Rule } from "longshot";
 import { type Habits, KINDS, DUNGEON_FOES, DUNGEON_SPEED, DUNGEON_DAMAGE, addExtras, addTempleExtras, isDungeon, isOpenField, addSpots, emptyWindow, encodeStyle, extrasText, fresh, fromStored, decodeStyle, learn, parseExtras,
   parseSpots, pickAttackButton, skill, spotsText, stepArchetype, stepTier } from "./habits.ts";
@@ -153,10 +154,8 @@ const liveStep = (): void => {
   const ok = setSpeeds(rate);
   const scale = Math.round(DAMAGE_BY_TIER[habits.tier] * v.enemy.damage * 20) / 20;   // 0.05 steps: few re-adds
   if (scale !== damageScale) {
-    for (const r of damageRules) r.remove();
-    damageRules = [...KINDS.filter((k) => !("noDamageRule" in k)).map((k) => k.actor as string), ...HARD].map((owner) =>
-      rules.damageTaken.add({ scale, max: 16, where: { source: { owner } } }));
     damageScale = scale;
+    addDamageRules();
   }
   if (debug()) {
     const dots = (o: Record<string, number>) => Object.entries(o).map(([k, x]) => `${k}=${x.toFixed(2)}`).join(",");
@@ -175,13 +174,33 @@ const setSpeeds = (rate: number): boolean => {
   return actors.setAnimationRules([...SMART_FILES.map((file) => ({ file, rate: Math.round(rate * k * 100) / 100 })), ...extra]);
 };
 
-/** On each map: inside a dungeon, its enemies hit harder (one rule per kind, capped at 3 hearts a hit). */
+/** The live damage rules at damageScale, each owner capped by Link's hearts (caps.ts); the old ones removed first. */
+const addDamageRules = (): void => {
+  for (const r of damageRules) r.remove();
+  damageRules = [...KINDS.filter((k) => !("noDamageRule" in k)).map((k) => k.actor as string), ...HARD].map((owner) =>
+    rules.damageTaken.add({ scale: damageScale, max: cap(kindOf(owner)), where: { source: { owner } } }));
+};
+const addDungeonRules = (): void => {
+  for (const r of dungeonRules) r.remove();
+  dungeonRules = inDungeon ? DUNGEON_FOES.map((owner) =>
+    rules.damageTaken.add({ scale: DUNGEON_DAMAGE.scale, max: cap(kindOf(owner)), where: { source: { owner } } })) : [];
+};
+
+/** Link's hearts, the adventure or the tier moved a cap: every capped rule again (removed first: never stacked). */
+const recap = (map: string): void => {
+  if (damageScale >= 0) addDamageRules();
+  addDungeonRules();
+  if (miniOn()) { recapMini(); enterFx(map, true); }
+  recapShadow();
+  log.info(`smartenemies: hit caps ${cap("normal")}/${cap("mini")} quarter hearts (hearts ${(player.state()?.maxLife ?? 0) / 4})`);
+};
+
+/** On each map: inside a dungeon, its enemies hit harder (one rule per kind, capped by Link's hearts). */
 const enterMap = (map: string): void => {
   const want = get("smart") !== false && get("hard_dungeons") !== false && isDungeon(map);
   if (want === inDungeon) return;
   inDungeon = want;
-  for (const r of dungeonRules) r.remove();
-  dungeonRules = want ? DUNGEON_FOES.map((owner) => rules.damageTaken.add({ ...DUNGEON_DAMAGE, where: { source: { owner } } })) : [];
+  addDungeonRules();
   setSpeeds(lastRate);
   log.info(`smartenemies: ${map}: ${want ? `harder dungeon (damage x${DUNGEON_DAMAGE.scale}, speed x${DUNGEON_SPEED})` : "dungeon rules off"}`);
 };
@@ -350,6 +369,7 @@ guard("start", () => {
       if (gatesOn()) gatesFrame(st.mode === "paused");
       if (st.mode !== "play") return;
       if (frame % 60 === 0) { enterMap(st.map ?? ""); if (miniOn()) { enterMini(st.map ?? ""); enterFx(st.map ?? ""); } scanMap(st.map ?? ""); }
+      if (frame % 300 === 5 && setCaps(player.state()?.maxLife, progress(), habits.tier)) recap(st.map ?? "");
       if (miniOn()) { miniFrame(frame); fxFrame(frame); }   // the map the mod started in is not told by mapLoaded
       watchPad();
       if (frame % THINK_EVERY === 0) think();

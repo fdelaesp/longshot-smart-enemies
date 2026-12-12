@@ -14,6 +14,7 @@ import rules from "longshot/rules";
 import { navi } from "./say.ts";
 import log from "longshot/log";
 import type { Rule, Subscription } from "longshot";
+import { cap } from "./caps.ts";
 
 const WOLF = "Enemy_Wolfos_White";
 const GTG = ["Enemy_Stalfos", "Enemy_Lizalfos", "Enemy_Dinolfos", "Enemy_Wolfos"];
@@ -64,21 +65,32 @@ export const enterMini = safe((map: string): void => {
   for (const r of mapRules) r.remove();
   mapRules = [];
   thaw();
-  if (map === "IceCavern") mapRules = [
-    // x1.35 here on top of Harder dungeons' x1.5: about 2x, 3 hearts at most
-    rules.damageTaken.add({ scale: 1.35, max: 12, where: { source: { owner: WOLF } } }),
+  mapRules = buildMapRules(map);
+  if (mapRules.length) log.info(`smartenemies: ${map}: mini-dungeon rules on (${mapRules.length})`);
+});
+
+/** New heart caps: this map's rules again (removed first: never stacked), nothing else touched. */
+export const recapMini = safe((): void => {
+  for (const r of mapRules) r.remove();
+  mapRules = buildMapRules(current);
+});
+
+const buildMapRules = (map: string): Rule[] => {
+  if (map === "IceCavern") return [
+    // x1.35 here on top of Harder dungeons' x1.5: about 2x, the miniboss cap at most
+    rules.damageTaken.add({ scale: 1.35, max: cap("mini"), where: { source: { owner: WOLF } } }),
     rules.damageDealt.add({ scale: 4, where: { target: WOLF, damageType: "fire" } }),
     rules.damageDealt.add({ scale: 2, where: { target: WOLF, damageType: "bomb" } }),
   ];
-  else if (map === "BottomOfTheWell") mapRules = [
+  if (map === "BottomOfTheWell") return [
     rules.damageDealt.add({ scale: 2, where: { target: "Enemy_DeadHand", damageType: "largeWeapon" } }),
   ];
-  else if (map === "GerudoTrainingGround") mapRules = [
-    ...GTG.map((owner) => rules.damageTaken.add({ scale: 1.5, max: 8, where: { source: { owner } } })),
+  if (map === "GerudoTrainingGround") return [
+    ...GTG.map((owner) => rules.damageTaken.add({ scale: 1.5, max: cap("mini"), where: { source: { owner } } })),
     rules.damageDealt.add({ scale: 2, where: { target: "Enemy_Stalfos", damageType: "bomb" } }),
   ];
-  if (mapRules.length) log.info(`smartenemies: ${map}: mini-dungeon rules on (${mapRules.length})`);
-});
+  return [];
+};
 
 const stopWolf = (key: string | null, frames: number, frame: number): void => {
   const w = key ? actors.list({ key, limit: 1 })[0] : undefined;
