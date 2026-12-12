@@ -92,6 +92,7 @@ const gatesOn = (): boolean => get("gates") !== false && get("gates") !== 0;
 let gateMap = "";
 const miniOn = (): boolean => get("mini") !== false && get("mini") !== 0;
 const hudOn = (): boolean => get("hud") !== false && get("hud") !== 0;
+let lateAt = -1;
 const debug = (): boolean => get("debug") === true || get("debug") === 1;
 
 /** Fail open: everything the mod put on the game taken off (its rules, animation speeds, filters, windows). */
@@ -362,7 +363,12 @@ guard("start", () => {
       if (gatesOn()) gatesFrame(st.mode === "paused");
       if (st.mode !== "play") return;
       if (frame % 60 === 0) { enterMap(st.map ?? ""); if (miniOn()) { enterMini(st.map ?? ""); enterFx(st.map ?? ""); } scanMap(st.map ?? ""); }
-      if (frame % 300 === 5 && get("smart") !== false) setDamage(dungeonsDone(), habits.tier, player.state()?.maxLife);
+      if (frame % 300 === 5 && get("smart") !== false) {
+        // ponytail: debug test runs see late game (8 dungeons) 60 s after debug is first seen on; the clock restarts if
+        // frames go back (quest steps are enums: a mod cannot set them, so a test cannot reach late game otherwise)
+        if (debug() && (lateAt < 0 || frame < lateAt - 3600)) lateAt = frame + 3600;
+        setDamage(debug() && lateAt >= 0 && frame > lateAt ? 8 : dungeonsDone(), habits.tier, player.state()?.maxLife);
+      }
       if (miniOn()) { miniFrame(frame); fxFrame(frame); }   // the map the mod started in is not told by mapLoaded
       watchPad();
       if (frame % THINK_EVERY === 0) think();

@@ -357,9 +357,11 @@ export default {
     startMini(); stopMini(); assert(miniRuleCount() === 0, "fail open: no mini-dungeon rule (life rules included) left after stopMini");
     assert(BURN.floor >= 4 && BURN.minLife >= 8, "fairness: a burn never takes the last heart, never starts at 2 hearts or less");
     // absolute damage: the game's hit x the mod's multiplier x progress x tier, never x Link's hearts
-    assert(globalScale(0, 0) === 1 && globalScale(4, 0) === 1.4 && globalScale(8, 2) === 2.16, "progress +10% a dungeon done, tier x1.1/x1.2");
-    assert(finalHit(2, 1, 0, 0, 12) === 2 && finalHit(2, 1, 8, 0, 80) === 4 && finalHit(4, 1.5, 4, 2, 52) === 10, "a hit grows with dungeons and tier");
-    assert(finalHit(32, 1, 8, 2, 80, false) === CEILING && finalHit(4, 2.25, 8, 2, 80) === NORMAL_MAX && finalHit(4, 1, 0, 0, 80) === 4, "ceilings after everything (a 2x mod too): 6 hearts any hit, 3 hearts a normal enemy");
+    assert(globalScale(0, 0) === 1.5 && globalScale(4, 0) === 2.4 && globalScale(8, 2) === 3.96, "x1.5 base, progress +15% a dungeon done, tier x1.1/x1.2");
+    assert(finalHit(2, 1, 0, 0, 12) === 3 && finalHit(2, 1, 8, 0, 80) === 7 && finalHit(2, 1, 4, 2, 52) === 6, "a hit grows with dungeons and tier");
+    const die = (b: number, m: number, normal = true) => ([[3, 0], [8, 4], [13, 6], [20, 8]] as const).map(([h, d]) => hitsToDie(h, finalHit(b, m, d, 0, h * 4, normal))).join("/");
+    assert(die(2, 1.5) === "3/5/6/8" && die(2, 1) === "4/7/9/12" && die(16, 1, false) === "2/2/3/4" && die(8, 1, false) === "2/2/3/4", "the v0.7.14 table: hits to die at 3/8/13/20 hearts");
+    assert(finalHit(32, 1, 8, 2, 80, false) === CEILING && finalHit(4, 2.25, 8, 2, 80) === NORMAL_MAX && finalHit(4, 1, 0, 0, 80) === 6, "ceilings after everything (a 2x mod too): 6 hearts any hit, 3 hearts a normal enemy");
     assert(finalHit(16, 1.5, 0, 0, 12) === EARLY_MAX && finalHit(16, 1.5, 0, 0, 16) === EARLY_MAX && finalHit(16, 1.5, 0, 0, 20, false) === 24, "the one rail: 2 hearts a hit at most while 4 hearts or less");
     assert(finalHit(8, 1, 4, 1, 32) === finalHit(8, 1, 4, 1, 80), "Link's hearts never change a hit (beyond 4 hearts)");
     assert(hitsToDie(3, 4) === 3 && hitsToDie(20, 4) === 20 && hitsToDie(13, 0) === Infinity, "more hearts, more hits to fall: the reason to hunt them");

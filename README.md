@@ -192,6 +192,10 @@ python tools/ui_textures.py <your dump>/romfs     # run it in the installed mod'
     and blast; seen hitting Link for half a heart); fight with the sword and they call a fire burst (1 heart, with progress and tier, if you are within 5 m when it goes off, never your last heart). Each is called out first, every
     6 to 10 s for Shadow Link, once a meeting for Rhasgar. No arrows: a mod's arrow only drops to the ground (it
     takes no throw) and the game removes it.
+  - v0.7.14: **Stands alone**: made to be played without a damage-doubling mod. Every enemy hit is x1.5 from the
+    start and grows +15% for each dungeon done (was +10%), so a late hit is x3.3 at tier 0. The ceilings (3
+    hearts, 6 for the strongest), the early rail and the burn's last-heart rule are unchanged. Seen: Gerudo
+    thieves 2 1/4 hearts a hit early, 3 (the ceiling) late; 2 while at 4 hearts or less.
   - v0.7.13: **Ceilings that hold with other mods too**: one enemy hit never takes more than 6 hearts (Iron
     Knuckles, bosses), and never more than 3 for the enemies this mod makes harder (its smart kinds, dungeon
     regulars, thieves, white Wolfos, Shadow Link). They apply to the final hit, so a damage mod such as

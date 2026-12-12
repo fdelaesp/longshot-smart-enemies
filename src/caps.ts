@@ -1,8 +1,9 @@
 // Enemy damage in absolute hearts, so more hearts really means more survival and heart pieces are worth the hunt:
-// a hit = the game's own hit x the mod's multiplier for that enemy (its rules) x PROGRESS (+10% a dungeon done:
+// a hit = the game's own hit x BASE (1.5, standalone: no outside 2x mod) x the mod's multiplier for that enemy (its
+// rules) x PROGRESS (+15% a dungeon done:
 // the 3 stones and 5 medallions, counted done, never by an assumed order) x TIER (the skill tier). Never x Link's
 // hearts. Rails: while Link has 4 hearts or less, no single enemy hit above 2 hearts (EARLY_MAX); and absolute
-// ceilings that hold the hit after everything, the player's other mods too (HarderCombat2x doubles every base):
+// ceilings that hold the hit after everything, the player's other mods too (should a doubling mod be turned on):
 // CEILING 6 hearts for any enemy hit (Iron Knuckles, bosses), NORMAL_MAX 3 hearts for the enemies this mod has a
 // rule for (its smart kinds, dungeon regulars, thieves, white Wolfos, Shadow Link). The rules' smallest max wins.
 // The global rule matches every hit dealt by another actor (sourceKind "other"); ponytail: a fall has no source
@@ -12,14 +13,14 @@ import rules from "longshot/rules";
 import log from "longshot/log";
 import type { Rule } from "longshot";
 
-export const PROGRESS_STEP = 0.1;
+export const BASE = 1.5, PROGRESS_STEP = 0.15;
 export const TIER = [1, 1.1, 1.2] as const;
 export const EARLY_HEARTS = 4, EARLY_MAX = 8;   // quarter hearts: 2 hearts
 export const CEILING = 24, NORMAL_MAX = 12;      // 6 hearts, 3 hearts
 
 /** The global scale for `done` dungeons (0..8) and a tier. Pure: tested. */
 export const globalScale = (done: number, tier: number): number =>
-  Math.round((1 + PROGRESS_STEP * Math.max(0, done)) * (TIER[tier as 0 | 1 | 2] ?? 1) * 100) / 100;
+  Math.round(BASE * (1 + PROGRESS_STEP * Math.max(0, done)) * (TIER[tier as 0 | 1 | 2] ?? 1) * 100) / 100;
 
 /** One enemy hit, as the game combines the rules (scales multiply, rounded to a quarter heart, then the smallest
  *  max): `base` the game's hit and `mult` the mod's own scale for that enemy. Pure: tested. */
@@ -41,7 +42,7 @@ export const setDamage = (done: number, tier: number, maxLife: number | null | u
   if (k === key) return;
   stopDamage();
   key = k; now = scale;
-  if (scale !== 1) all = rules.damageTaken.add({ scale, where: { sourceKind: "other" } });
+  all = rules.damageTaken.add({ scale, where: { sourceKind: "other" } });
   ceiling = rules.damageTaken.add({ max: CEILING, where: { sourceKind: "other" } });
   if (small) early = rules.damageTaken.add({ max: EARLY_MAX, where: { sourceKind: "other" } });
   log.info(`smartenemies: enemy hits x${scale} (${done} dungeons done, tier ${tier})${small ? ", 2 hearts a hit at most while 4 hearts or less" : ""}`);
