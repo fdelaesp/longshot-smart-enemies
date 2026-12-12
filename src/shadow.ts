@@ -9,7 +9,6 @@ import rules from "longshot/rules";
 import { navi, say } from "./say.ts";
 import log from "longshot/log";
 import type { Rule } from "longshot";
-import { cap } from "./caps.ts";
 
 const TYPE = "Enemy_MiddleBoss_DarkLink";
 const KEY = "shadow.v1";
@@ -69,7 +68,7 @@ export const shadowTick = (frame: number, test = false): void => {   // test (de
   const me = actors.list({ type: "Player", limit: 1 })[0];
   const yaw = me?.rotation?.yaw ?? 0;
   const pos = { x: p.position.x + Math.sin(yaw) * 5, y: p.position.y + 0.5, z: p.position.z + Math.cos(yaw) * 5 };
-  rule = rules.damageTaken.add({ scale: m.hits, max: cap("mini"), where: { source: { owner: TYPE } } });
+  rule = rules.damageTaken.add({ scale: m.hits, where: { source: { owner: TYPE } } });
   meeting = m;
   actors.spawn({ type: TYPE, position: pos }).then((k) => {
     if (!k) { log.warn(`smartenemies: shadow link (${m.id}) could not be made`); clear(); return; }
@@ -79,15 +78,11 @@ export const shadowTick = (frame: number, test = false): void => {   // test (de
   }, (e) => { log.warn(`smartenemies: shadow link spawn: ${e instanceof Error ? e.message : String(e)}`); clear(); });
 };
 
-/** New heart caps: his damage rule again, while he is out (removed first: never stacked). */
-export const recapShadow = (): void => {
-  if (!rule || !meeting) return;
-  rule.remove();
-  rule = rules.damageTaken.add({ scale: meeting.hits, max: cap("mini"), where: { source: { owner: TYPE } } });
-};
+/** Dungeons done, 0..8: the 3 stones and 5 medallions (Light's comes with the Temple of Time), in any order. */
+export const dungeonsDone = (): number => [...STONES, ...SAGES].filter(done).length;
 
-/** The adventure so far, 0..1: the 3 stones and 5 medallions done (Light's comes with the Temple of Time). */
-export const progress = (): number => [...STONES, ...SAGES].filter(done).length / (STONES.length + SAGES.length);
+export const shadowKey = (): string | null => key;
+export const rhasgarKey = (): string | null => rhasgar;
 
 /** Fail open (the mod switched off): his damage rule off. */
 export const stopShadow = (): void => { try { clear(); } catch { rule = null; } };

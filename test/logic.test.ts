@@ -10,7 +10,8 @@ import { enqueue, flowWords, runs, sayPicture, talkFrame } from "../src/say.ts";
 import { ESCAPE_AFTER, escapeStep, openGates, pickMap, npcSpeaker, padStep, pickNpc } from "../src/gates.ts";
 import { miniRuleCount, startMini, stopMini } from "../src/mini.ts";
 import { BURN, stopFx } from "../src/fx.ts";
-import { FLOOR, burnTick, capFor, kindOf } from "../src/caps.ts";
+import { EARLY_MAX, finalHit, globalScale, hitsToDie } from "../src/caps.ts";
+import { burstLife, cooldown, pickUse } from "../src/items.ts";
 import { stopSay } from "../src/say.ts";
 import { stopShadow } from "../src/shadow.ts";
 import { fieldDue, rhasgarLine } from "../src/shadow.ts";
@@ -355,17 +356,15 @@ export default {
     // (the fake game makes no actorLife rule, a Preview call: the count after stopMini is the check)
     startMini(); stopMini(); assert(miniRuleCount() === 0, "fail open: no mini-dungeon rule (life rules included) left after stopMini");
     assert(BURN.floor >= 4 && BURN.minLife >= 8, "fairness: a burn never takes the last heart, never starts at 2 hearts or less");
-    for (const hearts of [3, 8, 13, 20]) {   // heart-relative caps, quarter hearts
-      const m = hearts * 4;
-      for (const p of [0, 0.5, 1]) for (const tier of [0, 1, 2] as const) {
-        const n = capFor(m, "normal", p, tier), b = capFor(m, "mini", p, tier);
-        assert(n <= Math.max(FLOOR, Math.round(m * 0.25)) && b <= Math.max(FLOOR, Math.round(m * 0.33)), `caps at ${hearts} hearts: 25% normal, 33% miniboss at most (${n}, ${b})`);
-        assert(n >= FLOOR && b >= n && b <= m / 2, `caps at ${hearts} hearts: at least 1 heart, never half his hearts in one hit (${n}, ${b})`);
-      }
-      assert(burnTick(m, BURN.ticks) * BURN.ticks <= Math.max(BURN.ticks, m / 12), `a burn at ${hearts} hearts: 1/12 of them at most`);
-    }
-    assert(capFor(12, "normal") === 4 && capFor(80, "normal", 1, 2) === 20 && capFor(80, "normal") === 16 && capFor(52, "mini", 0.5, 1) > capFor(52, "mini"), "caps grow with hearts, progress and tier: 1 heart at 3 hearts, 5 at 20 late");
-    assert(capFor(null, "normal") === 4 && kindOf("Enemy_MiddleBoss_DarkLink") === "mini" && kindOf("Enemy_Wolfos_White") === "mini" && kindOf("Enemy_Lizalfos") === "normal", "no heart count: 3 hearts; minibosses get the bigger cap");
+    // absolute damage: the game's hit x the mod's multiplier x progress x tier, never x Link's hearts
+    assert(globalScale(0, 0) === 1 && globalScale(4, 0) === 1.4 && globalScale(8, 2) === 2.16, "progress +10% a dungeon done, tier x1.1/x1.2");
+    assert(finalHit(2, 1, 0, 0, 12) === 2 && finalHit(2, 1, 8, 0, 80) === 4 && finalHit(16, 1.5, 4, 2, 52) === 40, "a hit grows with dungeons and tier");
+    assert(finalHit(16, 1.5, 0, 0, 12) === EARLY_MAX && finalHit(16, 1.5, 0, 0, 16) === EARLY_MAX && finalHit(16, 1.5, 0, 0, 20) === 24, "the one rail: 2 hearts a hit at most while 4 hearts or less");
+    assert(finalHit(8, 1, 4, 1, 32) === finalHit(8, 1, 4, 1, 80), "Link's hearts never change a hit (beyond 4 hearts)");
+    assert(hitsToDie(3, 4) === 3 && hitsToDie(20, 4) === 20 && hitsToDie(13, 0) === Infinity, "more hearts, more hits to fall: the reason to hunt them");
+    assert(pickUse({ item: 0.5, ranged: 0.2 }) === "bomb" && pickUse({ item: 0.1, ranged: 0.4 }) === "bomb" && pickUse({ sword: 1 }) === "burst", "items: an item or ranged player gets bombs back, a swordsman the burst");
+    assert(cooldown(0, 0) === 360 && cooldown(0, 1) === 600 && cooldown(2, 1) === 480, "items: every 6..10 s, 6..8 at tier 2");
+    assert(burstLife(32, 4) === 28 && burstLife(6, 4) === 4 && burstLife(4, 4) === 4 && burstLife(3, 4) === 3, "a burst never takes the last heart, never heals");
     assert(fieldDue(true, [true, true, true, false, true]) && !fieldDue(false, [true, true, true, false, true]), "field: Epona and one sage left");
     assert(rhasgarLine(0) === "rhasgar.meet_1" && rhasgarLine(1) === "rhasgar.meet_2" && rhasgarLine(2) === "rhasgar.meet_3" && rhasgarLine(3) === "rhasgar.meet_2", "Rhasgar: first line once, then the other two in turn");
     assert(JSON.stringify(flowWords("I am [r]Rhasgar[/r]. Remember")) === JSON.stringify([["I", false, true], ["am", false, true], ["Rhasgar", true, false], [".", false, true], ["Remember", false, false]]), "words flow across red runs; punctuation stays glued");

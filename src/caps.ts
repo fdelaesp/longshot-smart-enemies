@@ -1,38 +1,47 @@
-// Heart-relative hit caps, in quarter hearts (4 = 1 heart). The game lets Link go from 3 hearts to 20, so a fixed
-// "3 hearts a hit at most" is a one-shot early and nothing late. One enemy hit may take at most:
-// - a normal enemy: 20% of Link's hearts at the start, up to 25% with the adventure's progress and skill tier;
-// - a miniboss (thieves, White Wolfos, Shadow Link, Rhasgar): 25% up to 33% (2 hearts of 8 early: a thief's hit with
-//   the 2x combat mods, seen in game, so the cap never cuts what the player chose).
-// Never under 1 heart (FLOOR: the cap must not cut a vanilla hit below vanilla) and never over half his hearts, so
-// no single hit kills from above 50%. Progress is the stones and medallions done (0..1), tier the skill tier (0..2).
-// Double Defense is not counted: no readable flag for it (game.flags has no way to list names, and none found).
-// The rules' smallest max wins, so these caps hold whatever else scales a hit. Pure but for the state below.
-export type CapKind = "normal" | "mini";
-const FRAC: Record<CapKind, readonly [number, number]> = { normal: [0.2, 0.25], mini: [0.25, 0.33] };
-export const FLOOR = 4;
+// Enemy damage in absolute hearts, so more hearts really means more survival and heart pieces are worth the hunt:
+// a hit = the game's own hit x the mod's multiplier for that enemy (its rules) x PROGRESS (+10% a dungeon done:
+// the 3 stones and 5 medallions, counted done, never by an assumed order) x TIER (the skill tier). Never x Link's
+// hearts. One rail only: while Link has 4 hearts or less, no single enemy hit above 2 hearts (EARLY_MAX).
+// The global rule matches every hit dealt by another actor (sourceKind "other"); ponytail: a fall has no source
+// and counts as "other" too, so falls grow with progress as well (a rule per damage type would multiply a hit
+// with two kinds twice). Double Defense halves hits in the game itself; no flag for it can be read.
+import rules from "longshot/rules";
+import log from "longshot/log";
+import type { Rule } from "longshot";
 
-export const capFor = (maxLife: number | null | undefined, kind: CapKind, progress = 0, tier = 0): number => {
-  const m = maxLife != null && maxLife > 0 ? maxLife : 12;
-  const p = Math.min(1, Math.max(0, 0.7 * progress + 0.15 * tier));
-  const [lo, hi] = FRAC[kind];
-  return Math.max(1, Math.min(Math.floor(m / 2), Math.max(FLOOR, Math.round(m * (lo + (hi - lo) * p)))));
+export const PROGRESS_STEP = 0.1;
+export const TIER = [1, 1.1, 1.2] as const;
+export const EARLY_HEARTS = 4, EARLY_MAX = 8;   // quarter hearts: 2 hearts
+
+/** The global scale for `done` dungeons (0..8) and a tier. Pure: tested. */
+export const globalScale = (done: number, tier: number): number =>
+  Math.round((1 + PROGRESS_STEP * Math.max(0, done)) * (TIER[tier as 0 | 1 | 2] ?? 1) * 100) / 100;
+
+/** One enemy hit, as the game combines the rules (scales multiply, rounded to a quarter heart, then the smallest
+ *  max): `base` the game's hit and `mult` the mod's own scale for that enemy. Pure: tested. */
+export const finalHit = (base: number, mult: number, done: number, tier: number, maxLife: number): number => {
+  const hit = Math.round(base * mult * globalScale(done, tier));
+  return maxLife <= EARLY_HEARTS * 4 ? Math.min(EARLY_MAX, hit) : hit;
 };
+/** Hits of `hit` to go from full `hearts` to 0. Pure: tested. */
+export const hitsToDie = (hearts: number, hit: number): number => hit > 0 ? Math.ceil(hearts * 4 / hit) : Infinity;
 
-/** A burn's whole hurt is 1/12 of Link's hearts at most (1 quarter a tick at least). */
-export const burnTick = (maxLife: number | null | undefined, ticks: number): number =>
-  Math.max(1, Math.floor((maxLife != null && maxLife > 0 ? maxLife : 12) / 12 / ticks));
-
-let now = { maxLife: 12, progress: 0, tier: 0 };
-let key = "";
-/** New heart count, progress or tier: true when a cap moved (the caller then rebuilds its rules, never stacks). */
-export const setCaps = (maxLife: number | null | undefined, progress: number, tier: number): boolean => {
-  now = { maxLife: maxLife != null && maxLife > 0 ? maxLife : 12, progress, tier };
-  const k = `${cap("normal")}/${cap("mini")}/${burnTick(now.maxLife, 2)}`;
-  if (k === key) return false;
-  key = k;
-  return true;
+let all: Rule | null = null, early: Rule | null = null, key = "", now = 1;
+/** The global scale in force (for the mod's own life writes, which no rule sees). */
+export const scaleNow = (): number => now;
+/** Dungeons done, tier and Link's hearts now: the global rules again when one moved (removed first: never stacked). */
+export const setDamage = (done: number, tier: number, maxLife: number | null | undefined): void => {
+  const small = maxLife != null && maxLife > 0 && maxLife <= EARLY_HEARTS * 4;
+  const scale = globalScale(done, tier);
+  const k = `${scale}/${small}`;
+  if (k === key) return;
+  stopDamage();
+  key = k; now = scale;
+  if (scale !== 1) all = rules.damageTaken.add({ scale, where: { sourceKind: "other" } });
+  if (small) early = rules.damageTaken.add({ max: EARLY_MAX, where: { sourceKind: "other" } });
+  log.info(`smartenemies: enemy hits x${scale} (${done} dungeons done, tier ${tier})${small ? ", 2 hearts a hit at most while 4 hearts or less" : ""}`);
 };
-export const cap = (kind: CapKind): number => capFor(now.maxLife, kind, now.progress, now.tier);
-export const maxLifeNow = (): number => now.maxLife;
-/** Which cap a damage rule's owner gets: minibosses (and the Nemesis mod's Rhasgar) the bigger one. */
-export const kindOf = (owner: string): CapKind => /MiddleBoss|Wolfos_White|Rhasgar/.test(owner) ? "mini" : "normal";
+export const stopDamage = (): void => {
+  for (const r of [all, early]) { try { r?.remove(); } catch { /* gone */ } }
+  all = null; early = null; key = ""; now = 1;
+};

@@ -21,11 +21,12 @@ import rules from "longshot/rules";
 import { drawEnemyBars, drawLevel, hideHud } from "./hud.ts";
 import { say, sayFrame, sayHold, stopSay } from "./say.ts";
 import { t } from "longshot/i18n";
-import { progress, recapShadow, rhasgarTick, shadowTick, startRhasgar, startShadow, stopShadow } from "./shadow.ts";
-import { cap, kindOf, setCaps } from "./caps.ts";
+import { dungeonsDone, rhasgarKey, shadowKey, rhasgarTick, shadowTick, startRhasgar, startShadow, stopShadow } from "./shadow.ts";
+import { setDamage, stopDamage } from "./caps.ts";
+import { itemFrame, itemUserKey, pickUse, setItemUser, stopItems } from "./items.ts";
 import { gateBounce, gatesFrame, gatesTick, openGates, startGates } from "./gates.ts";
 import { enterFx, fxFrame, fxHurt, stopFx } from "./fx.ts";
-import { enterMini, recapMini, miniFrame, onLinkGuard, onLinkHurt, startMini, stopMini } from "./mini.ts";
+import { enterMini, miniFrame, onLinkGuard, onLinkHurt, startMini, stopMini } from "./mini.ts";
 import type { Rule } from "longshot";
 import { type Habits, KINDS, DUNGEON_FOES, DUNGEON_SPEED, DUNGEON_DAMAGE, addExtras, addTempleExtras, isDungeon, isOpenField, addSpots, emptyWindow, encodeStyle, extrasText, fresh, fromStored, decodeStyle, learn, parseExtras,
   parseSpots, pickAttackButton, skill, spotsText, stepArchetype, stepTier } from "./habits.ts";
@@ -95,7 +96,7 @@ const debug = (): boolean => get("debug") === true || get("debug") === 1;
 
 /** Fail open: everything the mod put on the game taken off (its rules, animation speeds, filters, windows). */
 const releaseAll = (): void => {
-  for (const f of [openGates, stopMini, stopFx, stopShadow, stopSay, () => {
+  for (const f of [openGates, stopMini, stopFx, stopShadow, stopSay, stopItems, stopDamage, () => {
     for (const r of [...damageRules, ...dungeonRules]) { try { r.remove(); } catch { /* gone */ } }
     damageRules = []; dungeonRules = []; damageScale = -1;
     actors.setAnimationRules([]);
@@ -174,28 +175,20 @@ const setSpeeds = (rate: number): boolean => {
   return actors.setAnimationRules([...SMART_FILES.map((file) => ({ file, rate: Math.round(rate * k * 100) / 100 })), ...extra]);
 };
 
-/** The live damage rules at damageScale, each owner capped by Link's hearts (caps.ts); the old ones removed first. */
+/** The live damage rules at damageScale for the smart kinds (Iron Knuckles only take the speed: their 4-heart axe
+ *  gets progress and tier once, from caps.ts); the old ones removed first. */
 const addDamageRules = (): void => {
   for (const r of damageRules) r.remove();
-  damageRules = [...KINDS.filter((k) => !("noDamageRule" in k)).map((k) => k.actor as string), ...HARD].map((owner) =>
-    rules.damageTaken.add({ scale: damageScale, max: cap(kindOf(owner)), where: { source: { owner } } }));
+  damageRules = [...KINDS.filter((k) => !("noDamageRule" in k)).map((k) => k.actor as string)].map((owner) =>
+    rules.damageTaken.add({ scale: damageScale, where: { source: { owner } } }));
 };
 const addDungeonRules = (): void => {
   for (const r of dungeonRules) r.remove();
   dungeonRules = inDungeon ? DUNGEON_FOES.map((owner) =>
-    rules.damageTaken.add({ scale: DUNGEON_DAMAGE.scale, max: cap(kindOf(owner)), where: { source: { owner } } })) : [];
+    rules.damageTaken.add({ scale: DUNGEON_DAMAGE.scale, where: { source: { owner } } })) : [];
 };
 
-/** Link's hearts, the adventure or the tier moved a cap: every capped rule again (removed first: never stacked). */
-const recap = (map: string): void => {
-  if (damageScale >= 0) addDamageRules();
-  addDungeonRules();
-  if (miniOn()) { recapMini(); enterFx(map, true); }
-  recapShadow();
-  log.info(`smartenemies: hit caps ${cap("normal")}/${cap("mini")} quarter hearts (hearts ${(player.state()?.maxLife ?? 0) / 4})`);
-};
-
-/** On each map: inside a dungeon, its enemies hit harder (one rule per kind, capped by Link's hearts). */
+/** On each map: inside a dungeon, its enemies hit harder (one rule per kind). */
 const enterMap = (map: string): void => {
   const want = get("smart") !== false && get("hard_dungeons") !== false && isDungeon(map);
   if (want === inDungeon) return;
@@ -369,7 +362,7 @@ guard("start", () => {
       if (gatesOn()) gatesFrame(st.mode === "paused");
       if (st.mode !== "play") return;
       if (frame % 60 === 0) { enterMap(st.map ?? ""); if (miniOn()) { enterMini(st.map ?? ""); enterFx(st.map ?? ""); } scanMap(st.map ?? ""); }
-      if (frame % 300 === 5 && setCaps(player.state()?.maxLife, progress(), habits.tier)) recap(st.map ?? "");
+      if (frame % 300 === 5 && get("smart") !== false) setDamage(dungeonsDone(), habits.tier, player.state()?.maxLife);
       if (miniOn()) { miniFrame(frame); fxFrame(frame); }   // the map the mod started in is not told by mapLoaded
       watchPad();
       if (frame % THINK_EVERY === 0) think();
@@ -377,6 +370,13 @@ guard("start", () => {
       if (frame % 60 === 45 && gatesOn() && st.map) { gatesTick(st.map, st.map !== gateMap, debug()); gateMap = st.map; }
       if (frame % 60 === 30 && get("shadow") !== false && get("shadow") !== 0) shadowTick(frame, debug());
       if (frame % 60 === 15) rhasgarTick();
+      if (get("items") !== false && get("items") !== 0) {   // Shadow Link / Rhasgar items, mirroring the player's (items.ts)
+        if (frame % 30 === 20) {
+          const s = shadowKey(), r = rhasgarKey(), k = s ?? r;
+          if (k !== itemUserKey()) setItemUser(k, s ? "shadow" : "rhasgar", pickUse(vectors(habits).attack), frame, habits.tier);
+        }
+        itemFrame(frame, habits.tier, debug());
+      } else if (itemUserKey()) stopItems();   // switched off: nothing telegraphed is left to fire later
       if (frame % 60 === 0) { if (hudOn()) drawLevel(skill(habits), habits.tier, t(`style.${habits.arch}`)); else hideHud(); }
       if (debug() && frame - lastStats >= 600) {
         lastStats = frame;

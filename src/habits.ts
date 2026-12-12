@@ -312,7 +312,7 @@ export const DUNGEON_FOES = ["Enemy_Stalfos", "Enemy_Stalfos_Weak", "Enemy_Gibdo
   "Enemy_Lizalfos", "Enemy_Dinolfos", "Enemy_Wolfos", "Enemy_Moblin_Club", "Enemy_LikeLike", "Enemy_Freezard", "Enemy_ReDead",
   "Enemy_MiddleBoss_Lizalfos", "Enemy_MiddleBoss_DarkLink"];
 export const DUNGEON_SPEED = 1.15;
-export const DUNGEON_DAMAGE = { scale: 1.5 } as const;   // capped per hit by caps.ts
+export const DUNGEON_DAMAGE = { scale: 1.5 } as const;   // then x progress and tier (caps.ts)
 export const PER_MAP = 3;
 export const TOTAL = 12;
 

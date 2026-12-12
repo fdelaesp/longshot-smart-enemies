@@ -1,5 +1,5 @@
 // Mini-dungeons made harder, each with an answer the player surely has there (DESIGN-v0.5.md):
-// - Ice Cavern: the white Wolfos lives 1.75x, hits ~2x (3 hearts at most) and its bite FREEZES Link: 1.2 s with no
+// - Ice Cavern: the white Wolfos lives 1.5x (the remake's Wolfos already have more), hits ~2x and its bite FREEZES Link: 1.2 s with no
 //   controls (mashing A or B thaws faster, 0.35 s at least), then 5 s immune; never at 2 hearts or less. A guard
 //   (shield) against it stuns it instead (1 s). Fire hurts it 4x, bombs 2x.
 // - Bottom of the Well: Dead Hand lives 2x; a Deku stick (largeWeapon) hurts it 2x.
@@ -14,7 +14,6 @@ import rules from "longshot/rules";
 import { navi } from "./say.ts";
 import log from "longshot/log";
 import type { Rule, Subscription } from "longshot";
-import { cap } from "./caps.ts";
 
 const WOLF = "Enemy_Wolfos_White";
 const GTG = ["Enemy_Stalfos", "Enemy_Lizalfos", "Enemy_Dinolfos", "Enemy_Wolfos"];
@@ -31,7 +30,7 @@ export const FREEZE = { frames: 72, perPress: 7, least: 21, immune: 300, wolfSto
 export const startMini = (): void => {
   const life = (target: string, map: string, scale: number) => rules.actorLife.add({ scale, where: { target, map } });
   try {
-    lifeRules = [life(WOLF, "IceCavern", 1.75), life("Enemy_DeadHand", "BottomOfTheWell", 2),
+    lifeRules = [life(WOLF, "IceCavern", 1.5), life("Enemy_DeadHand", "BottomOfTheWell", 2),
       ...GTG.map((t) => life(t, "GerudoTrainingGround", 1.5)),
       // the minibosses placed there are the smart copies: twice the life
       ...["LizSmart", "DinoSmart", "WolfSmart", "ClubSmart"].map((c) => life(`Enemy_M0ff06b13_${c}`, "GerudoTrainingGround", 2))];
@@ -69,16 +68,10 @@ export const enterMini = safe((map: string): void => {
   if (mapRules.length) log.info(`smartenemies: ${map}: mini-dungeon rules on (${mapRules.length})`);
 });
 
-/** New heart caps: this map's rules again (removed first: never stacked), nothing else touched. */
-export const recapMini = safe((): void => {
-  for (const r of mapRules) r.remove();
-  mapRules = buildMapRules(current);
-});
-
 const buildMapRules = (map: string): Rule[] => {
   if (map === "IceCavern") return [
-    // x1.35 here on top of Harder dungeons' x1.5: about 2x, the miniboss cap at most
-    rules.damageTaken.add({ scale: 1.35, max: cap("mini"), where: { source: { owner: WOLF } } }),
+    // x1.35 here on top of Harder dungeons' x1.5: about 2x
+    rules.damageTaken.add({ scale: 1.35, where: { source: { owner: WOLF } } }),
     rules.damageDealt.add({ scale: 4, where: { target: WOLF, damageType: "fire" } }),
     rules.damageDealt.add({ scale: 2, where: { target: WOLF, damageType: "bomb" } }),
   ];
@@ -86,7 +79,7 @@ const buildMapRules = (map: string): Rule[] => {
     rules.damageDealt.add({ scale: 2, where: { target: "Enemy_DeadHand", damageType: "largeWeapon" } }),
   ];
   if (map === "GerudoTrainingGround") return [
-    ...GTG.map((owner) => rules.damageTaken.add({ scale: 1.5, max: cap("mini"), where: { source: { owner } } })),
+    ...GTG.map((owner) => rules.damageTaken.add({ scale: 1.5, where: { source: { owner } } })),
     rules.damageDealt.add({ scale: 2, where: { target: "Enemy_Stalfos", damageType: "bomb" } }),
   ];
   return [];

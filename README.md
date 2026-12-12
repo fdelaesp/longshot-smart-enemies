@@ -187,12 +187,19 @@ python tools/ui_textures.py <your dump>/romfs     # run it in the installed mod'
     cleared still does (the test teleports into rooms, which does not start their events). Turn it on at your own risk;
     if a door stays shut, kill the extra enemies too, or turn it off and reload. **Show what it learns**: a short
     note when your style, tier or the enemies' speed changes.
-  - v0.7.11: **Hit caps follow your hearts** (3 to 20). One enemy hit takes at most 20% of your hearts early, up to
-    25% with the stones, medallions and your skill tier; minibosses (thieves, white Wolfos, Shadow Link) 25% up
-    to 33%. Never under 1 heart, never half your hearts in one hit, so no single hit kills you from above half.
-    A burn is 1/12 of your hearts at most. Recomputed when a heart container lands (rules replaced, never
-    stacked). Seen: a thief's hit 4 at 3 hearts, 8 at 8 hearts, the roll putting the fire out. Double Defense is
-    not counted (no readable flag).
+  - v0.7.12: **Shadow Link and Rhasgar use items** (setting "Shadow Link and Rhasgar use items", on): they answer
+    your style. Fight with items or from range and they light a bomb just behind you (the game's own bomb, fuse
+    and blast; seen hitting Link for half a heart); fight with the sword and they call a fire burst (1 heart, with progress and tier, if you are within 5 m when it goes off, never your last heart). Each is called out first, every
+    6 to 10 s for Shadow Link, once a meeting for Rhasgar. No arrows: a mod's arrow only drops to the ground (it
+    takes no throw) and the game removes it.
+  - v0.7.12: **Enemy damage in hearts, growing with the adventure**: every enemy hit is the game's own, times
+    this mod's multiplier for that enemy, times +10% for each dungeon done (stones and medallions, in any order)
+    and x1.1 / x1.2 at skill tiers 1 / 2. It never depends on your hearts, so every heart piece you find is a hit
+    more you can take. One rail: while you have 4 hearts or less, no single hit takes more than 2 hearts. A burn
+    is still half a heart twice and never your last heart. Iron Knuckles keep their own 4-heart axe (no smart
+    multiplier). Double Defense halves hits as in the game. The white Wolfos lives 1.5x now (was 1.75x: the
+    remake's Wolfos are already tougher). (v0.7.11 tried caps by % of your hearts; dropped: they took away the
+    reason to hunt hearts.)
   - v0.6.0 (every run without a crash, adult and child, temples and mini-dungeons):
     - **Learning as vectors**: your attack (sword, ranged, items, spin, jump attack, rushing in) and defense (shield,
       counter, dodge, strafe, kiting away, read from how the distance to the nearest enemy changes) as two vectors.
@@ -220,7 +227,8 @@ python tools/ui_textures.py <your dump>/romfs     # run it in the installed mod'
       map, the same one for a save) when you walk up to them; Navi hints (never names the item: a vague word on the
       way in, a clearer one after a failed try) in a bubble like her own; the plain answer goes in the Quest Log
       once someone told you or you tried. Once per thing per map, never twice in 40 s.
-    - The Quest Log is a button in the pause menu, not the game's own log: the game's quests are Enum flags,
+    - The Quest Log is a button in the pause menu, not the game's own quest log ("Threads of Time", on the minus
+      button, with its corner pop-ups): the game's quests are Enum flags,
       which a mod cannot write (only switches and counters), and its "Event Update" pop-up comes only with them.
       Tried for 0.7 (not shipped): `content.patch` added the rows, flags and texts without a fault, but the game's
       flag calls did not find the added step flags, and the pop-up's state lives in a structure a patch cannot
@@ -228,7 +236,9 @@ python tools/ui_textures.py <your dump>/romfs     # run it in the installed mod'
       Navi speaks silently: the API plays only the mod's own sound files, not the game's.
     - Not possible (the API has no call for it): a fight on horseback; telling an ice arrow from a plain one (tested
       in v0.7.4: plain, fire and ice arrows are all the same `NormalArrow` actor, and a hit only says "arrow"; in
-      v0.7.6 the one arrow flag a mod can read, `PlayerStatus.EquipArrow`, stayed empty while each kind was chosen);
+      v0.7.6 the one arrow flag a mod can read, `PlayerStatus.EquipArrow`, stayed empty while each kind was chosen;
+      in v0.7.12 every actor made while fire and ice arrows were chosen and shot was logged: only `NormalArrow` and
+      the menu's own preview models, no ice or fire effect actor: the effects are files on the arrow, not actors);
       "Shadow Epona": the field horses (Epona, Ingo's, the ranch horses) have life, but a mod's damage and Link's
       arrows do not lower it, a life of 0 is refused ("a defeat is the game's"), and Phantom Ganon's and
       Ganondorf's horses have no life at all. In its place (v0.7.4), **Shadow Link meets you in Hyrule Field** once

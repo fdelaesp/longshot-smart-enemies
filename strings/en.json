@@ -95,5 +95,9 @@
     "meet_2": "Back again, little hero? I've [r]learned your tricks[/r]. Let's see how many you have left.",
     "meet_3": "Every scar you gave me made me stronger. [r]This time[/r], the field is mine.",
     "beaten": "Hss... not the last you'll see of me. A Lizalfos [r]never forgets[/r]."
+  },
+  "items": {
+    "bomb": "You like your [r]bombs[/r]? Catch!",
+    "burst": "[r]Fire[/r]! Get away from me!"
   }
 }
