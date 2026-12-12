@@ -22,7 +22,8 @@ import { drawEnemyBars, drawLevel, hideHud } from "./hud.ts";
 import { say, sayFrame, sayHold, stopSay } from "./say.ts";
 import { t } from "longshot/i18n";
 import { dungeonsDone, rhasgarKey, shadowKey, rhasgarTick, shadowTick, startRhasgar, startShadow, stopShadow } from "./shadow.ts";
-import { NORMAL_MAX, setDamage, stopDamage } from "./caps.ts";
+import { CEILING, NORMAL_MAX, setDamage, stopDamage } from "./caps.ts";
+import { type Seen, jEvent, jGlitch, stuck } from "./journal.ts";
 import { itemFrame, itemUserKey, pickUse, setItemUser, stopItems } from "./items.ts";
 import { gateBounce, gatesFrame, gatesTick, openGates, startGates } from "./gates.ts";
 import { enterFx, fxFrame, fxHurt, stopFx } from "./fx.ts";
@@ -53,6 +54,10 @@ const SAVE_KEY = "habits.v1";
 
 let habits: Habits = fresh();
 let frame = 0;
+// Journal (journal.ts): the enemies whose hits must stay under NORMAL_MAX, and the stuck check's memory.
+const OURS = new Set<string>([...KINDS.map((k) => k.actor as string), ...DUNGEON_FOES, "Enemy_MiddleBoss_DarkLink", "Enemy_MiddleBoss_GerudoThief"]);
+const seenStuck: Seen = new Map();
+let lastHurt = -1e9, zeroTold = false;
 let pendingWhiff = -1;        // frame of an attack press not yet judged
 let hitSince = false;
 const pressedAt: Record<string, number> = { a: -1e9, b: -1e9, x: -1e9, y: -1e9 };
@@ -104,6 +109,20 @@ const releaseAll = (): void => {
   }]) { try { f(); } catch { /* best effort: the rest still go */ } }
 };
 
+/** The journal's checks, once a second: our enemies stuck near Link, and Link's life at 0 with no hit (our own writes). */
+const journalFrame = (): void => {
+  const p = player.state();
+  if (!p?.position) return;
+  const now = Date.now();
+  for (const e of actors.list({ typePrefix: "Enemy_", near: { position: p.position, within: 10 }, limit: 12 })) {
+    if (!e.position || !(String(e.file ?? "").startsWith("Enemy_M0ff06b13_") || e.type === "Enemy_MiddleBoss_DarkLink")) continue;
+    if (stuck(seenStuck, String(e.key), String(e.behaviour), e.position.x, e.position.z, now))
+      jGlitch("stuck", { type: e.type, file: e.file, bhv: String(e.behaviour), map: game.state().map });
+  }
+  if (p.life === 0 && !zeroTold && frame - lastHurt > 30) { zeroTold = true; jGlitch("life-0-no-hit", { map: game.state().map }); }
+  if ((p.life ?? 0) > 0) zeroTold = false;
+};
+
 const guard = (what: string, fn: () => void): void => {
   if (off) return;
   try { fn(); } catch (e) {
@@ -111,9 +130,11 @@ const guard = (what: string, fn: () => void): void => {
     errors = errors.filter((t) => now - t < 60_000);
     errors.push(now);
     log.warn(`smartenemies: ${what} failed: ${e instanceof Error ? e.message : String(e)}`);
+    jGlitch("error", { what, msg: e instanceof Error ? e.message : String(e) });
     if (errors.length >= 5) {
       off = true;
       releaseAll();
+      jGlitch("auto-off", { errors: errors.length });
       log.error("smartenemies: 5 errors in a minute: switched off until the game restarts");
     }
   }
@@ -333,6 +354,12 @@ guard("start", () => {
 
   actors.damaged.on((e) => guard("damaged", () => {
     if (e.type === "Player" && miniOn() && e.amount > 0) { onLinkHurt(e.sourceType, e.sourceKey, frame); fxHurt(e.sourceType, frame); }
+    if (e.type === "Player" && e.amount > 0) {   // journal: every hit on Link, and one over our caps is a glitch
+      lastHurt = frame;
+      const hit = { by: e.sourceType, kind: e.sourceKind, amount: e.amount, life: e.life, type: e.damageType };
+      jEvent(`hit ${e.sourceType}`, hit);
+      if (e.sourceKind === "other" && (e.amount > CEILING || (OURS.has(String(e.sourceType)) && e.amount > NORMAL_MAX))) jGlitch("over-cap", hit);
+    }
     if (e.type === "Player") {          // Link hurt by an enemy in a fight
       if (fighting && e.sourceKind === "other" && e.amount > 0) { win.hurts++; hurtSince = true; }
       return;
@@ -351,7 +378,7 @@ guard("start", () => {
     for (const k of ["a", "b", "x", "y"]) if (frame - pressedAt[k] <= 20) votes[k] = (votes[k] ?? 0) + 1;
   }));
 
-  game.mapLoaded.on((e) => guard("map", () => { enterMap(e.map); if (miniOn()) { enterMini(e.map); enterFx(e.map); } scanMap(e.map); }));
+  game.mapLoaded.on((e) => guard("map", () => { jEvent("scene", { map: e.map, life: player.state()?.life, maxLife: player.state()?.maxLife }); enterMap(e.map); if (miniOn()) { enterMini(e.map); enterFx(e.map); } scanMap(e.map); }));
   if (miniOn()) startMini();
 
   update.on((f) => {
@@ -362,6 +389,7 @@ guard("start", () => {
       sayFrame();
       if (gatesOn()) gatesFrame(st.mode === "paused");
       if (st.mode !== "play") return;
+      if (frame % 60 === 30) journalFrame();
       if (frame % 60 === 0) { enterMap(st.map ?? ""); if (miniOn()) { enterMini(st.map ?? ""); enterFx(st.map ?? ""); } scanMap(st.map ?? ""); }
       if (frame % 300 === 5 && get("smart") !== false) {
         // ponytail: debug test runs see late game (8 dungeons) 60 s after debug is first seen on; the clock restarts if
@@ -395,5 +423,6 @@ guard("start", () => {
   startRhasgar();
   if (gatesOn()) startGates();
   game.saveWriting.on(() => saveHabits());
+  jEvent("start", { smart: get("smart"), items: get("items"), smart_shadow: get("smart_shadow"), debug: debug(), maxLife: player.state()?.maxLife, dungeons: dungeonsDone(), tier: habits.tier });
   log.info("smartenemies: on");
 });

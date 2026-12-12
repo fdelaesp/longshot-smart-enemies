@@ -192,6 +192,10 @@ python tools/ui_textures.py <your dump>/romfs     # run it in the installed mod'
     and blast; seen hitting Link for half a heart); fight with the sword and they call a fire burst (1 heart, with progress and tier, if you are within 5 m when it goes off, never your last heart). Each is called out first, every
     6 to 10 s for Shadow Link, once a meeting for Rhasgar. No arrows: a mod's arrow only drops to the ground (it
     takes no throw) and the game removes it.
+  - v0.7.16: **A journal for finding glitches**: the mod writes one `[SE-J]` line in the game's log per event (start,
+    scene, every hit on Link) and a `[SE-J] GLITCH` line when something looks wrong: one of its enemies stuck in
+    one behaviour for over 8 s near Link, a hit above the caps, Link's life at 0 with no hit (the mod's own burn or
+    burst), a Shadow Link that could not be made, a caught error, the auto-off. At most one line per kind every 3 s.
   - v0.7.15: **A smart Shadow Link, experimental and off by default** (setting "Smart Shadow Link"): with it on, every Shadow Link meeting spawns a copy of the game's Dark Link whose
     tree answers your habits (only re-points of its own moves): jump attacks get a backflip and a parry, shots and
     items a dash in, spins and mashing a parry. Nothing learned yet: the game's own

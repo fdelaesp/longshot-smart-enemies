@@ -11,6 +11,7 @@ import { navi, say } from "./say.ts";
 import log from "longshot/log";
 import type { Rule } from "longshot";
 import { NORMAL_MAX } from "./caps.ts";
+import { jGlitch } from "./journal.ts";
 
 const TYPE = "Enemy_MiddleBoss_DarkLink";
 const SMART = "fdelaesp/smartenemies:DarkSmart";   // content.ts makes it
@@ -80,7 +81,7 @@ export const shadowTick = (frame: number, test = false): void => {   // test (de
   const make = (type: string) => actors.spawn({ type, position: pos });
   // the smart copy (content.ts) first; the game's own if the copy is missing (fail open)
   (smart ? make(SMART).then((k) => k ?? make(TYPE), () => make(TYPE)) : make(TYPE)).then((k) => {
-    if (!k) { log.warn(`smartenemies: shadow link (${m.id}) could not be made`); clear(); return; }
+    if (!k) { log.warn(`smartenemies: shadow link (${m.id}) could not be made`); jGlitch("spawn-failed", { who: "shadow", meeting: m.id }); clear(); return; }
     key = k;
     say(m.say, { speaker: "speaker.shadow", seconds: 8 });
     log.info(`smartenemies: shadow link appears (${m.id}) in ${st.map}, his hits x${m.hits}`);
