@@ -8,7 +8,8 @@
     "zora": "Zora",
     "goron": "Goron",
     "villager": "Kakariko Villager",
-    "traveler": "Traveler"
+    "traveler": "Traveler",
+    "rhasgar": "Rhasgar the Scaled"
   },
   "style": {
     "T": "Turtle",
@@ -88,5 +89,11 @@
     },
     "escape": "Phew, we made it out! We can't win that fight yet... let's find what it needs first.",
     "shadow_field": "Hey! Malon says a dark rider was seen in Hyrule Field... someone who looks [r]just like you[/r]!"
+  },
+  "rhasgar": {
+    "meet_1": "So you're the one cutting down my brothers. I am [r]Rhasgar[/r]. Remember the name... you won't live long enough to forget it.",
+    "meet_2": "Back again, little hero? I've [r]learned your tricks[/r]. Let's see how many you have left.",
+    "meet_3": "Every scar you gave me made me stronger. [r]This time[/r], the field is mine.",
+    "beaten": "Hss... not the last you'll see of me. A Lizalfos [r]never forgets[/r]."
   }
 }

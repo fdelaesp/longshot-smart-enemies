@@ -6,10 +6,10 @@ import { type Arch, type Habits, type Remap, type Window, PER_MAP, TOTAL, addExt
   parseExtras, planExtras, remaps, decodeStyle, encodeStyle, fresh, fromStored, learn, parseSpots, pickAttackButton,
   spotsText, stepArchetype, stepTier } from "../src/habits.ts";
 import { levelOf } from "../src/hud.ts";
-import { enqueue, runs, sayPicture, talkFrame } from "../src/say.ts";
+import { enqueue, flowWords, runs, sayPicture, talkFrame } from "../src/say.ts";
 import { ESCAPE_AFTER, escapeStep, openGates, pickMap, npcSpeaker, padStep, pickNpc } from "../src/gates.ts";
 import { stopMini } from "../src/mini.ts";
-import { fieldDue } from "../src/shadow.ts";
+import { fieldDue, rhasgarLine } from "../src/shadow.ts";
 import { ARMS, type Chain, type Move, choose, contextOf, newBandit, observe, predict, reward, vectors } from "../src/live.ts";
 
 // Seeded random numbers (mulberry32), so a failing tournament seed can be replayed.
@@ -349,6 +349,9 @@ export default {
     assert(pickMap(names, "SpiritTemple") === "SpiritTemple", "an exact name first");
     openGates(); stopMini(); openGates();   // fail open: releasing with nothing set, twice, never throws
     assert(fieldDue(true, [true, true, true, false, true]) && !fieldDue(false, [true, true, true, false, true]), "field: Epona and one sage left");
+    assert(rhasgarLine(0) === "rhasgar.meet_1" && rhasgarLine(1) === "rhasgar.meet_2" && rhasgarLine(2) === "rhasgar.meet_3" && rhasgarLine(3) === "rhasgar.meet_2", "Rhasgar: first line once, then the other two in turn");
+    assert(JSON.stringify(flowWords("I am [r]Rhasgar[/r]. Remember")) === JSON.stringify([["I", false, true], ["am", false, true], ["Rhasgar", true, false], [".", false, true], ["Remember", false, false]]), "words flow across red runs; punctuation stays glued");
+    assert(JSON.stringify(flowWords("a [r]b[/r] c").map((w) => w[2])) === "[true,true,false]", "a space after a red run is kept");
     assert(!fieldDue(true, [true, true, false, true, true]) && !fieldDue(true, [true, true, true, true, true]) && !fieldDue(true, [true, false, true, false, true]), "field: not without the Water Temple, not after all five, not with two left");
     assert(pickMap(names, "Nowhere") === null && pickMap(names, "") === null, "none: null");
   },

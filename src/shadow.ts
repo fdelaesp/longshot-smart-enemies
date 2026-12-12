@@ -91,3 +91,30 @@ export const startShadow = (): void => {
   });
   actors.removed.on((e) => { if (key && e.key === key) clear(); });   // a map load takes him: he comes back next visit
 };
+
+// Rhasgar (the separate Nemesis mod's Lizalfos): when he shows up near Link, he speaks in the game's text box, and
+// once more when he falls. Only his type is read (its game name ends in _Rhasgar); nothing of that mod is touched.
+const RHASGAR = /Rhasgar/;   // its game name (Enemy_M..._Rhasgar) or its mod name (fdelaesp/nemesis:Rhasgar)
+let rhasgar: string | null = null, rhasgarMet = 0;
+/** Which of his lines: the first meeting, then the others in turn. Pure: tested. */
+export const rhasgarLine = (met: number): string => `rhasgar.meet_${met === 0 ? 1 : 2 + ((met - 1) % 2)}`;
+
+export const rhasgarTick = (): void => {
+  const p = player.state()?.position;
+  if (!p || rhasgar) return;
+  const him = actors.list({ near: { position: p, within: 30 }, limit: 80 }).find((a) => RHASGAR.test(`${a.type} ${a.file}`));
+  if (!him) return;
+  rhasgar = him.key;
+  log.info(`smartenemies: Rhasgar seen: ${him.type} / ${him.file}`);
+  say(rhasgarLine(rhasgarMet++), { speaker: "speaker.rhasgar", seconds: 7 });
+  log.info(`smartenemies: Rhasgar speaks (${him.type})`);
+};
+
+export const startRhasgar = (): void => {
+  actors.died.on((e) => {
+    if (!rhasgar || e.key !== rhasgar) return;
+    rhasgar = null;
+    say("rhasgar.beaten", { speaker: "speaker.rhasgar", seconds: 6 });
+  });
+  actors.removed.on((e) => { if (rhasgar && e.key === rhasgar) rhasgar = null; });   // he left (or the map did)
+};

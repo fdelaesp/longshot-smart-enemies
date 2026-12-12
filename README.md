@@ -95,6 +95,10 @@ own Lizalfos do, and the first win paid 50 rupees, levelled him up and lowered t
 took 3, then 3, then 4 to bring him down), paid only the first time. When he beat Link, he left and the loss was
 recorded. Not tested: his effect on a loss at a level above 0, his return being barred from a map he won in.
 
+Since Smart Enemies v0.7.5, when both mods are on, Rhasgar speaks in the game's text box when he shows up (a first
+line, then two others in turn) and once more when he falls; Smart Enemies only reads his type, the Nemesis mod is not
+changed. Seen in a test run.
+
 ## Optional: Smart Stalfos (built on your PC)
 
 The Stalfos' behaviour tree is in the game's shared AI pack, which the mod API cannot copy. `tools/stalfos_layer.py`

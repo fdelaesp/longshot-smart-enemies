@@ -21,7 +21,7 @@ import rules from "longshot/rules";
 import { drawEnemyBars, drawLevel, hideHud } from "./hud.ts";
 import { say, sayFrame, sayHold } from "./say.ts";
 import { t } from "longshot/i18n";
-import { shadowTick, startShadow } from "./shadow.ts";
+import { rhasgarTick, shadowTick, startRhasgar, startShadow } from "./shadow.ts";
 import { gateBounce, gatesFrame, gatesTick, openGates, startGates } from "./gates.ts";
 import { enterFx, fxFrame, fxHurt } from "./fx.ts";
 import { enterMini, miniFrame, onLinkGuard, onLinkHurt, startMini, stopMini } from "./mini.ts";
@@ -348,6 +348,7 @@ guard("start", () => {
       if (frame % LIVE_EVERY === 0) liveStep();
       if (frame % 60 === 45 && gatesOn() && st.map) { gatesTick(st.map, st.map !== gateMap, debug()); gateMap = st.map; }
       if (frame % 60 === 30 && get("shadow") !== false && get("shadow") !== 0) shadowTick(frame, debug());
+      if (frame % 60 === 15) rhasgarTick();
       if (frame % 60 === 0) { if (hudOn()) drawLevel(skill(habits), habits.tier, t(`style.${habits.arch}`)); else hideHud(); }
       if (debug() && frame - lastStats >= 600) {
         lastStats = frame;
@@ -357,6 +358,7 @@ guard("start", () => {
   });
 
   startShadow();
+  startRhasgar();
   if (gatesOn()) startGates();
   game.saveWriting.on(() => saveHabits());
   log.info("smartenemies: on");

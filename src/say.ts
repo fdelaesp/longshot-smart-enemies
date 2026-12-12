@@ -29,9 +29,22 @@ export const runs = (s: string): [string, boolean][] => {
 };
 
 /** A line of text with its red runs, in the game's font. */
+/** A text's words, each with its colour and whether a space follows it (a red run's word wraps like the others,
+ *  and "watched." stays together across runs). Pure: tested. */
+export const flowWords = (s: string): [string, boolean, boolean][] => {
+  const out: [string, boolean, boolean][] = [];
+  for (const [x, red] of runs(s)) {
+    if (out.length && /^\s/.test(x)) out[out.length - 1][2] = true;   // a space between runs
+    const ws = x.split(/\s+/).filter(Boolean);
+    ws.forEach((w, i) => out.push([w, red, i < ws.length - 1 || /\s$/.test(x)]));
+  }
+  return out;
+};
+
 export const line = (s: string, size = 30, color: `#${string}` = INK, hi: `#${string}` = RED, center = false): ReturnType<typeof ui.h> =>
   ui.h(ui.Box, { style: { flexDirection: "row", flexWrap: "wrap", ...(center ? { justifyContent: "center" as const } : {}) } },
-    ...runs(s).map(([x, red]) => ui.h(ui.Text, { style: { font: "game", fontSize: size, color: red ? hi : color } }, x)));
+    ...flowWords(s).map(([w, red, gap]) => ui.h(ui.Text, { style: { font: "game", fontSize: size, color: red ? hi : color,
+      margin: { right: gap ? Math.round(size * 0.28) : 0 } } }, w)));
 
 type Msg = { speaker: string; text: string; seconds: number; navi: boolean; key: string; who: string; plain: boolean };
 const queue: Msg[] = [];
