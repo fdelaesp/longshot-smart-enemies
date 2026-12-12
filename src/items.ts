@@ -12,7 +12,8 @@ import player from "longshot/player";
 import input from "longshot/input";
 import log from "longshot/log";
 import { say } from "./say.ts";
-import { scaleNow } from "./caps.ts";
+import mods from "longshot/mods";
+import { NORMAL_MAX, scaleNow } from "./caps.ts";
 
 export type Use = "bomb" | "burst";
 // Tried in turn until one lights: Item_Bomb takes it (run-220426); LiftableExplodeObject_BallBomb cannot be made
@@ -27,6 +28,10 @@ export const pickUse = (attack: Record<string, number>): Use =>
 /** Frames to the next use: 6..10 s at tier 0, 6..8 at tier 2. Pure: tested. */
 export const cooldown = (tier: number, r: number): number => Math.round((6 + (4 - tier) * r) * 60);
 /** Life after a burst at `life`: never below 1 heart, never heals. Pure: tested. */
+/** Rhasgar's hits land x(1 + 0.15 a level) in the Nemesis mod (its toughness()); his burst the same. Pure: tested. */
+export const levelScale = (level: number): number => 1 + 0.15 * Math.max(0, Math.min(10, level));
+let rhasgarLevel = 0;   // fail open: no Nemesis, or no word from it yet, is level 0 (Lv 1)
+try { mods.event<number>("fdelaesp/nemesis:level").on((v) => { if (typeof v === "number") rhasgarLevel = v; }); } catch { /* no events: level 0 */ }
 export const burstLife = (life: number, hurt: number): number => life <= 4 ? life : Math.max(4, life - hurt);
 
 type User = { key: string; name: "shadow" | "rhasgar"; use: Use; next: number; fireAt: number; left: number };
@@ -86,9 +91,9 @@ export const itemFrame = (frame: number, tier: number, test = false): void => {
   u.fireAt = -1; u.left--; u.next = frame + cooldown(tier, Math.random());
   try {
     if (u.use === "burst") {
-      if (d <= BURST_RANGE && p.life != null) player.set({ life: burstLife(p.life, Math.round(BURST_HURT * scaleNow())) });
+      if (d <= BURST_RANGE && p.life != null) player.set({ life: burstLife(p.life, Math.min(NORMAL_MAX, Math.round(BURST_HURT * scaleNow() * (u.name === "rhasgar" ? levelScale(rhasgarLevel) : 1)))) });
       input.rumble({ strength: 0.7, seconds: 0.4 });
-      log.info(`smartenemies: ${u.name} fire burst (${d <= BURST_RANGE ? "hit" : "missed"}, ${d.toFixed(1)} m)`);
+      log.info(`smartenemies: ${u.name} fire burst (${d <= BURST_RANGE ? "hit" : "missed"}, ${d.toFixed(1)} m${u.name === "rhasgar" ? `, his level ${rhasgarLevel}` : ""})`);
       return;
     }
     const k = d > 0 ? 0.7 / d : 0;   // just behind Link, away from him (his own blast took him: run-220714)

@@ -192,6 +192,15 @@ python tools/ui_textures.py <your dump>/romfs     # run it in the installed mod'
     and blast; seen hitting Link for half a heart); fight with the sword and they call a fire burst (1 heart, with progress and tier, if you are within 5 m when it goes off, never your last heart). Each is called out first, every
     6 to 10 s for Shadow Link, once a meeting for Rhasgar. No arrows: a mod's arrow only drops to the ground (it
     takes no throw) and the game removes it.
+  - v0.7.15: **A smart Shadow Link, experimental and off by default** (setting "Smart Shadow Link"): with it on, every Shadow Link meeting spawns a copy of the game's Dark Link whose
+    tree answers your habits (only re-points of its own moves): jump attacks get a backflip and a parry, shots and
+    items a dash in, spins and mashing a parry. Nothing learned yet: the game's own
+    tree. If the copy cannot be made, the game's own Dark Link comes instead. Rhasgar's fire burst now grows with
+    his Nemesis level, as his hits do there (x1 at level 1 to x2.5 at level 11), never over 3 hearts; Nemesis 0.5.1
+    or later tells Smart Enemies his level (without it, level 1). Seen in the Market: the copy spawns and fights
+    with no crash and attacks a little more often. Two re-points that
+    froze him in tests were left out (his quick attack and a roll in place of waiting); in the last test he still
+    stood still for long stretches, so it ships off. Its counters are not yet seen working: they need real play.
   - v0.7.14: **Stands alone**: made to be played without a damage-doubling mod. Every enemy hit is x1.5 from the
     start and grows +15% for each dungeon done (was +10%), so a late hit is x3.3 at tier 0. The ceilings (3
     hearts, 6 for the strongest), the early rail and the burn's last-heart rule are unchanged. Seen: Gerudo

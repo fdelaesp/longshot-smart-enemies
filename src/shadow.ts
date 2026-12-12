@@ -6,12 +6,14 @@ import player from "longshot/player";
 import actors from "longshot/actors";
 import storage from "longshot/storage";
 import rules from "longshot/rules";
+import settings from "longshot/settings";
 import { navi, say } from "./say.ts";
 import log from "longshot/log";
 import type { Rule } from "longshot";
 import { NORMAL_MAX } from "./caps.ts";
 
 const TYPE = "Enemy_MiddleBoss_DarkLink";
+const SMART = "fdelaesp/smartenemies:DarkSmart";   // content.ts makes it
 const KEY = "shadow.v1";
 
 const done = (n: string): boolean => {
@@ -69,9 +71,15 @@ export const shadowTick = (frame: number, test = false): void => {   // test (de
   const me = actors.list({ type: "Player", limit: 1 })[0];
   const yaw = me?.rotation?.yaw ?? 0;
   const pos = { x: p.position.x + Math.sin(yaw) * 5, y: p.position.y + 0.5, z: p.position.z + Math.cos(yaw) * 5 };
+  // The smart copy's hits carry the game's type as their owner (runs 025405/030132: "Link hit by
+  // Enemy_MiddleBoss_DarkLink", capped at 12), so one rule covers the copy and the game's own.
   rule = rules.damageTaken.add({ scale: m.hits, max: NORMAL_MAX, where: { source: { owner: TYPE } } });
   meeting = m;
-  actors.spawn({ type: TYPE, position: pos }).then((k) => {
+  // ponytail: off by default (run-030842 had him stuck still in InterruptDrown for 2/3 of the samples)
+  const smart = settings.get("smart") !== false && settings.get("smart_shadow") === true;
+  const make = (type: string) => actors.spawn({ type, position: pos });
+  // the smart copy (content.ts) first; the game's own if the copy is missing (fail open)
+  (smart ? make(SMART).then((k) => k ?? make(TYPE), () => make(TYPE)) : make(TYPE)).then((k) => {
     if (!k) { log.warn(`smartenemies: shadow link (${m.id}) could not be made`); clear(); return; }
     key = k;
     say(m.say, { speaker: "speaker.shadow", seconds: 8 });

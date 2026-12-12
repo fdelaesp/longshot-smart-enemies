@@ -6,7 +6,7 @@
 import content from "longshot/content";
 import settings from "longshot/settings";
 import log from "longshot/log";
-import { KINDS, decodeStyle, parseExtras, parseSpots, planExtras, remaps } from "./habits.ts";
+import { DARK, KINDS, darkRemaps, decodeStyle, parseExtras, parseSpots, planExtras, remaps } from "./habits.ts";
 
 const copies = new Map<string, string>();   // game actor -> its smart copy made below
 const on = (() => { try { return settings.get("smart") !== false; } catch { return true; } })();
@@ -35,6 +35,20 @@ if (on) {
     } catch (e) {
       log.warn(`smartenemies: content: ${k.actor} not changed: ${e instanceof Error ? e.message : String(e)}`);
     }
+  }
+}
+
+// Shadow Link's smart copy (spawned at his meetings, shadow.ts): always made, even with nothing learned (no re-points:
+// the game's own Dark Link under another name), so the meetings need not know what was learned. Only with the
+// experimental setting on (off by default).
+if (on && (() => { try { const v: unknown = settings.get("smart_shadow"); return v === true || v === 1; } catch { return false; } })()) {
+  const r = darkRemaps(decodeStyle(settings.get("style")));
+  try {
+    const t = content.tree({ id: `${DARK.copy}Tree`, from: DARK.tree, patch: r.map((m) => ({ op: "root", command: m.command, to: m.to }) as const) });
+    const a = content.actor({ id: DARK.copy, from: DARK.actor, components: { BSA: { ActionSlotMainAin: t } } });
+    log.info(`smartenemies: content: ${a} (${r.map((m) => `${m.command}->${m.to} [${m.why}]`).join(" ") || "nothing learned yet"})`);
+  } catch (e) {
+    log.warn(`smartenemies: content: ${DARK.actor} not copied (Shadow Link stays the game's own): ${e instanceof Error ? e.message : String(e)}`);
   }
 }
 

@@ -1,7 +1,7 @@
 #:schema https://longshot.magicbean.dev/schemas/mod.schema.json
 id = "fdelaesp/smartenemies"
 name = "Smart Enemies"
-version = "0.7.14"
+version = "0.7.15"
 api = "0.1"
 runtime = "js"
 entry = "src/main.ts"
@@ -55,6 +55,13 @@ type = "toggle"
 label = "Shadow Link"
 default = true
 help = "Your shadow (Dark Link) waits for you four times: at the Temple of Time once you hold the three stones, when you wake as an adult, in Hyrule Field with one sage left, and at the foot of Ganon's tower. Beat him and he is gone for that save; die or leave and he waits again."
+
+[[settings]]
+id = "smart_shadow"
+type = "toggle"
+label = "Smart Shadow Link (experimental)"
+default = false
+help = "Shadow Link's moves answer your habits (backflip and parry against jump attacks, a dash in against ranged play, a parry against spins). Off by default: in a test he stood still for long stretches. Restart the game after changing it."
 
 [[settings]]
 id = "items"

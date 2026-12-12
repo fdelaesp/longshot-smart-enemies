@@ -257,6 +257,25 @@ export const remaps = (h: Habits): Remap[] => {
   return out;
 };
 
+/** Shadow Link's smart copy: the game's Dark Link tree (pack-local, so it can be copied), its commands re-pointed at
+ *  its own nodes (indices read from the tree with tools/treesum.py): 31 BackFlip, 32 Parry, 39 SideStep, 109 Dash. Spawned in place of the game's own at every Shadow Link meeting. */
+export const DARK = { actor: "Enemy_MiddleBoss_DarkLink", copy: "DarkSmart", tree: "AI/Enemy_MiddleBoss_DarkLink.action.root.ainb" } as const;
+export type DarkRemap = { command: string; to: number; why: string };
+
+/** How Shadow Link answers the player's habits: re-points only (as for the Lizalfos). Pure: tested. */
+export const darkRemaps = (h: Habits): DarkRemap[] => {
+  const out: DarkRemap[] = [];
+  // Jump attacks (the stun-lock that beats him): he backflips out of the sidestep, and a guarded hit is parried.
+  if (h.jumpslash >= 0.3) out.push({ command: "SideStep", to: 31, why: "jumpslash" }, { command: "InterruptGuard", to: 32, why: "jumpslash" });
+  // Shots and items from afar: he closes in at a dash. Not Wait -> 113 (Rolling): a test run (run-030508) had him
+  // roll in place for good, 12 m from Link (each wait became another roll).
+  if (h.ranged + h.item >= 0.3) out.push({ command: "Walk:Slow", to: 109, why: "ranged/item" });
+  // Spins and mashing: a hit that lands on him is answered with a parry. Not BasicAttack -> 45 (the quick-cancel
+  // attack): a test run (run-030132) froze him in it, swinging in place 25 m from Link.
+  if (h.spin >= 0.35 || (h.spam >= 0.55 && h.whiff >= 0.45)) out.push({ command: "InterruptSmallHit", to: 32, why: "spin/mash" });
+  return out;
+};
+
 /** Placements to swap, as a setting's text: "file:id+id;file:id" (no "," or "=": LONGSHOT_SET can carry it). Bad
  *  pieces are dropped. */
 export type Spots = Map<string, Set<string>>;

@@ -4,14 +4,14 @@
 import type { Tests } from "longshot/testing";
 import { type Arch, type Habits, type Remap, type Window, PER_MAP, TOTAL, addExtras, addTempleExtras, type Extra, addSpots, emptyWindow, extrasText, mapOfFile,
   parseExtras, planExtras, remaps, decodeStyle, encodeStyle, fresh, fromStored, learn, parseSpots, pickAttackButton,
-  spotsText, stepArchetype, stepTier } from "../src/habits.ts";
+  spotsText, stepArchetype, stepTier, darkRemaps } from "../src/habits.ts";
 import { levelOf } from "../src/hud.ts";
 import { enqueue, flowWords, runs, sayPicture, talkFrame } from "../src/say.ts";
 import { ESCAPE_AFTER, escapeStep, openGates, pickMap, npcSpeaker, padStep, pickNpc } from "../src/gates.ts";
 import { miniRuleCount, startMini, stopMini } from "../src/mini.ts";
 import { BURN, stopFx } from "../src/fx.ts";
 import { CEILING, EARLY_MAX, NORMAL_MAX, finalHit, globalScale, hitsToDie } from "../src/caps.ts";
-import { burstLife, cooldown, pickUse } from "../src/items.ts";
+import { burstLife, cooldown, levelScale, pickUse } from "../src/items.ts";
 import { stopSay } from "../src/say.ts";
 import { stopShadow } from "../src/shadow.ts";
 import { fieldDue, rhasgarLine } from "../src/shadow.ts";
@@ -365,6 +365,12 @@ export default {
     assert(finalHit(16, 1.5, 0, 0, 12) === EARLY_MAX && finalHit(16, 1.5, 0, 0, 16) === EARLY_MAX && finalHit(16, 1.5, 0, 0, 20, false) === 24, "the one rail: 2 hearts a hit at most while 4 hearts or less");
     assert(finalHit(8, 1, 4, 1, 32) === finalHit(8, 1, 4, 1, 80), "Link's hearts never change a hit (beyond 4 hearts)");
     assert(hitsToDie(3, 4) === 3 && hitsToDie(20, 4) === 20 && hitsToDie(13, 0) === Infinity, "more hearts, more hits to fall: the reason to hunt them");
+    const dk = (o: Partial<Habits>) => darkRemaps({ ...fresh(), ...o }).map((m) => `${m.command}>${m.to}`).join(" ");
+    assert(dk({}) === "", "Shadow Link: nothing learned, the game's own tree");
+    assert(dk({ jumpslash: 0.5 }) === "SideStep>31 InterruptGuard>32", "Shadow Link vs jump attacks: backflip and parry");
+    assert(dk({ ranged: 0.2, item: 0.2 }) === "Walk:Slow>109", "Shadow Link vs shots and items: dash in");
+    assert(dk({ spin: 0.5 }) === "InterruptSmallHit>32" && dk({ spam: 0.6, whiff: 0.5 }) === dk({ spin: 0.5 }), "Shadow Link vs spins and mashing: parry");
+    assert(levelScale(0) === 1 && levelScale(10) === 2.5 && levelScale(99) === 2.5 && levelScale(-1) === 1, "Rhasgar's burst x(1 + 0.15 a level), as his hits in Nemesis");
     assert(pickUse({ item: 0.5, ranged: 0.2 }) === "bomb" && pickUse({ item: 0.1, ranged: 0.4 }) === "bomb" && pickUse({ sword: 1 }) === "burst", "items: an item or ranged player gets bombs back, a swordsman the burst");
     assert(cooldown(0, 0) === 360 && cooldown(0, 1) === 600 && cooldown(2, 1) === 480, "items: every 6..10 s, 6..8 at tier 2");
     assert(burstLife(32, 4) === 28 && burstLife(6, 4) === 4 && burstLife(4, 4) === 4 && burstLife(3, 4) === 3, "a burst never takes the last heart, never heals");
