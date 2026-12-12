@@ -201,7 +201,8 @@ python tools/ui_textures.py <your dump>/romfs     # run it in the installed mod'
       sword hits, he has no bow).
     - **Mini-dungeons**: Ice Cavern white Wolfos (freezes you, mash A/B; guard stuns it; fire 4x, bombs 2x), Bottom
       of the Well Dead Hand (Deku sticks 2x), Gerudo Training Ground (fighters 1.5x, smart minibosses placed beside
-      them, seen placed). Gerudo Fortress thieves hit 1.5x and set you on fire (emulated: half-heart ticks, roll to
+      them, seen placed). Gerudo Fortress thieves hit 1.5x (2 hearts a hit at most, since v0.7.9) and set you on fire (emulated: two
+      half-heart ticks, 1 heart in all, never the last heart, never at 2 hearts or less; roll to
       put it out). Not watched in a fight: the white Wolfos and the thieves come with their room's event.
     - **Bosses that need their item** (hard gates, with a warning before the fight and a Quest Log in the pause menu,
       System page): Bongo Bongo is hurt only once you own the ice arrows, Nabooru's Iron Knuckle only with

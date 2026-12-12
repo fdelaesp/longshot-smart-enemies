@@ -9,7 +9,7 @@ import { levelOf } from "../src/hud.ts";
 import { enqueue, flowWords, runs, sayPicture, talkFrame } from "../src/say.ts";
 import { ESCAPE_AFTER, escapeStep, openGates, pickMap, npcSpeaker, padStep, pickNpc } from "../src/gates.ts";
 import { miniRuleCount, startMini, stopMini } from "../src/mini.ts";
-import { stopFx } from "../src/fx.ts";
+import { BURN, THIEF_MAX, stopFx } from "../src/fx.ts";
 import { stopSay } from "../src/say.ts";
 import { stopShadow } from "../src/shadow.ts";
 import { fieldDue, rhasgarLine } from "../src/shadow.ts";
@@ -353,6 +353,7 @@ export default {
     openGates(); stopMini(); openGates(); stopFx(); stopSay(); stopShadow();   // fail open: releasing with nothing set, twice, never throws
     // (the fake game makes no actorLife rule, a Preview call: the count after stopMini is the check)
     startMini(); stopMini(); assert(miniRuleCount() === 0, "fail open: no mini-dungeon rule (life rules included) left after stopMini");
+    assert(THIEF_MAX <= 8 && BURN.ticks * BURN.hurt <= 4 && BURN.floor >= 4 && BURN.minLife >= 8, "fairness: a thief hit is 2 hearts at most; a burn 1 heart in all, never the last heart, never at 2 hearts or less");
     assert(fieldDue(true, [true, true, true, false, true]) && !fieldDue(false, [true, true, true, false, true]), "field: Epona and one sage left");
     assert(rhasgarLine(0) === "rhasgar.meet_1" && rhasgarLine(1) === "rhasgar.meet_2" && rhasgarLine(2) === "rhasgar.meet_3" && rhasgarLine(3) === "rhasgar.meet_2", "Rhasgar: first line once, then the other two in turn");
     assert(JSON.stringify(flowWords("I am [r]Rhasgar[/r]. Remember")) === JSON.stringify([["I", false, true], ["am", false, true], ["Rhasgar", true, false], [".", false, true], ["Remember", false, false]]), "words flow across red runs; punctuation stays glued");

@@ -1,9 +1,10 @@
 // Status effects the game has no call for, emulated (the API has no burn or blind: no fake engine feature here):
-// - Burn (Gerudo Fortress): a Gerudo thief's sword sets Link alight: 3 ticks of half a heart, 0.66 s apart, put out
+// - Burn (Gerudo Fortress): a Gerudo thief's sword sets Link alight: 2 ticks of half a heart (1 heart in all), 0.66 s apart, put out
 //   at once by rolling (A while the stick is pushed). Never below 1 heart, never at 2 hearts or less, then 5 s
 //   immune. Ticks are life writes (player.set), with a rumble each and a word the first time.
 // - Dark arrows (Shadow Link): his hits darken the screen for 3 s (a HUD veil), then 5 s before it can again.
-// Gerudo thieves also hit 1.5x harder in their fortress (3 hearts at most).
+// Gerudo thieves also hit 1.5x harder in their fortress, 2 hearts a hit at most: the rules' smallest max wins, so
+// this caps the hit whatever else (another mod, the live rules) scales it.
 import player from "longshot/player";
 import input from "longshot/input";
 import rules from "longshot/rules";
@@ -14,7 +15,8 @@ import type { Rule } from "longshot";
 
 const THIEF = /^Enemy_MiddleBoss_GerudoThief/;
 const THIEVES = ["Enemy_MiddleBoss_GerudoThief", "Enemy_MiddleBoss_GerudoThief_02", "Enemy_MiddleBoss_GerudoThief_03", "Enemy_MiddleBoss_GerudoThief_04"];
-export const BURN = { ticks: 3, every: 40, hurt: 2, floor: 4, minLife: 8, immune: 300 } as const;
+export const THIEF_MAX = 8;   // 2 hearts
+export const BURN = { ticks: 2, every: 40, hurt: 2, floor: 4, minLife: 8, immune: 300 } as const;
 
 let fortRules: Rule[] = [], here = "";
 let burnLeft = 0, nextTick = -1, burnImmune = -1;
@@ -33,7 +35,7 @@ export const enterFx = (map: string): void => {
   here = map;
   for (const r of fortRules) r.remove();
   fortRules = map.startsWith("GerudoFortress")   // GerudoFortress_Adult in game
-    ? THIEVES.map((owner) => rules.damageTaken.add({ scale: 1.5, max: 12, where: { source: { owner } } })) : [];
+    ? THIEVES.map((owner) => rules.damageTaken.add({ scale: 1.5, max: THIEF_MAX, where: { source: { owner } } })) : [];
   burnLeft = 0;
   if (fortRules.length) log.info(`smartenemies: ${map}: thieves hit harder and burn`);
 };
