@@ -243,6 +243,7 @@ const remember = (id: string): void => {
  *  the way into the dungeon (her reminder, or the first word if nobody told it). */
 /** Fail open: every shut boss opened (an error, or the mod switched off, never leaves a boss unbeatable). */
 export const openGates = (): void => {
+  try { closeLog(); } catch { win = null; padSub = null; }   // its pad filter never outlives the mod
   for (const g of GATES) { try { rule[g.id]?.remove(); } catch { /* gone with the mod */ } rule[g.id] = null; stuck[g.id] = 0; }
 };
 

@@ -19,11 +19,11 @@ import content from "longshot/content";
 import log from "longshot/log";
 import rules from "longshot/rules";
 import { drawEnemyBars, drawLevel, hideHud } from "./hud.ts";
-import { say, sayFrame, sayHold } from "./say.ts";
+import { say, sayFrame, sayHold, stopSay } from "./say.ts";
 import { t } from "longshot/i18n";
-import { rhasgarTick, shadowTick, startRhasgar, startShadow } from "./shadow.ts";
+import { rhasgarTick, shadowTick, startRhasgar, startShadow, stopShadow } from "./shadow.ts";
 import { gateBounce, gatesFrame, gatesTick, openGates, startGates } from "./gates.ts";
-import { enterFx, fxFrame, fxHurt } from "./fx.ts";
+import { enterFx, fxFrame, fxHurt, stopFx } from "./fx.ts";
 import { enterMini, miniFrame, onLinkGuard, onLinkHurt, startMini, stopMini } from "./mini.ts";
 import type { Rule } from "longshot";
 import { type Habits, KINDS, DUNGEON_FOES, DUNGEON_SPEED, DUNGEON_DAMAGE, addExtras, addTempleExtras, isDungeon, isOpenField, addSpots, emptyWindow, encodeStyle, extrasText, fresh, fromStored, decodeStyle, learn, parseExtras,
@@ -92,6 +92,15 @@ const miniOn = (): boolean => get("mini") !== false && get("mini") !== 0;
 const hudOn = (): boolean => get("hud") !== false && get("hud") !== 0;
 const debug = (): boolean => get("debug") === true || get("debug") === 1;
 
+/** Fail open: everything the mod put on the game taken off (its rules, animation speeds, filters, windows). */
+const releaseAll = (): void => {
+  for (const f of [openGates, stopMini, stopFx, stopShadow, stopSay, () => {
+    for (const r of [...damageRules, ...dungeonRules]) { try { r.remove(); } catch { /* gone */ } }
+    damageRules = []; dungeonRules = []; damageScale = -1;
+    actors.setAnimationRules([]);
+  }]) { try { f(); } catch { /* best effort: the rest still go */ } }
+};
+
 const guard = (what: string, fn: () => void): void => {
   if (off) return;
   try { fn(); } catch (e) {
@@ -101,8 +110,7 @@ const guard = (what: string, fn: () => void): void => {
     log.warn(`smartenemies: ${what} failed: ${e instanceof Error ? e.message : String(e)}`);
     if (errors.length >= 5) {
       off = true;
-      try { openGates(); } catch { /* best effort */ }
-      try { stopMini(); } catch { /* best effort */ }
+      releaseAll();
       log.error("smartenemies: 5 errors in a minute: switched off until the game restarts");
     }
   }

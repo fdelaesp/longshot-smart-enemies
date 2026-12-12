@@ -154,6 +154,14 @@ export const navi = (event: string, map: string, key: string, vars?: Record<stri
 let hudOff: { release(): void } | null = null;   // the game's HUD (its "Talk" prompt too) hidden under our window
 const hudBack = (): void => { try { hudOff?.release(); } catch { /* gone */ } hudOff = null; };
 
+/** Fail open (the mod switched off): the window taken down, the game's HUD back. */
+export const stopSay = (): void => {
+  queue.length = 0;
+  try { showing?.unmount(); } catch { /* gone */ }
+  showing = null; showingUntil = 0;
+  hudBack();
+};
+
 export const sayFrame = (): void => {
   tick++;
   if (showing?.isMounted && showingUntil && tick >= showingUntil) { showing.unmount(); showing = null; showingUntil = 0; }

@@ -44,10 +44,13 @@ const thaw = (): void => {
   freezeUntil = -1;
 };
 
-/** Fail open: this map's rules off, Link thawed, wolves let go (an error, or the mod switched off). */
+/** Rules this module holds now (tests: none after stopMini). */
+export const miniRuleCount = (): number => mapRules.length + lifeRules.length;
+
+/** Fail open: this map's rules and the life rules off, Link thawed, wolves let go (an error, or the mod switched off). */
 export const stopMini = (): void => {
-  for (const r of mapRules) { try { r.remove(); } catch { /* gone */ } }
-  mapRules = [];
+  for (const r of [...mapRules, ...lifeRules]) { try { r.remove(); } catch { /* gone */ } }
+  mapRules = []; lifeRules = [];
   try { thaw(); } catch { filter = null; freezeUntil = -1; }
   for (const w of wolvesFrozen.splice(0)) { try { actors.freeze(w.actor, false); } catch { /* gone */ } }
 };

@@ -78,6 +78,9 @@ export const shadowTick = (frame: number, test = false): void => {   // test (de
   }, (e) => { log.warn(`smartenemies: shadow link spawn: ${e instanceof Error ? e.message : String(e)}`); clear(); });
 };
 
+/** Fail open (the mod switched off): his damage rule off. */
+export const stopShadow = (): void => { try { clear(); } catch { rule = null; } };
+
 export const startShadow = (): void => {
   storage.save.loaded.on(() => load());
   load();

@@ -8,7 +8,10 @@ import { type Arch, type Habits, type Remap, type Window, PER_MAP, TOTAL, addExt
 import { levelOf } from "../src/hud.ts";
 import { enqueue, flowWords, runs, sayPicture, talkFrame } from "../src/say.ts";
 import { ESCAPE_AFTER, escapeStep, openGates, pickMap, npcSpeaker, padStep, pickNpc } from "../src/gates.ts";
-import { stopMini } from "../src/mini.ts";
+import { miniRuleCount, startMini, stopMini } from "../src/mini.ts";
+import { stopFx } from "../src/fx.ts";
+import { stopSay } from "../src/say.ts";
+import { stopShadow } from "../src/shadow.ts";
 import { fieldDue, rhasgarLine } from "../src/shadow.ts";
 import { ARMS, type Chain, type Move, choose, contextOf, newBandit, observe, predict, reward, vectors } from "../src/live.ts";
 
@@ -347,7 +350,9 @@ export default {
     const names = ["DesertColossus_Adult", "Graveyard_Child", "Graveyard_Adult", "SpiritTemple"];
     assert(pickMap(names, "DesertColossus") === "DesertColossus_Adult", "a place by its age's name");
     assert(pickMap(names, "SpiritTemple") === "SpiritTemple", "an exact name first");
-    openGates(); stopMini(); openGates();   // fail open: releasing with nothing set, twice, never throws
+    openGates(); stopMini(); openGates(); stopFx(); stopSay(); stopShadow();   // fail open: releasing with nothing set, twice, never throws
+    // (the fake game makes no actorLife rule, a Preview call: the count after stopMini is the check)
+    startMini(); stopMini(); assert(miniRuleCount() === 0, "fail open: no mini-dungeon rule (life rules included) left after stopMini");
     assert(fieldDue(true, [true, true, true, false, true]) && !fieldDue(false, [true, true, true, false, true]), "field: Epona and one sage left");
     assert(rhasgarLine(0) === "rhasgar.meet_1" && rhasgarLine(1) === "rhasgar.meet_2" && rhasgarLine(2) === "rhasgar.meet_3" && rhasgarLine(3) === "rhasgar.meet_2", "Rhasgar: first line once, then the other two in turn");
     assert(JSON.stringify(flowWords("I am [r]Rhasgar[/r]. Remember")) === JSON.stringify([["I", false, true], ["am", false, true], ["Rhasgar", true, false], [".", false, true], ["Remember", false, false]]), "words flow across red runs; punctuation stays glued");

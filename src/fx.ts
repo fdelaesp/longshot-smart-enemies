@@ -20,6 +20,14 @@ let fortRules: Rule[] = [], here = "";
 let burnLeft = 0, nextTick = -1, burnImmune = -1;
 let veil: { update(e: ReturnType<typeof ui.h>): void; unmount(): void } | null = null, veilUntil = -1, veilReady = -1;
 
+/** Fail open (the mod switched off): the thieves' rule off, no burn, no veil. */
+export const stopFx = (): void => {
+  for (const r of fortRules) { try { r.remove(); } catch { /* gone */ } }
+  fortRules = []; burnLeft = 0; here = "";
+  try { veil?.unmount(); } catch { /* gone */ }
+  veil = null; veilUntil = -1;
+};
+
 export const enterFx = (map: string): void => {
   if (map === here) return;
   here = map;
