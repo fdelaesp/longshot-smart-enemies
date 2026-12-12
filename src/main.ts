@@ -57,7 +57,7 @@ let frame = 0;
 // Journal (journal.ts): the enemies whose hits must stay under NORMAL_MAX, and the stuck check's memory.
 const OURS = new Set<string>([...KINDS.map((k) => k.actor as string), ...DUNGEON_FOES, "Enemy_MiddleBoss_DarkLink", "Enemy_MiddleBoss_GerudoThief"]);
 const seenStuck: Seen = new Map();
-let lastHurt = -1e9, zeroTold = false;
+let lastHurt = -1e9, lastLife = -1;
 let pendingWhiff = -1;        // frame of an attack press not yet judged
 let hitSince = false;
 const pressedAt: Record<string, number> = { a: -1e9, b: -1e9, x: -1e9, y: -1e9 };
@@ -119,8 +119,9 @@ const journalFrame = (): void => {
     if (stuck(seenStuck, String(e.key), String(e.behaviour), e.position.x, e.position.z, now))
       jGlitch("stuck", { type: e.type, file: e.file, bhv: String(e.behaviour), map: game.state().map });
   }
-  if (p.life === 0 && !zeroTold && frame - lastHurt > 30) { zeroTold = true; jGlitch("life-0-no-hit", { map: game.state().map }); }
-  if ((p.life ?? 0) > 0) zeroTold = false;
+  // only the drop to 0 (checked once a second, so a hit up to 1.5 s before counts): not the game over that follows
+  if (p.life === 0 && lastLife > 0 && frame - lastHurt > 90) jGlitch("life-0-no-hit", { map: game.state().map, from: lastLife });
+  lastLife = p.life ?? -1;
 };
 
 const guard = (what: string, fn: () => void): void => {
