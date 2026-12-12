@@ -117,7 +117,9 @@ const box = (m: Msg): ReturnType<typeof ui.h> => {
       words(m.who, m.speaker, true, 26, TALK.mark, TALK.mark))] : []),
     ui.h(ui.Box, { style: { flexGrow: 1, alignSelf: "stretch", flexDirection: "column", justifyContent: "center" } },
       words(m.key, m.text, m.plain, 34, TALK.ink, TALK.key)),
-    ui.h(ui.Text, { style: { font: "game", fontSize: 52, color: TALK.mark, margin: { top: -14 }, ...bob } }, "▼"));   // as wide as the game chevron
+    tex["talk_more.png"]   // the game's own chevron (its picture is 128 square, the mark 80 wide: drawn 56 wide as the game's)
+      ? ui.h(ui.Image, { src: "tex/talk_more.png", fit: "fill", tint: TALK.mark, style: { size: { width: 90, height: 90 }, margin: { top: -34, bottom: -16 }, ...bob } })
+      : ui.h(ui.Text, { style: { font: "game", fontSize: 52, color: TALK.mark, margin: { top: -14 }, ...bob } }, "▼"));
 };
 
 /** Navi's bubble as the game draws her hints ("This place feels creepy..."): a dusky grey-blue pill, a pale rim,

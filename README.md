@@ -220,7 +220,8 @@ python tools/ui_textures.py <your dump>/romfs     # run it in the installed mod'
       extend, so the events never advanced. The page is the log.
       Navi speaks silently: the API plays only the mod's own sound files, not the game's.
     - Not possible (the API has no call for it): a fight on horseback; telling an ice arrow from a plain one (tested
-      in v0.7.4: plain, fire and ice arrows are all the same `NormalArrow` actor, and a hit only says "arrow");
+      in v0.7.4: plain, fire and ice arrows are all the same `NormalArrow` actor, and a hit only says "arrow"; in
+      v0.7.6 the one arrow flag a mod can read, `PlayerStatus.EquipArrow`, stayed empty while each kind was chosen);
       "Shadow Epona": the field horses (Epona, Ingo's, the ranch horses) have life, but a mod's damage and Link's
       arrows do not lower it, a life of 0 is refused ("a defeat is the game's"), and Phantom Ganon's and
       Ganondorf's horses have no life at all. In its place (v0.7.4), **Shadow Link meets you in Hyrule Field** once

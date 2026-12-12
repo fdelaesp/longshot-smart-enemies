@@ -41,6 +41,7 @@ WANTED = {
     ("Common", "MessageWindowCommonBaseSh_00"): "talk_shadow.png",
     ("Common", "MessageNameTextBg_00"): "talk_name.png",          # the speaker's name plate
     ("Common", "NextActionDot_00"): "talk_next.png",              # the "more" mark
+    ("Common", "AbtnArrow_00"): "talk_more.png",                  # the chevron under a talk window's words
     # Navi's window (her hints)
     ("Common", "MessageWindowNaviBase_00"): "navi_base.png",
     ("Common", "MessageWindowNaviGlow_01"): "navi_glow.png",
