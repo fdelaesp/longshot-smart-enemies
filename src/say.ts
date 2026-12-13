@@ -6,6 +6,7 @@ import { lang, t } from "longshot/i18n";
 import log from "longshot/log";
 import actors from "longshot/actors";
 import permissions from "longshot/permissions";
+import { jEvent, jGlitch } from "./journal.ts";
 
 export const RED = "#ff4a3a" as const;
 export const PANEL = "#0a0a14d9" as const;
@@ -54,6 +55,7 @@ let hold = 0;          // test runs: every message held this long, so a screensh
 let tick = 0;          // frames, counted by sayFrame
 let naviAt = -1e9;     // Navi's last reminder
 const naviSaid = new Set<string>();
+const naviHeld = new Map<string, number>();   // a hint refused (another said less than 40 s ago): since when
 export const sayHold = (seconds: number): void => { hold = seconds; };
 
 /** The pictures tools/ui_textures.py made from the player's own game (tex/index.json: name -> size); empty: plain colours. */
@@ -145,8 +147,15 @@ export const say = (key: string, opts: { speaker?: string; seconds?: number; var
 /** Navi's reminder: rare by design, once per event per map (a session's), and never within 40 s of her last one. */
 export const navi = (event: string, map: string, key: string, vars?: Record<string, string | number>): boolean => {
   const id = `${event}|${map}`;
-  if (naviSaid.has(id) || tick - naviAt < 40 * 60) return false;
-  naviSaid.add(id); naviAt = tick;
+  if (naviSaid.has(id)) return false;
+  if (tick - naviAt < 40 * 60) {   // journal: a hint held back over 5 min is one the player may never get
+    const since = naviHeld.get(id) ?? tick;
+    naviHeld.set(id, since);
+    if (since >= 0 && tick - since > 5 * 3600) { naviHeld.set(id, -1); jGlitch("hint-held", { event, map }); }
+    return false;
+  }
+  naviSaid.add(id); naviAt = tick; naviHeld.delete(id);
+  jEvent("hint", { event, map });
   say(key, { speaker: "speaker.navi", seconds: 7, vars });
   return true;
 };

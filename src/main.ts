@@ -23,7 +23,7 @@ import { say, sayFrame, sayHold, stopSay } from "./say.ts";
 import { t } from "longshot/i18n";
 import { dungeonsDone, rhasgarKey, shadowKey, rhasgarTick, shadowTick, startRhasgar, startShadow, stopShadow } from "./shadow.ts";
 import { CEILING, NORMAL_MAX, setDamage, stopDamage } from "./caps.ts";
-import { type Seen, jEvent, jGlitch, stuck } from "./journal.ts";
+import { FROZEN_MS, type Seen, hitch, jEvent, jGlitch, stuck } from "./journal.ts";
 import { itemFrame, itemUserKey, pickUse, setItemUser, stopItems } from "./items.ts";
 import { gateBounce, gatesFrame, gatesTick, openGates, startGates } from "./gates.ts";
 import { enterFx, fxFrame, fxHurt, stopFx } from "./fx.ts";
@@ -57,6 +57,7 @@ let frame = 0;
 // Journal (journal.ts): the enemies whose hits must stay under NORMAL_MAX, and the stuck check's memory.
 const OURS = new Set<string>([...KINDS.map((k) => k.actor as string), ...DUNGEON_FOES, "Enemy_MiddleBoss_DarkLink", "Enemy_MiddleBoss_GerudoThief"]);
 const seenStuck: Seen = new Map();
+let lastWall = Date.now();
 let lastHurt = -1e9, lastLife = -1, lastHitLife = -1;
 let pendingWhiff = -1;        // frame of an attack press not yet judged
 let hitSince = false;
@@ -119,6 +120,10 @@ const journalFrame = (): void => {
     if (stuck(seenStuck, String(e.key), String(e.behaviour), e.position.x, e.position.z, now))
       jGlitch("stuck", { type: e.type, file: e.file, bhv: String(e.behaviour), map: game.state().map });
   }
+  const pad = input.pad.state();   // Link frozen: the stick held, Link in place (same check as the enemies', 20 s)
+  const pushed = pad.connected && Math.hypot(pad.left.x, pad.left.y) > 0.6;
+  if (stuck(seenStuck, "link", pushed ? "push" : `free${now}`, p.position.x, p.position.z, now, FROZEN_MS))
+    jGlitch("link-frozen", { map: game.state().map, x: Math.round(p.position.x), z: Math.round(p.position.z) });
   // only the drop to 0 (checked once a second, so a hit up to 1.5 s before counts): not the game over that follows
   if (p.life === 0 && lastLife > 0 && frame - lastHurt > 90 && lastHitLife !== 0) jGlitch("life-0-no-hit", { map: game.state().map, from: lastLife });
   lastLife = p.life ?? -1;
@@ -131,6 +136,7 @@ const guard = (what: string, fn: () => void): void => {
     errors = errors.filter((t) => now - t < 60_000);
     errors.push(now);
     log.warn(`smartenemies: ${what} failed: ${e instanceof Error ? e.message : String(e)}`);
+    if (e instanceof Error && e.name === "LimitError") jGlitch("rule-limit", { what, msg: e.message });   // 64 rules a mod (rules.d.ts)
     jGlitch("error", { what, msg: e instanceof Error ? e.message : String(e) });
     if (errors.length >= 5) {
       off = true;
@@ -383,6 +389,10 @@ guard("start", () => {
   if (miniOn()) startMini();
 
   update.on((f) => {
+    const wall = Date.now();
+    if (hitch(f.frame - frame, wall - lastWall) && game.state().mode === "play" && !game.state().loading)
+      jGlitch("freeze", { ms: wall - lastWall, map: game.state().map });
+    lastWall = wall;
     frame = f.frame;
     if (off) return;
     guard("frame", () => {

@@ -29,10 +29,14 @@ export const jGlitch = (kind: string, data: Record<string, unknown> = {}): void 
  *  `seen` maps an actor key to where/what it was first seen doing; returns true once when it crosses the limit. */
 export type Seen = Map<string, { bhv: string; x: number; z: number; since: number; told: boolean }>;
 export const STUCK_MS = 8000;
-export const stuck = (seen: Seen, key: string, bhv: string, x: number, z: number, now: number): boolean => {
+/** Link frozen: the stick pushed for 20 s and Link moved under 0.3 m (a wall can do it: the learner says so). */
+export const FROZEN_MS = 20000;
+/** A hitch: one game frame that took over 1 s of wall time in play (`frames`: game frames since the last call). */
+export const hitch = (frames: number, ms: number): boolean => frames >= 1 && frames <= 2 && ms > 1000;
+export const stuck = (seen: Seen, key: string, bhv: string, x: number, z: number, now: number, ms = STUCK_MS): boolean => {
   const s = seen.get(key);
   if (!s || s.bhv !== bhv || Math.hypot(x - s.x, z - s.z) > 0.3) { seen.set(key, { bhv, x, z, since: now, told: false }); return false; }
-  if (s.told || now - s.since < STUCK_MS) return false;
+  if (s.told || now - s.since < ms) return false;
   s.told = true;
   return true;
 };

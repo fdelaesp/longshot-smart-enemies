@@ -13,7 +13,7 @@ import { miniRuleCount, startMini, stopMini } from "../src/mini.ts";
 import { BURN, stopFx } from "../src/fx.ts";
 import { CEILING, EARLY_MAX, NORMAL_MAX, finalHit, globalScale, hitsToDie } from "../src/caps.ts";
 import { burstLife, cooldown, levelScale, pickUse } from "../src/items.ts";
-import { type Seen, STUCK_MS, limiter, mayPrint, stuck } from "../src/journal.ts";
+import { FROZEN_MS, type Seen, STUCK_MS, hitch, limiter, mayPrint, stuck } from "../src/journal.ts";
 import { stopSay } from "../src/say.ts";
 import { stopShadow } from "../src/shadow.ts";
 import { fieldDue, rhasgarLine } from "../src/shadow.ts";
@@ -371,6 +371,9 @@ export default {
     const lim = limiter(3000);
     assert(lim("a", 0) && !lim("a", 2999) && lim("a", 3000) && lim("b", 1), "journal: one line per kind per 3 s");
     assert(coopOn(() => true) && !coopOn(() => undefined) && !coopOn(() => { throw new Error("x"); }), "coop: on only when set, off when settings fail");
+    assert(hitch(1, 1500) && !hitch(1, 400) && !hitch(90, 5000), "journal: a hitch is one slow game frame, not a pause");
+    const fz: Seen = new Map();
+    assert(!stuck(fz, "link", "push", 0, 0, 0, FROZEN_MS) && !stuck(fz, "link", "push", 0, 0, 19000, FROZEN_MS) && stuck(fz, "link", "push", 0.1, 0, 21000, FROZEN_MS), "journal: Link frozen after 20 s of pushing in place");
     const lim2 = limiter(3000);
     assert([0, 300, 900].every((t) => mayPrint(lim2, "", "hit Enemy_Lizalfos", t)), "journal: 3 hits within 1 s, all logged");
     assert(mayPrint(lim2, "", "scene", 0) && !mayPrint(lim2, "", "scene", 900) && mayPrint(lim2, "GLITCH ", "hit x", 0) && !mayPrint(lim2, "GLITCH ", "hit x", 900), "journal: other kinds (glitches too) still limited");
