@@ -213,7 +213,7 @@ python tools/ui_textures.py <your dump>/romfs     # run it in the installed mod'
     tree answers your habits (only re-points of its own moves): jump attacks get a backflip and a parry, shots and
     items a dash in, spins and mashing a parry. Nothing learned yet: the game's own
     tree. If the copy cannot be made, the game's own Dark Link comes instead. Rhasgar's fire burst now grows with
-    his Nemesis level, as his hits do there (x1 at level 1 to x2.5 at level 11), never over 3 hearts; Nemesis 0.5.1
+    his Nemesis level, as his hits do there (x1 at level 1 to x2.5 at level 11), never over 3 hearts (6 since 0.7.18, the cap for any hit); Nemesis 0.5.1
     or later tells Smart Enemies his level (without it, level 1). Seen in the Market: the copy spawns and fights
     with no crash and attacks a little more often. Two re-points that
     froze him in tests were left out (his quick attack and a roll in place of waiting); in the last test he still

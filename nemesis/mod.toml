@@ -1,0 +1,38 @@
+#:schema https://longshot.magicbean.dev/schemas/mod.schema.json
+id = "fdelaesp/nemesis"
+name = "Smart Enemies: Nemesis"
+version = "0.6.0"
+api = "0.1"
+runtime = "js"
+entry = "src/main.ts"
+content = "src/content.ts"
+description = "Nemeses that hunt you: Rhasgar the Scaled (a Lizalfos), Gorrak the Club (a club Moblin) and Vessa the Blade (a Gerudo thief). Each grows stronger each time you beat it and weaker each time it beats you. The first win in each place pays rupees and heals you."
+license = "MIT"
+# Spawning is not available in a Longshot co-op room yet: the host plays it alone. With Squadala, run it in one game only.
+multiplayer = "host"
+permissions = ["state.read", "state.write", "actors.read", "actors.spawn", "storage", "content.add", "ui.hud"]
+requires = ["actors.spawn", "actors.damaged", "world.ray", "player.set", "rules.damageTaken", "rules.damageDealt", "content.actor", "content.tree"]
+
+[game]
+builds = ["*"]
+
+[[settings]]
+id = "on"
+type = "toggle"
+label = "Nemeses hunt me"
+default = true
+help = "A nemesis shows up near you (see Every new place). In Squadala co-op, turn this off for player 2."
+
+[[settings]]
+id = "every"
+type = "toggle"
+label = "Every new place"
+default = true
+help = "One comes each time you enter a different place (not a reload of the same one), at most once every 90 s, never in a boss room; which one fits the place (the thief stays in the Gerudo lands). Off: only Rhasgar, in the open field, every few places and kills, on a chance."
+
+[[settings]]
+id = "force"
+type = "toggle"
+label = "Always (test)"
+default = false
+help = "One shows up in every place you enter, with no chance roll or cooldown, and comes back 20 s after each win. For trying them out."

@@ -356,7 +356,7 @@ guard("start", () => {
   actors.damaged.on((e) => guard("damaged", () => {
     if (e.type === "Player" && miniOn() && e.amount > 0) { onLinkHurt(e.sourceType, e.sourceKey, frame); fxHurt(e.sourceType, frame); }
     if (e.type === "Player" && e.amount > 0) {   // journal: every hit on Link, and one over our caps is a glitch
-      lastHurt = frame; lastHitLife = e.life ?? -1;   // (the state can still show the old life 1.5 s after a killing hit: DMT falling rock)
+      lastHurt = frame; lastHitLife = e.life ?? -1;   // e.life is the life after the hit, 0 when lethal (longshot.d.ts:4429; real play: "hit Obj_FallingRock_A_05 {amount:4, life:0}" while the state still showed 4 for 1.5 s)
       const hit = { by: e.sourceType, kind: e.sourceKind, amount: e.amount, life: e.life, type: e.damageType };
       jEvent(`hit ${e.sourceType}`, hit);
       if (e.sourceKind === "other" && (e.amount > CEILING || (OURS.has(String(e.sourceType)) && e.amount > NORMAL_MAX))) jGlitch("over-cap", hit);
