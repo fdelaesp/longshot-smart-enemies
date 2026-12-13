@@ -192,6 +192,8 @@ python tools/ui_textures.py <your dump>/romfs     # run it in the installed mod'
     and blast; seen hitting Link for half a heart); fight with the sword and they call a fire burst (1 heart, with progress and tier, if you are within 5 m when it goes off, never your last heart). Each is called out first, every
     6 to 10 s for Shadow Link, once a meeting for Rhasgar. No arrows: a mod's arrow only drops to the ground (it
     takes no throw) and the game removes it.
+  - v0.7.19: the journal also notes a frozen frame (over 1 s), Link stuck pushing the stick for 20 s, a Navi hint
+    held back over 5 minutes, and hitting the 64-rule limit; every hint shown is logged.
   - v0.7.18: **No 3-heart cap**: an enemy hit can now take up to 6 hearts (the cap for any hit), so damage
     keeps pushing you toward heart containers and side quests. The early rail (2 hearts at most while you have 4
     hearts or less) and burns never taking the last heart stay.
