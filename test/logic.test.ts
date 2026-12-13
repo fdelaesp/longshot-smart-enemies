@@ -2,6 +2,7 @@
 // the content module reads are pure functions, so they are checked directly; the last test checks the mod starts cleanly.
 
 import type { Tests } from "longshot/testing";
+import { coopOn } from "../src/caps.ts";
 import { type Arch, type Habits, type Remap, type Window, PER_MAP, TOTAL, addExtras, addTempleExtras, type Extra, addSpots, emptyWindow, extrasText, mapOfFile,
   parseExtras, planExtras, remaps, decodeStyle, encodeStyle, fresh, fromStored, learn, parseSpots, pickAttackButton,
   spotsText, stepArchetype, stepTier, darkRemaps } from "../src/habits.ts";
@@ -368,6 +369,7 @@ export default {
     assert(hitsToDie(3, 4) === 3 && hitsToDie(20, 4) === 20 && hitsToDie(13, 0) === Infinity, "more hearts, more hits to fall: the reason to hunt them");
     const lim = limiter(3000);
     assert(lim("a", 0) && !lim("a", 2999) && lim("a", 3000) && lim("b", 1), "journal: one line per kind per 3 s");
+    assert(coopOn(() => true) && !coopOn(() => undefined) && !coopOn(() => { throw new Error("x"); }), "coop: on only when set, off when settings fail");
     const lim2 = limiter(3000);
     assert([0, 300, 900].every((t) => mayPrint(lim2, "", "hit Enemy_Lizalfos", t)), "journal: 3 hits within 1 s, all logged");
     assert(mayPrint(lim2, "", "scene", 0) && !mayPrint(lim2, "", "scene", 900) && mayPrint(lim2, "GLITCH ", "hit x", 0) && !mayPrint(lim2, "GLITCH ", "hit x", 900), "journal: other kinds (glitches too) still limited");

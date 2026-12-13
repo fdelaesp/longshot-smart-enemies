@@ -192,6 +192,12 @@ python tools/ui_textures.py <your dump>/romfs     # run it in the installed mod'
     and blast; seen hitting Link for half a heart); fight with the sword and they call a fire burst (1 heart, with progress and tier, if you are within 5 m when it goes off, never your last heart). Each is called out first, every
     6 to 10 s for Shadow Link, once a meeting for Rhasgar. No arrows: a mod's arrow only drops to the ground (it
     takes no throw) and the game removes it.
+  - v0.7.18: **Co-op mode** (setting, off by default) for 2-player co-op with Squadala
+    (github.com/daurosk/oot-remake-multiplayer, v0.14.2 on Longshot 4.1.0). Tested: the mod and Nemesis load in both
+    games of a local co-op session. Squadala shares story flags, not enemies, so co-op mode turns off spawns (no Shadow
+    Link meetings; item users fire a burst, not a bomb). Each game runs its own copy of the mod for its own Link, so
+    the damage caps and the early rail are already per player. Run Nemesis in one game only (turn it off in player 2's
+    profile).
   - v0.7.17: journal fixes: every hit on Link is logged (no 3 s limit), and "life at 0 with no hit" fires only on
     the drop to 0, not during the game over after a hit with no source (a false alarm seen in real play).
   - v0.7.16: **A journal for finding glitches**: the mod writes one `[SE-J]` line in the game's log per event (start,

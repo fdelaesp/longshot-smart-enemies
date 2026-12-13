@@ -1,7 +1,7 @@
 #:schema https://longshot.magicbean.dev/schemas/mod.schema.json
 id = "fdelaesp/smartenemies"
 name = "Smart Enemies"
-version = "0.7.17"
+version = "0.7.18"
 api = "0.1"
 runtime = "js"
 entry = "src/main.ts"
@@ -55,6 +55,13 @@ type = "toggle"
 label = "Shadow Link"
 default = true
 help = "Your shadow (Dark Link) waits for you four times: at the Temple of Time once you hold the three stones, when you wake as an adult, in Hyrule Field with one sage left, and at the foot of Ganon's tower. Beat him and he is gone for that save; die or leave and he waits again."
+
+[[settings]]
+id = "coop"
+type = "toggle"
+label = "Co-op mode (Squadala)"
+default = false
+help = "For 2-player co-op with Squadala. Its games share story flags but not enemies, so this turns off what this mod spawns: no Shadow Link meetings, and item users fire a burst instead of a bomb. Damage caps already count for each player in their own game. Turn Nemesis off for player 2 (only one game should run it). Restart the game after changing it."
 
 [[settings]]
 id = "smart_shadow"

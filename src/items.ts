@@ -8,12 +8,13 @@
 // Each is telegraphed (a line and a rumble, TELEGRAPH frames before) and comes every 6..10 s (6..8 at tier 2).
 // Rhasgar uses one item a meeting. Anything that fails is dropped for the rest of the game (fail open, logged).
 import actors from "longshot/actors";
+import settings from "longshot/settings";
 import player from "longshot/player";
 import input from "longshot/input";
 import log from "longshot/log";
 import { say } from "./say.ts";
 import mods from "longshot/mods";
-import { NORMAL_MAX, scaleNow } from "./caps.ts";
+import { NORMAL_MAX, coopOn, scaleNow } from "./caps.ts";
 
 export type Use = "bomb" | "burst";
 // Tried in turn until one lights: Item_Bomb takes it (run-220426); LiftableExplodeObject_BallBomb cannot be made
@@ -90,7 +91,7 @@ export const itemFrame = (frame: number, tier: number, test = false): void => {
   if (frame < u.fireAt) return;
   u.fireAt = -1; u.left--; u.next = frame + cooldown(tier, Math.random());
   try {
-    if (u.use === "burst") {
+    if (u.use === "burst" || coopOn(() => settings.get("coop"))) {   // co-op: a burst, not a bomb (spawns are not shared)
       if (d <= BURST_RANGE && p.life != null) player.set({ life: burstLife(p.life, Math.min(NORMAL_MAX, Math.round(BURST_HURT * scaleNow() * (u.name === "rhasgar" ? levelScale(rhasgarLevel) : 1)))) });
       input.rumble({ strength: 0.7, seconds: 0.4 });
       log.info(`smartenemies: ${u.name} fire burst (${d <= BURST_RANGE ? "hit" : "missed"}, ${d.toFixed(1)} m${u.name === "rhasgar" ? `, his level ${rhasgarLevel}` : ""})`);

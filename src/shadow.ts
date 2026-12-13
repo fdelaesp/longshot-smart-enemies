@@ -10,7 +10,7 @@ import settings from "longshot/settings";
 import { navi, say } from "./say.ts";
 import log from "longshot/log";
 import type { Rule } from "longshot";
-import { NORMAL_MAX } from "./caps.ts";
+import { NORMAL_MAX, coopOn } from "./caps.ts";
 import { jGlitch } from "./journal.ts";
 
 const TYPE = "Enemy_MiddleBoss_DarkLink";
@@ -65,7 +65,7 @@ export const shadowTick = (frame: number, test = false): void => {   // test (de
     navi("shadow-field", st.map, "navi.shadow_field");
   const m = MEETINGS.find((x) => x.map === st.map && !seen[x.id] && (x.id !== "adult" || st.age === "adult") &&
     (x.id !== "stones" || st.age === "child") && (test || x.when()));
-  if (!m) return;
+  if (!m || coopOn(() => settings.get("coop"))) return;   // co-op: no meeting (a spawn the other player would not see)
   const p = player.state();
   if (!p?.position) return;
   readyAt = frame + 1e9;   // one try a visit

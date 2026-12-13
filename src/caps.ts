@@ -13,6 +13,8 @@ import rules from "longshot/rules";
 import log from "longshot/log";
 import type { Rule } from "longshot";
 
+/** Co-op mode (Squadala): its games share flags, not actors, so a spawned enemy would be in one player's world only. */
+export const coopOn = (get: () => unknown): boolean => { try { return get() === true; } catch { return false; } };
 export const BASE = 1.5, PROGRESS_STEP = 0.15;
 export const TIER = [1, 1.1, 1.2] as const;
 export const EARLY_HEARTS = 4, EARLY_MAX = 8;   // quarter hearts: 2 hearts
