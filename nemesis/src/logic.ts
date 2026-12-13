@@ -119,9 +119,10 @@ export const pickKind = (pack: Pack, map: string, p: Progress, has: (base: strin
 
 /** A story meeting due on entering `map`, or null. */
 export type Meeting = { id: "vessa1" | "vessa2" | "boss" | "gang" | "intro"; kinds: Kind[] };
-/** A team fight needs every member met alone first: until then the first one not met comes alone ("intro"). */
+/** A team fight needs every roaming member met alone first: until then the first one not met comes alone
+ *  ("intro"). Vessa only ever shows herself at the Spirit Temple: never met there, she joins the team with no intro. */
 const team = (id: "boss" | "gang", s: Story): Meeting => {
-  const unmet = KINDS.find((k) => !s.met.includes(k.id));
+  const unmet = KINDS.find((k) => k.roams && !s.met.includes(k.id));
   return unmet ? { id: "intro", kinds: [unmet] } : { id, kinds: KINDS };
 };
 export const storyMeeting = (map: string, adult: boolean, p: Progress, s: Story): Meeting | null => {

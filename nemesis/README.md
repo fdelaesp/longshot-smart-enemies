@@ -3,6 +3,7 @@
 A companion mod, versioned here and shipped as a release asset (`nemesis-<version>.lsmod`). Work on it in
 `ai-mod/nemesis` (which has its own `types/`) and copy src/, test/ and mod.toml here before a release.
 
+- 0.7.1: Vessa never gets a solo intro away from the Spirit Temple: never met there, she joins the team fight directly.
 - 0.7.0: a story, and a team. The Bone Brothers (two Stalfos) unlock with the Forest Medallion; Rhasgar and Gorrak
   with three temple medallions (Forest, Fire, Water; the Light Medallion does not count). Before its unlock a
   nemesis never comes; after, it roams (every new place, 90 s apart). Vessa, Ganon's Blade (a Gerudo thief, the

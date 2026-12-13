@@ -24,7 +24,9 @@ export default {
     assert.equal(storyMeeting("SpiritTemple", true, p3, { ...s0, vessa: 1 }), null, "not before the Iron Knuckle");
     assert.equal(storyMeeting("SpiritTemple", true, p3, { ...s0, vessa: 1, knuckle: true })?.id, "vessa2");
     const met = { ...s0, met: KINDS.map((k) => k.id) };
-    assert.equal(storyMeeting("Graveyard_Adult", true, p6, { ...s0, vessa: 2, met: ["Rhasgar", "Gorrak", "Bones"] })?.kinds[0].id, "Vessa", "not met alone yet: she comes alone first");
+    const noVessa = storyMeeting("Graveyard_Adult", true, p6, { ...s0, met: ["Rhasgar", "Gorrak", "Bones"] });
+    assert.ok(noVessa?.id === "boss" && noVessa.kinds.some((k) => k.id === "Vessa"), "Vessa never met: no intro away from the Spirit Temple, she joins the team");
+    assert.equal(storyMeeting("Graveyard_Adult", true, p6, { ...s0, met: ["Rhasgar", "Gorrak"] })?.kinds[0].id, "Bones", "a roaming one not met comes alone first");
     assert.equal(storyMeeting("Graveyard_Adult", true, p6, { ...met, vessa: 2 })?.id, "boss", "all six and all met: the team, the first place after");
     assert.equal(storyMeeting("GanonCastle", true, p6, met), null, "Dark Link's place");
     assert.equal(storyMeeting("InsideGanonCastle", true, p6, { ...met, boss: true })?.id, "gang");
