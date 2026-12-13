@@ -4,7 +4,7 @@
 // the 3 stones and 5 medallions, counted done, never by an assumed order) x TIER (the skill tier). Never x Link's
 // hearts. Rails: while Link has 4 hearts or less, no single enemy hit above 2 hearts (EARLY_MAX); and absolute
 // ceilings that hold the hit after everything, the player's other mods too (should a doubling mod be turned on):
-// CEILING 6 hearts for any enemy hit (Iron Knuckles, bosses), NORMAL_MAX 3 hearts for the enemies this mod has a
+// CEILING 6 hearts for any enemy hit (Iron Knuckles, bosses); NORMAL_MAX (6 hearts too since 0.7.18) for the enemies this mod has a
 // rule for (its smart kinds, dungeon regulars, thieves, white Wolfos, Shadow Link). The rules' smallest max wins.
 // The global rule matches every hit dealt by another actor (sourceKind "other"); ponytail: a fall has no source
 // and counts as "other" too, so falls grow with progress as well (a rule per damage type would multiply a hit
@@ -18,7 +18,9 @@ export const coopOn = (get: () => unknown): boolean => { try { return get() === 
 export const BASE = 1.5, PROGRESS_STEP = 0.15;
 export const TIER = [1, 1.1, 1.2] as const;
 export const EARLY_HEARTS = 4, EARLY_MAX = 8;   // quarter hearts: 2 hearts
-export const CEILING = 24, NORMAL_MAX = 12;      // 6 hearts, 3 hearts
+// ponytail: NORMAL_MAX kept as a name; since 0.7.18 it equals CEILING (the user wanted no 3-heart cap: damage pushes
+// toward heart containers and side quests). The early rail (EARLY_MAX) and the burn floor still hold.
+export const CEILING = 24, NORMAL_MAX = CEILING;  // 6 hearts for every hit
 
 /** The global scale for `done` dungeons (0..8) and a tier. Pure: tested. */
 export const globalScale = (done: number, tier: number): number =>

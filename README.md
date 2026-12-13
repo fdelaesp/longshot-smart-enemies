@@ -192,7 +192,10 @@ python tools/ui_textures.py <your dump>/romfs     # run it in the installed mod'
     and blast; seen hitting Link for half a heart); fight with the sword and they call a fire burst (1 heart, with progress and tier, if you are within 5 m when it goes off, never your last heart). Each is called out first, every
     6 to 10 s for Shadow Link, once a meeting for Rhasgar. No arrows: a mod's arrow only drops to the ground (it
     takes no throw) and the game removes it.
-  - v0.7.18: **Co-op mode** (setting, off by default) for 2-player co-op with Squadala
+  - v0.7.18: **No 3-heart cap**: an enemy hit can now take up to 6 hearts (the cap for any hit), so damage
+    keeps pushing you toward heart containers and side quests. The early rail (2 hearts at most while you have 4
+    hearts or less) and burns never taking the last heart stay.
+  - also in v0.7.18: **Co-op mode** (setting, off by default) for 2-player co-op with Squadala
     (github.com/daurosk/oot-remake-multiplayer, v0.14.2 on Longshot 4.1.0). Tested: the mod and Nemesis load in both
     games of a local co-op session. Squadala shares story flags, not enemies, so co-op mode skips what the mod makes mid-play
     (no Shadow Link meetings; item users fire a burst, not a bomb). Enemies the mod places in maps (extras, Gerudo
@@ -236,7 +239,7 @@ python tools/ui_textures.py <your dump>/romfs     # run it in the installed mod'
       counter, dodge, strafe, kiting away, read from how the distance to the nearest enemy changes) as two vectors.
       A defensive player gets faster enemies, a one-trick player harder hits (live speed capped at x1.6, hits at
       4 hearts). Seen in the log every 10 s.
-    - **Harder dungeons** (on by default): enemies hit 1.5x inside dungeons, at most 3 hearts a hit; seen: Forest
+    - **Harder dungeons** (on by default): enemies hit 1.5x inside dungeons, at most 6 hearts a hit (3 before 0.7.18); seen: Forest
       Temple Stalfos 4 to 6 and 8 to 12. Temple extras are the smart copies.
     - **Bars**: your level (bottom left), Rhasgar's level (bottom right), a health bar over each enemy you fight.
     - **Shadow Link** (the game's Dark Link): at the Temple of Time (Market) once you hold the three stones, when you

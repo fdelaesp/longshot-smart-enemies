@@ -200,7 +200,7 @@ id = "hard_dungeons"
 type = "toggle"
 label = "Harder dungeons"
 default = true
-help = "Inside dungeons and temples, enemies hit 1.5x harder (3 hearts a hit at most, on top of the skill tier) and the smart ones and Stalfos, Gibdo, Dodongos and white Wolfos move 15% faster."
+help = "Inside dungeons and temples, enemies hit 1.5x harder (6 hearts a hit at most, on top of the skill tier) and the smart ones and Stalfos, Gibdo, Dodongos and white Wolfos move 15% faster."
 
 [[settings]]
 id = "scaling"
