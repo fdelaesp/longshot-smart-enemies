@@ -57,7 +57,7 @@ let frame = 0;
 // Journal (journal.ts): the enemies whose hits must stay under NORMAL_MAX, and the stuck check's memory.
 const OURS = new Set<string>([...KINDS.map((k) => k.actor as string), ...DUNGEON_FOES, "Enemy_MiddleBoss_DarkLink", "Enemy_MiddleBoss_GerudoThief"]);
 const seenStuck: Seen = new Map();
-let lastHurt = -1e9, lastLife = -1;
+let lastHurt = -1e9, lastLife = -1, lastHitLife = -1;
 let pendingWhiff = -1;        // frame of an attack press not yet judged
 let hitSince = false;
 const pressedAt: Record<string, number> = { a: -1e9, b: -1e9, x: -1e9, y: -1e9 };
@@ -120,7 +120,7 @@ const journalFrame = (): void => {
       jGlitch("stuck", { type: e.type, file: e.file, bhv: String(e.behaviour), map: game.state().map });
   }
   // only the drop to 0 (checked once a second, so a hit up to 1.5 s before counts): not the game over that follows
-  if (p.life === 0 && lastLife > 0 && frame - lastHurt > 90) jGlitch("life-0-no-hit", { map: game.state().map, from: lastLife });
+  if (p.life === 0 && lastLife > 0 && frame - lastHurt > 90 && lastHitLife !== 0) jGlitch("life-0-no-hit", { map: game.state().map, from: lastLife });
   lastLife = p.life ?? -1;
 };
 
@@ -356,7 +356,7 @@ guard("start", () => {
   actors.damaged.on((e) => guard("damaged", () => {
     if (e.type === "Player" && miniOn() && e.amount > 0) { onLinkHurt(e.sourceType, e.sourceKey, frame); fxHurt(e.sourceType, frame); }
     if (e.type === "Player" && e.amount > 0) {   // journal: every hit on Link, and one over our caps is a glitch
-      lastHurt = frame;
+      lastHurt = frame; lastHitLife = e.life ?? -1;   // (the state can still show the old life 1.5 s after a killing hit: DMT falling rock)
       const hit = { by: e.sourceType, kind: e.sourceKind, amount: e.amount, life: e.life, type: e.damageType };
       jEvent(`hit ${e.sourceType}`, hit);
       if (e.sourceKind === "other" && (e.amount > CEILING || (OURS.has(String(e.sourceType)) && e.amount > NORMAL_MAX))) jGlitch("over-cap", hit);
