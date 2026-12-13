@@ -3,6 +3,13 @@
 A companion mod, versioned here and shipped as a release asset (`nemesis-<version>.lsmod`). Work on it in
 `ai-mod/nemesis` (which has its own `types/`) and copy src/, test/ and mod.toml here before a release.
 
+- 0.8.0: encounters. The first time Link reaches a place (counted apart as a child and as an adult: dungeons and
+  their entrances too) an unlocked nemesis always comes, cooldown or not. Other times, on entering a different
+  place, each unlocked nemesis rolls its own chance (settings: Bone Brothers 40 %, Rhasgar 25 %, Gorrak 25 %), at
+  most once every 90 s, never in a boss room. Story gates stay: before the Forest Medallion nothing comes. A save from
+  before 0.8.0 starts counting at its next place, which counts as seen (no flood of first visits). Vessa still only
+  at the Spirit Temple, and still joins the team fights unmet if Link never met her there (no intro elsewhere).
+  A solo intro marks its nemesis met when it appears, so the next place moves on to the next one or the team fight.
 - 0.7.1: Vessa never gets a solo intro away from the Spirit Temple: never met there, she joins the team fight directly.
 - 0.7.0: a story, and a team. The Bone Brothers (two Stalfos) unlock with the Forest Medallion; Rhasgar and Gorrak
   with three temple medallions (Forest, Fire, Water; the Light Medallion does not count). Before its unlock a

@@ -1,7 +1,7 @@
 #:schema https://longshot.magicbean.dev/schemas/mod.schema.json
 id = "fdelaesp/nemesis"
 name = "Smart Enemies: Nemesis"
-version = "0.7.1"
+version = "0.8.0"
 api = "0.1"
 runtime = "js"
 entry = "src/main.ts"
@@ -21,14 +21,47 @@ id = "on"
 type = "toggle"
 label = "Nemeses hunt me"
 default = true
-help = "A nemesis shows up near you (see Every new place). In Squadala co-op, turn this off for player 2."
+help = "A nemesis shows up near you (see Nemesis encounters). In Squadala co-op, turn this off for player 2."
 
 [[settings]]
 id = "every"
 type = "toggle"
-label = "Every new place"
+label = "Nemesis encounters"
 default = true
-help = "Unlocked nemeses come each time you enter a different place (not a reload of the same one), at most once every 90 s, never in a boss room. The Bone Brothers unlock with the Forest Medallion, Rhasgar and Gorrak with three temple medallions. Off: only Rhasgar (once unlocked), in the open field, every few places and kills, on a chance."
+help = "The first time you reach a place (as a child, and again as an adult) an unlocked nemesis always comes; other times each one rolls its chance (below) when you enter a different place, at most once every 90 s, never in a boss room. The Bone Brothers unlock with the Forest Medallion, Rhasgar and Gorrak with three temple medallions. Off: only Rhasgar (once unlocked), in the open field, every few places and kills, on a chance."
+
+[[settings]]
+id = "chanceBones"
+type = "slider"
+label = "Bone Brothers chance"
+default = 40
+min = 0
+max = 100
+step = 5
+unit = "%"
+help = "The chance Bone Brothers comes when you enter a place you have seen before (once unlocked)."
+
+[[settings]]
+id = "chanceRhasgar"
+type = "slider"
+label = "Rhasgar chance"
+default = 25
+min = 0
+max = 100
+step = 5
+unit = "%"
+help = "The chance Rhasgar comes when you enter a place you have seen before (once unlocked)."
+
+[[settings]]
+id = "chanceGorrak"
+type = "slider"
+label = "Gorrak chance"
+default = 25
+min = 0
+max = 100
+step = 5
+unit = "%"
+help = "The chance Gorrak comes when you enter a place you have seen before (once unlocked)."
 
 [[settings]]
 id = "force"

@@ -1,6 +1,6 @@
 // Nemesis tests: `Longshot.exe mod test` runs them headless over a fake game.
 import type { Tests } from "longshot/testing";
-import { KINDS, MAX_ACTORS, TEMPLE_MEDALS, actorsFor, freshNemesis, fromStored, fromStoredPack, fromStoredStory, isField, loss, pickKind, shouldAppear, gain, reward, roamingTeam, stake, storyMeeting, storyWon, take, toughness, unlocked, win } from "../src/logic.ts";
+import { KINDS, MAX_ACTORS, TEMPLE_MEDALS, actorsFor, freshNemesis, fromStored, fromStoredPack, fromStoredStory, isField, loss, pickKind, shouldAppear, gain, reward, roamingTeam, stake, onEnter, CHANCE, storyMeeting, storyWon, take, toughness, unlocked, win } from "../src/logic.ts";
 
 export default {
   "0.7.0: unlocks by medallion, Vessa only in her two meetings, the boss after six, the gang in the castle": (_g, assert) => {
@@ -24,6 +24,25 @@ export default {
     assert.equal(storyMeeting("SpiritTemple", true, p3, { ...s0, vessa: 1 }), null, "not before the Iron Knuckle");
     assert.equal(storyMeeting("SpiritTemple", true, p3, { ...s0, vessa: 1, knuckle: true })?.id, "vessa2");
     const met = { ...s0, met: KINDS.map((k) => k.id) };
+    // 0.8: intro, then the team: an intro marks its kind met (main.ts spawnAll), so the next entry moves on
+    const sI = { ...s0, met: ["Rhasgar", "Gorrak"] };
+    assert.equal(storyMeeting("Graveyard_Adult", true, p6, sI)?.id, "intro");
+    const sI2 = storyWon({ ...sI, met: [...sI.met, "Bones"] }, "intro");
+    assert.equal(storyMeeting("Kakariko_Adult", true, p6, sI2)?.id, "boss", "after the intro, the team fight");
+    // 0.8: random and first-visit encounters
+    const r0 = { Bones: 0, Rhasgar: 0, Gorrak: 0 }, r1 = { Bones: 0.99, Rhasgar: 0.99, Gorrak: 0.99 };
+    const old = onEnter(s0, "Kakariko_Child", false, p3, CHANCE, r1, true);
+    assert.ok(!old.first && old.kinds.length === 0 && old.story.tracking && old.story.child.includes("Kakariko_Child"), "an old save: tracking starts, no first-visit flood");
+    const fv = onEnter(old.story, "HyruleField_Child", false, p3, CHANCE, r1, false);
+    assert.ok(fv.first && fv.kinds.length === 3, "a first visit brings one, cooldown or not");
+    assert.ok(onEnter(fv.story, "HyruleField_Adult", true, p3, CHANCE, r1, false).first, "adult counts again");
+    assert.equal(onEnter(fv.story, "HyruleField_Child", false, p3, CHANCE, r1, true).kinds.length, 0, "seen: a high roll, none");
+    assert.deepEqual(onEnter(fv.story, "HyruleField_Child", false, p1, CHANCE, { ...r1, Bones: 0.3 }, true).kinds, ["Bones"], "each its own chance; locked ones never");
+    assert.equal(onEnter(fv.story, "HyruleField_Child", false, p3, CHANCE, r0, false).kinds.length, 0, "seen and not cooled: none");
+    assert.equal(onEnter(fv.story, "ShadowTemple_Boss", true, p3, CHANCE, r0, true).kinds.length, 0, "never in a boss room");
+    assert.equal(onEnter(fv.story, "Graveyard_Adult", true, p0, CHANCE, r0, true).kinds.length, 0, "no medallion: nothing unlocked");
+    assert.ok(!onEnter(s0, "X", true, p6, CHANCE, r0, true).kinds.includes("Vessa"), "Vessa never roams");
+    assert.equal(fromStoredStory(JSON.parse(JSON.stringify(fv.story))).child.length, 2, "maps saved");
     const noVessa = storyMeeting("Graveyard_Adult", true, p6, { ...s0, met: ["Rhasgar", "Gorrak", "Bones"] });
     assert.ok(noVessa?.id === "boss" && noVessa.kinds.some((k) => k.id === "Vessa"), "Vessa never met: no intro away from the Spirit Temple, she joins the team");
     assert.equal(storyMeeting("Graveyard_Adult", true, p6, { ...s0, met: ["Rhasgar", "Gorrak"] })?.kinds[0].id, "Bones", "a roaming one not met comes alone first");

@@ -23,7 +23,7 @@ import log from "longshot/log";
 import type { Rule } from "longshot";
 import {
   COOLDOWN_S, type Kind, KINDS, LINES, type Meeting, type Pack, type Progress, type Story, TEAM_LINE, TEMPLE_MEDALS, actorsFor,
-  allSix, fromStoredPack, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
+  CHANCE, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
   storyMeeting, storyWon, take, toughness, unlocked, win,
 } from "./logic.ts";
 
@@ -46,7 +46,7 @@ let lastEntered = "";              // a reload of the same map (void-out, warp) 
 let awaySince = -1;
 let missing = 0;
 let corpses: { key: string; at: number }[] = [];
-let want: { meeting: Meeting | null; kinds: Kind[] } | null = null;   // what to spawn once a place is found
+let want: { meeting: Meeting | null; kinds: Kind[]; allow?: string[] } | null = null;   // what to spawn once a place is found
 let place: { x: number; y: number; z: number } | null = null;
 let spawnAt = -1;
 let live: Rule[] = [];
@@ -58,6 +58,9 @@ let lastRupees = -1;               // the wallet a second ago: a rise pays the d
 function KINDS0(): Kind { return kind("Rhasgar"); }
 const opt = (id: "on" | "force" | "every" | "story"): boolean => {   // a toggle may come as true or 1 (LONGSHOT_SET)
   try { const v: unknown = settings.get(id); return v === true || v === 1 || v === "1"; } catch { return false; }
+};
+const pct = (id: "Bones" | "Rhasgar" | "Gorrak"): number => {   // a chance slider, 0..100 %
+  try { const v = Number(settings.get(`chance${id}` as const)); return Number.isFinite(v) ? Math.min(1, Math.max(0, v / 100)) : CHANCE[id]; } catch { return CHANCE[id] ?? 0; }
 };
 const held = (item: string): boolean => { try { return (items.held(item) ?? 0) > 0; } catch { return false; } };
 const progress = (): Progress => opt("force")
@@ -172,16 +175,22 @@ const entered = (next: string): void => {
   const adult = game.state().age === "adult";
   const m = opt("story") ? storyMeeting(next, adult, p, story) : null;
   if (m && (m.id === "gang" || newPlace)) { want = { meeting: m, kinds: m.kinds }; spawnAt = frame + 600; log.info(`nemesis: ${next}: story meeting ${m.id}`); return; }
-  let go: boolean;
-  if (opt("every")) go = opt("force") || (newPlace && frame - lastAt >= COOLDOWN_S * 60);   // which kind: at the spawn
-  else {
+  let go: boolean, allow: string[] | undefined, why = "";
+  if (opt("every") && opt("force")) go = true;
+  else if (opt("every")) {   // 0.8: a first visit at this age brings one; else each kind rolls its own chance
+    const rolls = Object.fromEntries(KINDS.map((k) => [k.id, Math.random()]));
+    const e = onEnter(story, next, adult, p, { Bones: pct("Bones"), Rhasgar: pct("Rhasgar"), Gorrak: pct("Gorrak") }, rolls,
+      newPlace && frame - lastAt >= COOLDOWN_S * 60);
+    story = e.story; save();
+    allow = e.kinds; go = allow.length > 0; why = e.first ? ", first visit" : "";
+  } else {
     if (!isField(next) || !unlocked(kind("Rhasgar"), p)) return;
     const r0 = pack.Rhasgar;
     pack = { ...pack, Rhasgar: { ...r0, mapsSince: r0.mapsSince + 1 } };
     go = shouldAppear(pack.Rhasgar, next, Math.random(), opt("force"));
   }
-  log.info(`nemesis: ${next}: ${go ? "one may come" : "not now"} (temple medallions ${p.temples.length}, ${Math.round((frame - lastAt) / 60)} s since the last)`);
-  if (go) { want = { meeting: null, kinds: opt("force") ? KINDS : [] }; spawnAt = frame + 600; }   // the test toggle: the whole gang   // 10 s in: an arrival event can hold play
+  log.info(`nemesis: ${next}: ${go ? "one may come" : "not now"} (temple medallions ${p.temples.length}, ${Math.round((frame - lastAt) / 60)} s since the last${why}${allow ? `, rolled ${allow.join("/") || "none"}` : ""})`);
+  if (go) { want = { meeting: null, kinds: opt("force") ? KINDS : [], allow }; spawnAt = frame + 600; }   // the test toggle: the whole gang   // 10 s in: an arrival event can hold play
 };
 
 const won = (): void => {   // every member down
@@ -252,7 +261,7 @@ update.on((f) => {
     if (!w.meeting && !kinds.length) {   // a roaming one: which kind, now that the map's own enemies are out
       const p = progress();
       const t = roamingTeam(story, p, Math.random(), Math.random());
-      const k = pickKind(pack, map, p, has, Math.random());
+      const k = pickKind(pack, map, p, has, Math.random(), w.allow);
       kinds = t && !t.some((x) => has(x.base) || pack[x.id].lost.includes(map)) ? t : k ? [k] : [];
       if (!kinds.length) { log.info(`nemesis: ${map}: none fits (locked, a boss room, all won here, or their enemies live here)`); return; }
     }

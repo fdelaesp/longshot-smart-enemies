@@ -15,6 +15,8 @@ export const freshNemesis = (): Nemesis => ({ level: 0, mapsSince: 0, killsSince
 
 const strings = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && /^\w{1,64}$/.test(x)).slice(0, 64) : [];
+const maps = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && /^\w{1,64}$/.test(x)).slice(0, 256) : [];
 const int = (v: unknown, max: number): number =>
   typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(0, Math.floor(v))) : 0;
 
@@ -90,11 +92,15 @@ export const fromStoredPack = (v: unknown, old: unknown): Pack => {
 
 /** Where the story stands: Vessa's meetings beaten (0, 1, 2), the Iron Knuckle seen beaten, the boss fight and the
  *  castle gang beaten. */
-export type Story = { vessa: number; knuckle: boolean; boss: boolean; gang: boolean; met: string[]; debt: number };
+export type Story = { vessa: number; knuckle: boolean; boss: boolean; gang: boolean; met: string[]; debt: number;
+  /** 0.8: maps seen as a child and as an adult (a first visit brings one), and whether tracking has begun (a save
+   *  from before starts it at its next map, which counts as seen: no flood of "first" visits). */
+  child: string[]; adult: string[]; tracking: boolean };
 export const fromStoredStory = (v: unknown): Story => {
   const o = v && typeof v === "object" ? v as Record<string, unknown> : {};
   return { vessa: int(o.vessa, 2), knuckle: o.knuckle === true, boss: o.boss === true, gang: o.gang === true,
-    met: strings(o.met).filter((id) => KINDS.some((k) => k.id === id)), debt: int(o.debt, 99999) };
+    met: strings(o.met).filter((id) => KINDS.some((k) => k.id === id)), debt: int(o.debt, 99999),
+    child: maps(o.child), adult: maps(o.adult), tracking: o.tracking === true };
 };
 
 /** What Link has: the temple medallions held (Forest, Fire, Water, Shadow, Spirit), the Light one, the Requiem. */
@@ -111,9 +117,9 @@ export const COOLDOWN_S = 90;
 
 /** A roaming pick on a map change: an unlocked kind that has not beaten Link here and whose base enemy the map
  *  does not already have (its damage rules match by type, so they would buff the map's own too). `roll` 0..1. */
-export const pickKind = (pack: Pack, map: string, p: Progress, has: (base: string) => boolean, roll: number): Kind | null => {
+export const pickKind = (pack: Pack, map: string, p: Progress, has: (base: string) => boolean, roll: number, allow?: string[]): Kind | null => {
   if (quiet(map)) return null;
-  const ok = KINDS.filter((k) => k.roams && unlocked(k, p) && !pack[k.id].lost.includes(map) && !has(k.base));
+  const ok = KINDS.filter((k) => k.roams && unlocked(k, p) && !pack[k.id].lost.includes(map) && !has(k.base) && (!allow || allow.includes(k.id)));
   return ok.length ? ok[Math.min(ok.length - 1, Math.floor(roll * ok.length))] : null;
 };
 
@@ -176,3 +182,21 @@ export const LINES: Record<string, { first: string; again: string }> = {
 };
 export const TEAM_LINE = "\"Together, then!\" The nemeses have joined forces.";
 
+// --- 0.8.0: random encounters and first visits ---
+/** Each roaming kind's chance (0..1) to come when Link enters a place: the settings' defaults. */
+export const CHANCE: Record<string, number> = { Bones: 0.4, Rhasgar: 0.25, Gorrak: 0.25 };
+
+/** On entering `map`: which kinds may come. A first visit at this age (once tracking has begun) brings one for sure
+ *  (any unlocked roaming kind, no cooldown); else each unlocked roaming kind rolls its own chance, and only after
+ *  the 90 s cooldown. `rolls[id]` 0..1. Also returns the story with the map marked seen (tracking begun). */
+export const onEnter = (s: Story, map: string, adult: boolean, p: Progress, chance: Record<string, number>,
+  rolls: Record<string, number>, cooled: boolean): { story: Story; first: boolean; kinds: string[] } => {
+  const seen = adult ? s.adult : s.child;
+  const first = s.tracking && !seen.includes(map);
+  const story = { ...s, tracking: true, ...(seen.includes(map) ? {} : adult ? { adult: [...s.adult, map] } : { child: [...s.child, map] }) };
+  if (quiet(map)) return { story, first, kinds: [] };
+  const open = KINDS.filter((k) => k.roams && unlocked(k, p));
+  if (first) return { story, first, kinds: open.map((k) => k.id) };
+  if (!cooled) return { story, first, kinds: [] };
+  return { story, first, kinds: open.filter((k) => (rolls[k.id] ?? 1) < (chance[k.id] ?? 0)).map((k) => k.id) };
+};
