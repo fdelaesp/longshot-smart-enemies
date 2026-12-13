@@ -18,9 +18,9 @@ try {
 } catch (e) {
   log.warn(`nemesis: content: Rhasgar not made: ${e instanceof Error ? e.message : String(e)}`);
 }
-// 0.6.0: Gorrak (a club Moblin) and Vessa (a Gerudo thief): plain copies, the game's own trees (only their names and
+// 0.6.0: Gorrak (a club Moblin) and Vessa (a Gerudo thief), 0.7.0: Bones (a Stalfos, spawned two at a time): plain copies, the game's own trees (only their names and
 // their damage rules are theirs), so nothing in them is untested.
-for (const [id, from] of [["Gorrak", "Enemy_Moblin_Club"], ["Vessa", "Enemy_MiddleBoss_GerudoThief"]]) {
+for (const [id, from] of [["Gorrak", "Enemy_Moblin_Club"], ["Vessa", "Enemy_MiddleBoss_GerudoThief"], ["Bones", "Enemy_Stalfos"]]) {
   try { log.info(`nemesis: content: ${content.actor({ id, from })}`); }
   catch (e) { log.warn(`nemesis: content: ${id} not made: ${e instanceof Error ? e.message : String(e)}`); }
 }

@@ -1,22 +1,46 @@
 // Nemesis tests: `Longshot.exe mod test` runs them headless over a fake game.
 import type { Tests } from "longshot/testing";
-import { KINDS, freshNemesis, fromStored, fromStoredPack, isField, loss, pickKind, quiet, shouldAppear, toughness, win } from "../src/logic.ts";
+import { KINDS, MAX_ACTORS, TEMPLE_MEDALS, actorsFor, freshNemesis, fromStored, fromStoredPack, fromStoredStory, isField, loss, pickKind, shouldAppear, gain, reward, roamingTeam, stake, storyMeeting, storyWon, take, toughness, unlocked, win } from "../src/logic.ts";
 
 export default {
-  "0.6.0: three kinds, an old save is Rhasgar's, every new place picks one that fits": (_g, assert) => {
+  "0.7.0: unlocks by medallion, Vessa only in her two meetings, the boss after six, the gang in the castle": (_g, assert) => {
     const pack = fromStoredPack(undefined, { level: 4, mapsSince: 0, killsSince: 0, paid: [], lost: [] });
-    assert.equal(Object.keys(pack).length, 3);
-    assert.equal(pack.Rhasgar.level, 4, "the old record is Rhasgar's");
-    assert.equal(pack.Gorrak.level, 0);
+    assert.equal(Object.keys(pack).length, 4);
+    assert.equal(pack.Rhasgar.level, 4, "an old save's record is Rhasgar's");
     const none = () => false;
-    assert.equal(pickKind(pack, "DodongoCavernBoss", none, 0), null, "never in a boss room");
-    assert.ok(quiet("Dungeon_Boss_Ganon") && !quiet("HyruleField_Child"));
-    assert.ok(["Rhasgar", "Gorrak"].includes(pickKind(pack, "KokiriForest_Child", none, 0.99)?.id ?? ""), "no thief outside the Gerudo lands");
-    assert.equal(pickKind(pack, "GerudoValley", none, 0.99)?.id, "Vessa", "the thief at home");
-    assert.equal(pickKind(pack, "DodongoCavern", (b) => b === "Enemy_Lizalfos", 0)?.id, "Gorrak", "not a Lizalfos where Lizalfos live");
-    const lost = { ...pack, Rhasgar: { ...pack.Rhasgar, lost: ["X"] }, Gorrak: { ...pack.Gorrak, lost: ["X"] } };
-    assert.equal(pickKind(lost, "X", none, 0), null, "none returns where it won");
-    assert.ok(KINDS.every((k) => k.taken > 0 && k.dealt > 0));
+    const p0 = { temples: [], light: true, requiem: false };
+    const p1 = { ...p0, temples: ["Forest"] };
+    const p3 = { ...p0, temples: ["Forest", "Fire", "Water"] };
+    const p6 = { ...p0, temples: TEMPLE_MEDALS };
+    assert.equal(pickKind(pack, "HyruleField_Adult", p0, none, 0), null, "nothing before the Forest Medallion");
+    assert.equal(pickKind(pack, "HyruleField_Adult", p1, none, 0.99)?.id, "Bones", "the Bone Brothers first");
+    assert.ok(["Rhasgar", "Gorrak", "Bones"].includes(pickKind(pack, "HyruleField_Adult", p3, none, 0.5)?.id ?? ""));
+    assert.ok(KINDS.every((k) => k.id !== "Vessa" || !unlocked(k, p6)), "Vessa never roams");
+    assert.equal(pickKind(pack, "DodongoCavernBoss", p3, none, 0), null, "never in a boss room");
+    assert.equal(pickKind(pack, "Field", { ...p0, temples: ["Forest"] }, (b) => b === "Enemy_Stalfos", 0), null, "not a Stalfos where Stalfos live");
+    const s0 = fromStoredStory(null);
+    assert.equal(storyMeeting("DesertColossus_Child", false, { ...p3, requiem: true }, s0)?.id, "vessa1");
+    assert.equal(storyMeeting("DesertColossus_Child", false, p3, s0), null, "not before the Requiem");
+    assert.equal(storyMeeting("SpiritTemple", true, p3, { ...s0, vessa: 1 }), null, "not before the Iron Knuckle");
+    assert.equal(storyMeeting("SpiritTemple", true, p3, { ...s0, vessa: 1, knuckle: true })?.id, "vessa2");
+    const met = { ...s0, met: KINDS.map((k) => k.id) };
+    assert.equal(storyMeeting("Graveyard_Adult", true, p6, { ...s0, vessa: 2, met: ["Rhasgar", "Gorrak", "Bones"] })?.kinds[0].id, "Vessa", "not met alone yet: she comes alone first");
+    assert.equal(storyMeeting("Graveyard_Adult", true, p6, { ...met, vessa: 2 })?.id, "boss", "all six and all met: the team, the first place after");
+    assert.equal(storyMeeting("GanonCastle", true, p6, met), null, "Dark Link's place");
+    assert.equal(storyMeeting("InsideGanonCastle", true, p6, { ...met, boss: true })?.id, "gang");
+    assert.equal(roamingTeam(s0, p3, 0, 0), null, "no roaming team before all are met");
+    assert.equal(roamingTeam(met, p3, 0, 0)?.length, 2, "a pair once all are met");
+    assert.equal(roamingTeam(met, p3, 0.9, 0), null, "on a 25% roll");
+    assert.equal(storyMeeting("InsideGanonCastle", true, p6, { ...s0, boss: true, gang: true }), null, "beaten: gone");
+    assert.equal(storyWon(storyWon(s0, "vessa1"), "vessa2").vessa, 2);
+    const gang = actorsFor(KINDS);
+    assert.equal(gang.length, MAX_ACTORS, "capped");
+    assert.equal(gang.filter((x) => x === "Bones").length, 2, "two Stalfos");
+    assert.ok(reward(0, 1) === 50 && reward(10, 1) === 100 && reward(0, 4) >= 200, "rewards: 50-100 alone, 200+ a team");
+    assert.deepEqual(take(30, 0, 70), { rupees: 0, debt: 40 }, "what the wallet cannot pay is debt");
+    assert.deepEqual(gain(0, 40, 100, 99), { rupees: 60, debt: 0 }, "a gain pays the debt first");
+    assert.deepEqual(gain(90, 0, 100, 99), { rupees: 99, debt: 0 }, "held to the wallet");
+    assert.ok(stake(0, 1) === 40 && stake(3, 4) === 150);
   },
 
   "he only comes to open fields, after 3 maps and 5 kills, on a 35% roll; never where he won": (_g, assert) => {
@@ -66,6 +90,6 @@ export default {
   "starts cleanly": async (game, assert) => {
     if (!game.isReal) game.enterMap("test-field").setPlayer({ life: 12, maxLife: 12 });
     await game.frames(30);
-    assert.ok(game.logs.some((l) => l.text === "nemesis: on"), JSON.stringify(game.logs.slice(0, 5)));
+    assert.ok(game.logs.some((l) => l.text.startsWith("nemesis: on")), JSON.stringify(game.logs.slice(0, 5)));
   },
 } satisfies Tests;

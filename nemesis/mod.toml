@@ -1,16 +1,16 @@
 #:schema https://longshot.magicbean.dev/schemas/mod.schema.json
 id = "fdelaesp/nemesis"
 name = "Smart Enemies: Nemesis"
-version = "0.6.0"
+version = "0.7.0"
 api = "0.1"
 runtime = "js"
 entry = "src/main.ts"
 content = "src/content.ts"
-description = "Nemeses that hunt you: Rhasgar the Scaled (a Lizalfos), Gorrak the Club (a club Moblin) and Vessa the Blade (a Gerudo thief). Each grows stronger each time you beat it and weaker each time it beats you. The first win in each place pays rupees and heals you."
+description = "Nemeses with a story: the Bone Brothers (two Stalfos) after the Forest Medallion, Rhasgar the Scaled (a Lizalfos) and Gorrak the Club (a club Moblin) after three, Vessa, Ganon's Blade (a Gerudo thief) at the Spirit Temple, all of them after the sixth medallion and once more in Ganon's Castle. Each grows stronger each time you beat it and weaker each time it beats you."
 license = "MIT"
 # Spawning is not available in a Longshot co-op room yet: the host plays it alone. With Squadala, run it in one game only.
 multiplayer = "host"
-permissions = ["state.read", "state.write", "actors.read", "actors.spawn", "storage", "content.add", "ui.hud"]
+permissions = ["state.read", "state.write", "actors.read", "actors.spawn", "storage", "content.add", "ui.hud", "items.read"]
 requires = ["actors.spawn", "actors.damaged", "world.ray", "player.set", "rules.damageTaken", "rules.damageDealt", "content.actor", "content.tree"]
 
 [game]
@@ -28,11 +28,18 @@ id = "every"
 type = "toggle"
 label = "Every new place"
 default = true
-help = "One comes each time you enter a different place (not a reload of the same one), at most once every 90 s, never in a boss room; which one fits the place (the thief stays in the Gerudo lands). Off: only Rhasgar, in the open field, every few places and kills, on a chance."
+help = "Unlocked nemeses come each time you enter a different place (not a reload of the same one), at most once every 90 s, never in a boss room. The Bone Brothers unlock with the Forest Medallion, Rhasgar and Gorrak with three temple medallions. Off: only Rhasgar (once unlocked), in the open field, every few places and kills, on a chance."
 
 [[settings]]
 id = "force"
 type = "toggle"
 label = "Always (test)"
 default = false
-help = "One shows up in every place you enter, with no chance roll or cooldown, and comes back 20 s after each win. For trying them out."
+help = "All four nemeses together (5 actors) in every place you enter, with no unlock, chance roll or cooldown, and again 20 s after each win. For trying them out."
+
+[[settings]]
+id = "story"
+type = "toggle"
+label = "Story fights"
+default = true
+help = "Vessa, Ganon's Blade, at the Spirit Temple (as a child once you know the Requiem of Spirit, again as an adult after the Iron Knuckle), all the nemeses at once in the first place after your sixth medallion, and again inside Ganon's Castle each time you enter until you beat them."

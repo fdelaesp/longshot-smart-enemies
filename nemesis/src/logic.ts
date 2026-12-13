@@ -58,17 +58,28 @@ export const win = (n: Nemesis, map: string, rupees: number, wallet: number):
 export const loss = (n: Nemesis, map: string): Nemesis =>
   ({ ...n, level: Math.max(0, n.level - 1), mapsSince: 0, killsSince: 0, lost: n.lost.includes(map) ? n.lost : [...n.lost, map] });
 
-// --- 0.6.0: three nemeses, and "every new place" ---
+// --- 0.7.0: the story (the user's design) ---
+// The Bone Brothers (two Stalfos, one nemesis) after the Forest Medallion; Rhasgar and Gorrak after three temple
+// medallions (Forest, Fire, Water: the Light Medallion, given before them, does not count). Before its unlock a
+// nemesis never comes. Unlocked ones roam: "every new place", 90 s apart. Vessa, a Gerudo loyal to Ganon and the
+// hardest, never roams: she waits at the Spirit Temple's entrance (Desert Colossus, child, once Link knows the
+// Requiem of Spirit) and again inside as an adult, after the Iron Knuckle (Nabooru) fight. With all six medallions,
+// one boss fight: all of them at once, in the first place Link enters after the sixth. Dark Link stays Smart
+// Enemies' (its castle meeting, the last fight before Ganon's Castle). Inside Ganon's Castle the whole gang comes
+// once more, each time Link enters, until it is beaten (a mod cannot hold the barrier: see README).
 
-/** The nemeses: each a copy of an enemy seen spawning and fighting in test runs (Lizalfos 18 runs, Gerudo thief 11,
- *  club Moblin 4), with its own name, level and feel. `taken`/`dealt` multiply toughness(level). `maps`: where it
- *  may come (empty: anywhere); the thief stays in the Gerudo lands, where her grab-and-jail belongs. */
-export type Kind = { id: string; name: string; base: string; taken: number; dealt: number; maps: string[] };
+/** Each a copy of an enemy seen spawning and fighting in test runs (Lizalfos 18 runs, Gerudo thief 11, club Moblin
+ *  4, Stalfos 1). `count`: actors per appearance. `taken`/`dealt` multiply toughness(level). */
+export type Kind = { id: string; name: string; base: string; count: number; taken: number; dealt: number; roams: boolean };
 export const KINDS: Kind[] = [
-  { id: "Rhasgar", name: "Rhasgar the Scaled", base: "Enemy_Lizalfos", taken: 1, dealt: 1, maps: [] },
-  { id: "Gorrak", name: "Gorrak the Club", base: "Enemy_Moblin_Club", taken: 0.8, dealt: 1.25, maps: [] },   // slow, takes and deals more
-  { id: "Vessa", name: "Vessa the Blade", base: "Enemy_MiddleBoss_GerudoThief", taken: 1.2, dealt: 1.1, maps: ["Gerudo", "Desert", "HauntedWasteland", "HountedWasteland"] },
+  { id: "Rhasgar", name: "Rhasgar the Scaled", base: "Enemy_Lizalfos", count: 1, taken: 1, dealt: 1, roams: true },
+  { id: "Gorrak", name: "Gorrak the Club", base: "Enemy_Moblin_Club", count: 1, taken: 0.8, dealt: 1.25, roams: true },
+  { id: "Bones", name: "the Bone Brothers", base: "Enemy_Stalfos", count: 2, taken: 1, dealt: 1, roams: true },
+  { id: "Vessa", name: "Vessa, Ganon's Blade", base: "Enemy_MiddleBoss_GerudoThief", count: 1, taken: 0.7, dealt: 1.5, roams: false },
 ];
+export const kind = (id: string): Kind => KINDS.find((k) => k.id === id) ?? KINDS[0];
+/** Actors spawned at once, at most (a whole gang is 5). */
+export const MAX_ACTORS = 5;
 
 /** All nemeses' records, by kind id. An older save's single record is Rhasgar's. */
 export type Pack = Record<string, Nemesis>;
@@ -77,18 +88,90 @@ export const fromStoredPack = (v: unknown, old: unknown): Pack => {
   return Object.fromEntries(KINDS.map((k) => [k.id, fromStored(o[k.id] ?? (k.id === "Rhasgar" ? old : null))]));
 };
 
-/** Maps a nemesis never comes to: boss rooms (their fight is the game's). */
+/** Where the story stands: Vessa's meetings beaten (0, 1, 2), the Iron Knuckle seen beaten, the boss fight and the
+ *  castle gang beaten. */
+export type Story = { vessa: number; knuckle: boolean; boss: boolean; gang: boolean; met: string[]; debt: number };
+export const fromStoredStory = (v: unknown): Story => {
+  const o = v && typeof v === "object" ? v as Record<string, unknown> : {};
+  return { vessa: int(o.vessa, 2), knuckle: o.knuckle === true, boss: o.boss === true, gang: o.gang === true,
+    met: strings(o.met).filter((id) => KINDS.some((k) => k.id === id)), debt: int(o.debt, 99999) };
+};
+
+/** What Link has: the temple medallions held (Forest, Fire, Water, Shadow, Spirit), the Light one, the Requiem. */
+export type Progress = { temples: string[]; light: boolean; requiem: boolean };
+export const TEMPLE_MEDALS = ["Forest", "Fire", "Water", "Shadow", "Spirit"];
+export const allSix = (p: Progress): boolean => p.light && p.temples.length === 5;
+export const unlocked = (k: Kind, p: Progress): boolean =>
+  k.id === "Bones" ? p.temples.includes("Forest") : k.id === "Vessa" ? false : p.temples.length >= 3;
+
+/** Maps a nemesis never roams into: boss rooms (their fight is the game's). */
 export const quiet = (map: string): boolean => /Boss/i.test(map);
-/** Seconds between appearances: a doorway hop back and forth does not chain them. */
+/** Seconds between roaming appearances: a doorway hop back and forth does not chain them. */
 export const COOLDOWN_S = 90;
 
-/** "Every new place": a nemesis comes on every map change (a new map name, not a reload of the same one) once the
- *  cooldown has passed, unless it is a boss room. Which one: a kind allowed here, that has not beaten Link here, and
- *  whose base enemy the map does not already have (its damage rules match by type, so they would buff the map's own
- *  too); `has(base)` answers that. `roll` 0..1 picks among the rest. */
-export const pickKind = (pack: Pack, map: string, has: (base: string) => boolean, roll: number): Kind | null => {
+/** A roaming pick on a map change: an unlocked kind that has not beaten Link here and whose base enemy the map
+ *  does not already have (its damage rules match by type, so they would buff the map's own too). `roll` 0..1. */
+export const pickKind = (pack: Pack, map: string, p: Progress, has: (base: string) => boolean, roll: number): Kind | null => {
   if (quiet(map)) return null;
-  const ok = KINDS.filter((k) => (!k.maps.length || k.maps.some((m) => map.startsWith(m))) &&
-    !pack[k.id].lost.includes(map) && !has(k.base));
+  const ok = KINDS.filter((k) => k.roams && unlocked(k, p) && !pack[k.id].lost.includes(map) && !has(k.base));
   return ok.length ? ok[Math.min(ok.length - 1, Math.floor(roll * ok.length))] : null;
 };
+
+/** A story meeting due on entering `map`, or null. */
+export type Meeting = { id: "vessa1" | "vessa2" | "boss" | "gang" | "intro"; kinds: Kind[] };
+/** A team fight needs every member met alone first: until then the first one not met comes alone ("intro"). */
+const team = (id: "boss" | "gang", s: Story): Meeting => {
+  const unmet = KINDS.find((k) => !s.met.includes(k.id));
+  return unmet ? { id: "intro", kinds: [unmet] } : { id, kinds: KINDS };
+};
+export const storyMeeting = (map: string, adult: boolean, p: Progress, s: Story): Meeting | null => {
+  if (map.startsWith("InsideGanonCastle")) return !s.gang ? team("gang", s) : null;
+  if (map.startsWith("DesertColossus") && !adult && p.requiem && s.vessa === 0) return { id: "vessa1", kinds: [kind("Vessa")] };
+  if (map.startsWith("SpiritTemple") && adult && (s.knuckle || p.temples.includes("Spirit")) && s.vessa < 2)
+    return { id: "vessa2", kinds: [kind("Vessa")] };
+  if (allSix(p) && !s.boss && !quiet(map) && !map.startsWith("GanonCastle")) return team("boss", s);
+  return null;
+};
+
+/** The actors to spawn for some kinds: each kind's count, at most MAX_ACTORS in all (the first kinds first). */
+export const actorsFor = (kinds: Kind[]): string[] => kinds.flatMap((k) => Array<string>(k.count).fill(k.id)).slice(0, MAX_ACTORS);
+
+/** A story meeting beaten: what changes. */
+export const storyWon = (s: Story, id: Meeting["id"]): Story =>
+  id === "vessa1" ? { ...s, vessa: Math.max(s.vessa, 1) } : id === "vessa2" ? { ...s, vessa: 2 } :
+  id === "boss" ? { ...s, boss: true } : id === "gang" ? { ...s, gang: true } : s;
+
+/** A roaming team, once every unlocked roaming kind has been met: 2 of them, on a 25% roll (`roll` 0..1, `pick`
+ *  0..1 chooses the pair). Else null: one alone (pickKind). */
+export const roamingTeam = (s: Story, p: Progress, roll: number, pick: number): Kind[] | null => {
+  const ok = KINDS.filter((k) => k.roams && unlocked(k, p));
+  if (ok.length < 2 || roll >= 0.25 || !ok.every((k) => s.met.includes(k.id))) return null;
+  const i = Math.floor(pick * ok.length) % ok.length;
+  return [ok[i], ok[(i + 1) % ok.length]];
+};
+
+// --- rupee stakes ---
+/** What a win pays: alone 50 to 100 by level, a team 200 and 25 more per member. */
+export const reward = (level: number, members: number): number =>
+  members > 1 ? 200 + 25 * members : 50 + 5 * Math.min(10, Math.max(0, level));
+/** What a loss takes: alone 40 and 10 a level, a team 150. */
+export const stake = (level: number, members: number): number =>
+  members > 1 ? 150 : 40 + 10 * Math.min(10, Math.max(0, level));
+/** Rupees in, debt first: a gain pays the debt before it reaches the wallet (held to its size). */
+export const gain = (rupees: number, debt: number, amount: number, wallet: number): { rupees: number; debt: number } => {
+  const toDebt = Math.min(debt, amount);
+  return { rupees: Math.min(wallet, rupees + amount - toDebt), debt: debt - toDebt };
+};
+/** Rupees out: what the wallet cannot pay becomes debt (the game shows no wallet below 0). */
+export const take = (rupees: number, debt: number, amount: number): { rupees: number; debt: number } =>
+  ({ rupees: Math.max(0, rupees - amount), debt: debt + Math.max(0, amount - rupees) });
+
+/** Team talk: what one says when it comes (`first`: its first time), or when they come together. */
+export const LINES: Record<string, { first: string; again: string }> = {
+  Rhasgar: { first: "Rhasgar: \"So you are the one the others whisper about.\"", again: "Rhasgar: \"Gorrak said you were slow. He lied.\"" },
+  Gorrak: { first: "Gorrak: \"Gorrak smash small green one!\"", again: "Gorrak: \"Rhasgar owes me rupees. You pay!\"" },
+  Bones: { first: "The Bone Brothers: \"Two of us. One of you. Clack clack.\"", again: "The Bone Brothers: \"We told the others where you sleep.\"" },
+  Vessa: { first: "Vessa: \"Lord Ganondorf sends his regards.\"", again: "Vessa: \"The fools could not finish you. I will.\"" },
+};
+export const TEAM_LINE = "\"Together, then!\" The nemeses have joined forces.";
+

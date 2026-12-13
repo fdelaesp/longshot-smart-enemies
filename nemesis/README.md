@@ -3,6 +3,17 @@
 A companion mod, versioned here and shipped as a release asset (`nemesis-<version>.lsmod`). Work on it in
 `ai-mod/nemesis` (which has its own `types/`) and copy src/, test/ and mod.toml here before a release.
 
+- 0.7.0: a story, and a team. The Bone Brothers (two Stalfos) unlock with the Forest Medallion; Rhasgar and Gorrak
+  with three temple medallions (Forest, Fire, Water; the Light Medallion does not count). Before its unlock a
+  nemesis never comes; after, it roams (every new place, 90 s apart). Vessa, Ganon's Blade (a Gerudo thief, the
+  hardest) only meets Link at the Spirit Temple: in Desert Colossus as a child once he knows the Requiem of Spirit,
+  and inside as an adult after the Iron Knuckle (Nabooru). Each comes alone first; once all have been met they hunt
+  as a team: a roaming pair now and then, all of them in the first place after the sixth medallion, and again
+  inside Ganon's Castle each time Link enters until he beats them (a mod cannot hold the barrier shut). Dark Link
+  stays Smart Enemies' castle meeting, the last fight before Ganon's Castle. Stakes: a win pays 50-100 rupees alone,
+  200+ against a team (debt first); a loss costs 40 + 10 a level alone, 150 to a team, and what the wallet cannot
+  pay becomes a debt (shown on the bar, taken from rupees as they come in). Needs a new permission, items.read (to
+  read medallions and songs): the game asks once. At most 5 actors at once; a refused spawn is skipped.
 - 0.6.0: three nemeses with their own levels (Rhasgar the Scaled, a Lizalfos; Gorrak the Club, a club Moblin;
   Vessa the Blade, a Gerudo thief, in the Gerudo lands only). "Every new place" (on by default): one comes on each
   map change, not a reload of the same map, at most once every 90 s, never in a boss room, skipping a kind whose base
