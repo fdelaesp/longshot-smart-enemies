@@ -61,7 +61,7 @@ id = "coop"
 type = "toggle"
 label = "Co-op mode (Squadala)"
 default = false
-help = "For 2-player co-op with Squadala. Its games share story flags but not enemies, so this turns off what this mod spawns: no Shadow Link meetings, and item users fire a burst instead of a bomb. Damage caps already count for each player in their own game. Turn Nemesis off for player 2 (only one game should run it). Restart the game after changing it."
+help = "For 2-player co-op with Squadala. Its games share story flags but not enemies, so this skips the two things this mod makes mid-play: no Shadow Link meetings, and item users fire a burst instead of a bomb. Enemies the mod places in maps stay; each game places its own, so both players should run the mod with the same settings (the skill-based extras still follow each player's own skill). Damage caps already count for each player in their own game. Turn Nemesis off for player 2 (only one game should run it). Takes effect at once."
 
 [[settings]]
 id = "smart_shadow"

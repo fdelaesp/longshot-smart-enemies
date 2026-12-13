@@ -194,8 +194,10 @@ python tools/ui_textures.py <your dump>/romfs     # run it in the installed mod'
     takes no throw) and the game removes it.
   - v0.7.18: **Co-op mode** (setting, off by default) for 2-player co-op with Squadala
     (github.com/daurosk/oot-remake-multiplayer, v0.14.2 on Longshot 4.1.0). Tested: the mod and Nemesis load in both
-    games of a local co-op session. Squadala shares story flags, not enemies, so co-op mode turns off spawns (no Shadow
-    Link meetings; item users fire a burst, not a bomb). Each game runs its own copy of the mod for its own Link, so
+    games of a local co-op session. Squadala shares story flags, not enemies, so co-op mode skips what the mod makes mid-play
+    (no Shadow Link meetings; item users fire a burst, not a bomb). Enemies the mod places in maps (extras, Gerudo
+    Training Ground minibosses, temple foes) stay: each game places its own, so both players should run the mod with
+    the same settings, and the skill-based extras still follow each player's own skill. Each game runs its own copy of the mod for its own Link, so
     the damage caps and the early rail are already per player. Run Nemesis in one game only (turn it off in player 2's
     profile).
   - v0.7.17: journal fixes: every hit on Link is logged (no 3 s limit), and "life at 0 with no hit" fires only on
