@@ -63,3 +63,16 @@ A companion mod, versioned here and shipped as a release asset (`nemesis-<versio
   map change, not a reload of the same map, at most once every 90 s, never in a boss room, skipping a kind whose base
   enemy the map already has. A 0.5 save's Rhasgar keeps his level. In Squadala co-op, run it in one game only.
 - 0.5.1: tells Smart Enemies Rhasgar's level (his items' fire burst grows with it).
+
+## 0.11.0
+
+| Rule | What happens |
+|---|---|
+| Evil Triumvirate | In Ganon's Castle, Captain Varek of the Hylian Guard (the true leader, an Iron Knuckle in Hyrule blue and silver), Vessa and Rhasgar bar the way. Their story is told in on-screen lines. |
+| Shadow Link | A Dark Link copy with phantoms (two waves of two that vanish at their first hit). Only after the Water Temple (its medallion held): after the Triumvirate in Ganon's Castle, after the six-medallion team fight in Castle Town, and as a mini-boss in the Hylian lands once Varek is beaten there. |
+| Regions | Rhasgar terrorizes Zora lands (with Zorlak), Goron lands (with Grumm) and the adult Hylian lands (Castle Town, Kakariko: Varek) with minion waves, every entry until beaten. Townsfolk rumours on screen. |
+| Trial rooms | Ganon's Castle is one map: the room is told by Link's position (room centres from the game's own placements). Each trial has one mini-boss, once a save until beaten. |
+| Rewards | Smaller (20-50 alone, 100-120 a team); a save paid at the old rates gives 125 back once. |
+| Frequency | 300 s between encounters; a first visit only doubles the chance; Rhasgar 10% by default. |
+
+The game's own NPC texts are never changed: the API only replaces texts statically (always), which would break story dialogue, and the live text filter is not available in this build.

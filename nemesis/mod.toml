@@ -1,7 +1,7 @@
 #:schema https://longshot.magicbean.dev/schemas/mod.schema.json
 id = "fdelaesp/nemesis"
 name = "Smart Enemies: Nemesis"
-version = "0.9.3"
+version = "0.11.0"
 api = "0.1"
 runtime = "js"
 entry = "src/main.ts"
@@ -34,7 +34,7 @@ help = "The first time you reach a place (as a child, and again as an adult) an 
 id = "chanceBones"
 type = "slider"
 label = "Bone Brothers chance"
-default = 40
+default = 25
 min = 0
 max = 100
 step = 5
@@ -45,7 +45,7 @@ help = "The chance Bone Brothers comes when you enter a place you have seen befo
 id = "chanceRhasgar"
 type = "slider"
 label = "Rhasgar chance"
-default = 25
+default = 10
 min = 0
 max = 100
 step = 5
@@ -56,7 +56,7 @@ help = "The chance Rhasgar comes when you enter a place you have seen before (on
 id = "chanceGorrak"
 type = "slider"
 label = "Gorrak chance"
-default = 25
+default = 20
 min = 0
 max = 100
 step = 5
@@ -83,3 +83,10 @@ type = "toggle"
 label = "Rhasgar's ambush (test)"
 default = false
 help = "Counts the three spiritual stones as held, so Rhasgar's Hyrule Field ambush can be tried."
+
+[[settings]]
+id = "testFights"
+type = "toggle"
+label = "Gang raid and Shadow Link (test)"
+default = false
+help = "For trying them out: Rhasgar's gang raid (with Zorlak and Zora minions) in Kokiri Forest; in Hyrule Field the three leaders, then Shadow Link with his phantoms at the next entry."

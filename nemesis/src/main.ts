@@ -23,7 +23,7 @@ import log from "longshot/log";
 import type { Rule } from "longshot";
 import {
   COOLDOWN_S, type Kind, KINDS, LINES, type Meeting, type Pack, type Progress, type Story, TEAM_LINE, TEMPLE_MEDALS, actorsFor,
-  CHANCE, AMBUSH_LINE, AMBUSH_TEAM, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
+  CHANCE, AMBUSH_LINE, AMBUSH_TEAM, CLAWBACK, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
   storyMeeting, storyWon, take, toughness, unlocked, win,
 } from "./logic.ts";
 
@@ -54,10 +54,21 @@ let buff: Rule | null = null;
 let buffUntil = -1;
 let frame = 0;
 let lastRupees = -1;
-let minions: { keys: string[]; wave: number; at: number } | null = null;   // 0.9.1: the ambush's minions; `at`: next wave's frame               // the wallet a second ago: a rise pays the debt first
+/** 0.10: the region here (the test toggle makes Kokiri Forest Zora land). */
+const regionHere = () => regionOf(map) ?? (opt("testFights") && map.startsWith("KokiriForest") ? REGIONS[0] : undefined);
+// 0.11: story lines, shown one after another, 5 s apart (ui.notify; the game's own NPC texts are never changed)
+const lines: string[] = [];
+let lineAt = 0;
+const talk = (ls: readonly string[] | undefined): void => { if (ls) lines.push(...ls); };
+let townSaid = false;
+let testGang = 0;
+// Shadow Link on. (A "movie" seen in test runs was the game's own Saria scene at the Kokiri bridge, not Dark Link.)
+const SHADOW_SAFE = true;
+let trialRoom: string | null = null;   // 0.11: the trial room of the mini-boss fight on now   // the test toggle: the leaders first, Shadow Link at the next entry
+let minions: { keys: string[]; wave: number; at: number; waves: readonly (readonly string[])[]; phantom?: boolean } | null = null;   // 0.9.1: the ambush's minions; `at`: next wave's frame               // the wallet a second ago: a rise pays the debt first
 
 function KINDS0(): Kind { return kind("Rhasgar"); }
-const opt = (id: "on" | "force" | "every" | "story" | "testAmbush"): boolean => {   // a toggle may come as true or 1 (LONGSHOT_SET)
+const opt = (id: "on" | "force" | "every" | "story" | "testAmbush" | "testFights"): boolean => {   // a toggle may come as true or 1 (LONGSHOT_SET)
   try { const v: unknown = settings.get(id); return v === true || v === 1 || v === "1"; } catch { return false; }
 };
 const pct = (id: "Bones" | "Rhasgar" | "Gorrak"): number => {   // a chance slider, 0..100 %
@@ -158,13 +169,17 @@ const spawnAll = async (pos: { x: number; y: number; z: number }, w: { meeting: 
   if (!w.meeting) { lastAt = frame; const id = members[0].id; pack = { ...pack, [id]: { ...pack[id], mapsSince: 0, killsSince: 0 } }; save(); }
   const kindsOut = [...new Set(members.map((m) => m.id))];
   let say: string;
-  if (kindsOut.length > 1) say = w.meeting?.id === "gang" ? `${TEAM_LINE} They bar the way: beat them all.` : TEAM_LINE;
+  if (w.meeting?.id === "gang") talk(SCRIPT.castle);
+  if (kindsOut.length > 1) say = w.meeting?.id === "gang" ? "The Evil Triumvirate bars the way: beat all three." : TEAM_LINE;
   else {
     const first = !story.met.includes(shown.id);
     say = `${first ? LINES[shown.id].first : LINES[shown.id].again} (level ${pack[shown.id].level + 1})`;
     if (first) { story = { ...story, met: [...story.met, shown.id] }; save(); }   // met alone: it can join a team now
   }
-  if (w.meeting?.id === "ambush") { say = AMBUSH_LINE; minions = { keys: [], wave: 0, at: frame + 120 }; }   // the first wave 2 s in
+  if (w.meeting?.id === "ambush") { say = AMBUSH_LINE; minions = { keys: [], wave: 0, at: frame + 120, waves: MINION_WAVES }; }   // the first wave 2 s in
+  const reg = w.meeting?.id === "terror" ? regionHere() : undefined;
+  if (w.meeting?.id === "shadow") { talk(SCRIPT.shadow); say = SHADOW_LINE; minions = { keys: [], wave: 0, at: frame + 240, waves: PHANTOM_WAVES, phantom: true }; }   // 0.11: his phantoms, 4 s in
+  if (reg) { talk(SCRIPT[`${reg.id}Fear`]); say = reg.line; minions = { keys: [], wave: 0, at: frame + 120, waves: reg.waves }; }   // 0.10: the gang terrorizes the region
   ui.notify(say, { seconds: 6 });
   if (members.some((m) => m.id === "Rhasgar")) try { mods.emit("level", pack.Rhasgar.level); } catch { /* none listens */ }   // Smart Enemies scales his items by it
   log.info(`nemesis: ${w.meeting?.id ?? "roaming"} in ${map}: ${members.map((m) => `${m.id}#${m.key}`).join(", ")} (of ${ids.length})`);
@@ -183,8 +198,13 @@ const entered = (next: string): void => {
   if (!opt("on")) return;
   const p = progress();
   const adult = game.state().age === "adult";
-  const m = opt("story") ? storyMeeting(next, adult, p, story) : null;
-  if (m && (m.id === "gang" || m.id === "ambush" || newPlace)) { want = { meeting: m, kinds: m.kinds }; spawnAt = frame + 600; log.info(`nemesis: ${next}: story meeting ${m.id}`); return; }
+  if (/^Market/.test(next) && !townSaid && story.met.includes("Rhasgar") && !story.gang) { townSaid = true; talk(SCRIPT.townFear); }   // rumours in town
+  const tf = opt("testFights") ? (next.startsWith("KokiriForest") ? "terror" : next.startsWith("HyruleField") ? (testGang++ ? "gang" : "shadow") : null) : null;   // the test toggle
+  const m = tf === "terror" ? { id: "terror" as const, kinds: [kind("Rhasgar"), kind("Zorlak")] }
+    : tf === "shadow" ? { id: "shadow" as const, kinds: [kind("Shadow")] } : tf === "gang" ? { id: "gang" as const, kinds: LEADERS.map(kind) }
+    : opt("story") ? storyMeeting(next, adult, p, story) : null;
+  if (m?.id === "shadow" && !SHADOW_SAFE) { /* 0.11: off, see SHADOW_SAFE */ }
+  else if (m && (m.id === "gang" || m.id === "ambush" || m.id === "terror" || m.id === "shadow" || newPlace)) { want = { meeting: m, kinds: m.kinds }; spawnAt = frame + 600; log.info(`nemesis: ${next}: story meeting ${m.id}`); return; }
   if (next === "ZoraRiver_Child" && !story.zora2 && !opt("force")) {   // asked for: Rhasgar at Zora's River (0.9.1: again, the 0.9.0 one cut short)
     story = { ...story, zora: true, zora2: true, refunded: story.refunded || !story.zora, met: story.met.filter((id) => id !== "Rhasgar") }; save();
     want = { meeting: null, kinds: [kind("Rhasgar")] }; spawnAt = frame + 600; log.info(`nemesis: ${next}: Rhasgar comes (asked for here)`); return;
@@ -220,9 +240,13 @@ const won = (): void => {   // every member down
   minions = null;
   const st = player.state();
   const ids = [...new Set(f.members.map((m) => m.id))];
-  const pay = reward(Math.max(...ids.map((id) => pack[id].level)), f.meeting === "ambush" ? AMBUSH_TEAM : ids.length);
+  const pay = reward(Math.max(...ids.map((id) => pack[id].level)), f.meeting === "ambush" || f.meeting === "shadow" ? AMBUSH_TEAM : ids.length);
   for (const id of ids) pack = { ...pack, [id]: win(pack[id], map, 0, 0).next };   // (its rupees: the stakes below)
-  if (f.meeting) story = storyWon(story, f.meeting);
+  if (f.meeting === "trial" && trialRoom && !story.trials.includes(trialRoom)) { story = { ...story, trials: [...story.trials, trialRoom] }; talk([`The ${trialRoom} Trial's guardian falls.`]); }
+  if (f.meeting) story = f.meeting === "shadow" ? shadowWon(story, map) : storyWon(story, f.meeting);
+  const won0 = f.meeting === "terror" ? regionHere() : undefined;
+  if (won0 && !story.regions.includes(won0.id)) { story = { ...story, regions: [...story.regions, won0.id] }; talk(SCRIPT.terrorFled); talk(SCRIPT[`${won0.id}Freed`]); }   // 0.10: the region is free
+  if (f.meeting === "shadow" && map.startsWith("InsideGanonCastle")) talk(SCRIPT.ganonBeaten);
   story = unhunt(story, ids);   // beaten: back to its chance
   const g = gain(st?.rupees ?? 0, story.debt, pay, st?.maxRupees ?? 99);
   story = { ...story, debt: g.debt };
@@ -232,16 +256,22 @@ const won = (): void => {   // every member down
   buff?.remove();
   buff = rules.damageTaken.add({ scale: 0.75 });
   buffUntil = frame + BUFF_SECONDS * 60;
-  const who = f.meeting === "ambush" ? "Rhasgar and his minions fall" : f.meeting === "boss" || f.meeting === "gang" ? "The nemeses fall" : `${kind(f.members[0].id).name} falls`;
+  const who = f.meeting === "shadow" ? "Shadow Link fades" : f.meeting === "ambush" ? "Rhasgar and his minions fall" : f.meeting === "terror" ? "Rhasgar's gang flees the region" : f.meeting === "boss" || f.meeting === "gang" ? "The nemeses fall" : `${kind(f.members[0].id).name} falls`;
   ui.notify(`${who}: ${pay} rupees${story.debt ? ` (debt left: ${story.debt})` : ""}, full health, and hits hurt less for a while`, { seconds: 6 });
   log.info(`nemesis: ${f.meeting ?? f.members[0].id} beaten in ${map}: levels ${f.members.map((m) => `${m.id} ${pack[m.id].level}`).join(", ")}`);
   for (const m of f.members) corpses.push({ key: m.key, at: frame + 300 });   // their deaths play, then they go
   fight = null;
   clearRules();
-  if (opt("force") && !f.meeting) { want = { meeting: null, kinds: KINDS }; spawnAt = frame + 1200; }   // the test toggle: again 20 s later
+  if (opt("force") && !f.meeting) { want = { meeting: null, kinds: KINDS }; spawnAt = frame + 1200; }
+  const nextM = f.meeting === "gang" || f.meeting === "boss" || f.meeting === "terror" ? storyMeeting(map, game.state().age === "adult", progress(), story) : null;
+  if (nextM?.id === "shadow" && SHADOW_SAFE) { want = { meeting: nextM, kinds: nextM.kinds }; spawnAt = frame + 300; log.info(`nemesis: ${map}: the mercenaries summon Shadow Link`); }   // 0.11   // the test toggle: again 20 s later
 };
 
 actors.damaged.on((e) => {
+  if (minions?.phantom && e.sourceKind === "player" && minions.keys.includes(e.key)) {   // 0.11: a phantom: gone at the first hit
+    try { actors.remove(e.key); } catch { /* gone */ }
+    minionGone(e.key); return;
+  }
   if (e.sourceKind !== "player" || e.life !== 0 || e.type === "Player") return;
   const m = fight?.members.find((x) => x.key === e.key && !x.down);   // decided here, not in died: damaged comes after died
   if (m) { m.down = true; if (fight!.members.every((x) => x.down)) won(); return; }
@@ -282,14 +312,15 @@ const linkFell = (): void => {   // a roaming one wins (down a level, never agai
 const minionGone = (key: string): void => {
   if (!minions) return;
   minions.keys = minions.keys.filter((k) => k !== key);
-  if (!minions.keys.length && minions.wave < MINION_WAVES.length) minions.at = frame + 180;
+  if (!minions.keys.length && minions.wave < minions.waves.length) minions.at = frame + 180;
 };
 const callWave = async (): Promise<void> => {
   const mw = minions, f = fight;
-  if (!mw || !f || mw.wave >= MINION_WAVES.length) return;
-  const wave = MINION_WAVES[mw.wave++];
+  if (!mw || !f || mw.wave >= mw.waves.length) return;
+  const wave = mw.waves[mw.wave++];
   const room = MAX_ACTORS - f.members.filter((m) => !m.down).length;
   const c = player.state()?.position;
+  log.info(`nemesis: wave ${mw.wave} of ${mw.waves.length}: ${wave.join(", ")} (room ${room}, Link ${c ? "here" : "unknown"})`);
   if (!c) return;
   for (let i = 0; i < Math.min(room, wave.length); i++) {
     const a = (i * 2 * Math.PI) / wave.length + mw.wave;
@@ -304,9 +335,26 @@ const callWave = async (): Promise<void> => {
 
 update.on((f) => {
   frame = f.frame;
+  if (frame % 60 === 20 && !fight && !want && map.startsWith("InsideGanonCastle") && opt("on") && game.state().mode === "play") {   // 0.11: trial rooms
+    const c = player.state()?.position, room = c ? roomAt(c.x, c.y, c.z) : null;
+    if (room && !story.trials.includes(room) && !has(kind(TRIAL_BOSS[room]).base)) {
+      trialRoom = room; want = { meeting: { id: "trial", kinds: [kind(TRIAL_BOSS[room])] }, kinds: [kind(TRIAL_BOSS[room])] }; spawnAt = frame + 60;
+      talk([`The ${room} Trial: ${kind(TRIAL_BOSS[room]).name} guards it.`]); log.info(`nemesis: trial room ${room}: ${TRIAL_BOSS[room]}`);
+    }
+  }
+  if (lines.length && frame >= lineAt && game.state().mode === "play") { ui.notify(lines.shift()!, { seconds: 5 }); lineAt = frame + 330; }
   if (frame % 60 === 45 && !story.back93 && game.state().mode === "play" && storage.save.slot() !== null && story.zora) {
     story = { ...hunt(story, ["Rhasgar"]), back93: true }; save();   // 0.9.3: the Rhasgar the game took at Zora's River follows Link
     log.info("nemesis: Rhasgar hunts Link again (taken by the game in 0.9.1)");
+  }
+  if (frame % 60 === 50 && !story.clawed && story.met.includes("Rhasgar") && game.state().mode === "play" && storage.save.slot() !== null) {
+    const r = player.state()?.rupees;   // once: a save paid at the old (bigger) rates gives some back, as the player asked
+    if (r != null) try {
+      const to = Math.max(0, r - CLAWBACK);
+      player.set({ rupees: to }); lastRupees = to; story = { ...story, clawed: true }; save();
+      ui.notify(`Nemesis rewards are smaller now: ${r - to} rupees of the old, bigger rewards are taken back.`, { seconds: 6 });
+      log.info(`nemesis: clawback ${r} -> ${to}`);
+    } catch { /* next second */ }
   }
   if (frame % 60 === 15 && owesRefund(story) && game.state().mode === "play" && storage.save.slot() !== null) {
     const st = player.state();
@@ -338,6 +386,7 @@ update.on((f) => {
     else if (was === "revived") { fellAt = -1; log.info("nemesis: Link revived (a fairy): the fight goes on"); }
     else if (was === "beaten") linkFell();
   }
+  if (minions && minions.at >= 0 && frame === minions.at + 600) log.info(`nemesis: wave waiting: fight ${!!fight}, mode ${game.state().mode}`);
   if (minions && fight && minions.at >= 0 && frame >= minions.at && game.state().mode === "play") {
     minions.at = -1;
     callWave().catch((e) => log.warn(`nemesis: wave failed: ${e instanceof Error ? e.message : String(e)}`));
@@ -358,6 +407,8 @@ update.on((f) => {
       const t = roamingTeam(story, p, Math.random(), Math.random());
       const k = pickKind(pack, map, p, has, Math.random(), w.allow);
       kinds = t && !t.some((x) => has(x.base) || pack[x.id].lost.includes(map)) ? t : k ? [k] : [];
+      const reg = regionOf(map);   // 0.10: the mercenaries team up with the local lieutenant, half the time, once his region was freed
+      if (kinds.length && reg && story.regions.includes(reg.id) && !has(kind(reg.lt).base) && Math.random() < 0.5) kinds = [...kinds, kind(reg.lt)];
       if (!kinds.length) { log.info(`nemesis: ${map}: none fits (locked, a boss room, all won here, or their enemies live here)`); return; }
     }
     spawnAll(pos, { meeting: w.meeting, kinds }).catch((e) => { clearRules(); log.warn(`nemesis: spawn failed: ${e instanceof Error ? e.message : String(e)}`); });

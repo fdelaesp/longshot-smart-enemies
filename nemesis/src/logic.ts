@@ -72,13 +72,37 @@ export const loss = (n: Nemesis, map: string): Nemesis =>
 
 /** Each a copy of an enemy seen spawning and fighting in test runs (Lizalfos 18 runs, Gerudo thief 11, club Moblin
  *  4, Stalfos 1). `count`: actors per appearance. `taken`/`dealt` multiply toughness(level). */
-export type Kind = { id: string; name: string; base: string; count: number; taken: number; dealt: number; roams: boolean };
+export type Kind = { id: string; name: string; base: string; count: number; taken: number; dealt: number; roams: boolean; region?: string; boss?: boolean; leader?: boolean };
 export const KINDS: Kind[] = [
   { id: "Rhasgar", name: "Rhasgar the Scaled", base: "Enemy_Lizalfos", count: 1, taken: 1, dealt: 1, roams: true },
   { id: "Gorrak", name: "Gorrak the Club", base: "Enemy_Moblin_Club", count: 1, taken: 0.8, dealt: 1.25, roams: true },
   { id: "Bones", name: "the Bone Brothers", base: "Enemy_Stalfos", count: 2, taken: 1, dealt: 1, roams: true },
   { id: "Vessa", name: "Vessa, Ganon's Blade", base: "Enemy_MiddleBoss_GerudoThief", count: 1, taken: 0.7, dealt: 1.5, roams: false },
+  // 0.10: regional lieutenants, each Rhasgar's in its region (never alone, never in the castle team)
+  { id: "Zorlak", name: "Zorlak the Drowned", base: "Enemy_Dinolfos", count: 1, taken: 0.9, dealt: 1.2, roams: false, region: "zora" },
+  { id: "Grumm", name: "Grumm the Stone Fist", base: "Enemy_Moblin", count: 1, taken: 0.8, dealt: 1.25, roams: false, region: "goron" },
+  // 0.11: the final boss the mercenaries summon (Ganon's Castle, and Castle Town after the six medallions)
+  // 0.11: the gang's true leader, a captain of the Hylian Guard turned to Ganondorf (an Iron Knuckle in Hyrule's colours)
+  { id: "Captain", name: "Captain Varek of the Hylian Guard", base: "Enemy_IronKnuckle_Silver", count: 1, taken: 0.6, dealt: 1.4, roams: false, leader: true },
+  { id: "Shadow", name: "Shadow Link", base: "Enemy_MiddleBoss_DarkLink", count: 1, taken: 0.6, dealt: 1.3, roams: false, boss: true },
 ];
+/** 0.10: the mercenaries (Rhasgar's gang): the three that roam. */
+export const MERCENARIES = ["Rhasgar", "Gorrak", "Bones"];
+/** 0.11: the three leaders (Ganon's Castle, before Shadow Link): the Captain (the true leader), Vessa, Rhasgar. */
+export const LEADERS = ["Captain", "Vessa", "Rhasgar"];
+/** 0.10: regions with a lieutenant: its maps, and the minions that come with the gang there (waves). */
+export const REGIONS: { id: string; maps: RegExp; lt: string; waves: readonly (readonly string[])[]; line: string }[] = [
+  { id: "zora", maps: /^(ZoraRiver|ZoraDomain|ZoraFountain|LakeHylia)/, lt: "Zorlak", waves: [["Enemy_Octorok", "Enemy_Tektite_Blue"], ["Enemy_Tektite_Blue", "Enemy_Tektite_Blue"]],
+    line: "Rhasgar's gang is terrorizing the Zoras! Zorlak the Drowned rises with him." },
+  { id: "goron", maps: /^(DeathMountain|GoronCity)/, lt: "Grumm", waves: [["Enemy_Keese_Fire", "Enemy_Keese_Fire"], ["Enemy_Keese_Fire", "Enemy_Keese_Fire"]],
+    line: "Rhasgar's gang is terrorizing the Gorons! Grumm the Stone Fist stomps in with him." },
+  // 0.11: the Hylian lands (adult Castle Town and Kakariko): Captain Varek himself leads the raid
+  { id: "hylian", maps: /^(Market_Adult|KakarikoVillage_Adult)/, lt: "Captain", waves: [["Enemy_Stalchild", "Enemy_Stalchild"], ["Enemy_ReDead"]],
+    line: "Captain Varek of the Hylian Guard rides in with Rhasgar! The Hylians cower." },
+];
+/** 0.11: Shadow Link only after Link has fought him in the Water Temple (its medallion held). */
+export const shadowOk = (p: Progress): boolean => p.temples.includes("Water");
+export const regionOf = (map: string): (typeof REGIONS)[number] | undefined => REGIONS.find((r) => r.maps.test(map));
 export const kind = (id: string): Kind => KINDS.find((k) => k.id === id) ?? KINDS[0];
 /** Actors spawned at once, at most (a whole gang is 5). */
 export const MAX_ACTORS = 5;
@@ -95,12 +119,12 @@ export const fromStoredPack = (v: unknown, old: unknown): Pack => {
 export type Story = { vessa: number; knuckle: boolean; boss: boolean; gang: boolean; met: string[]; debt: number;
   /** 0.8: maps seen as a child and as an adult (a first visit brings one), and whether tracking has begun (a save
    *  from before starts it at its next map, which counts as seen: no flood of "first" visits). */
-  child: string[]; adult: string[]; tracking: boolean; zora: boolean; zora2: boolean; ambush: boolean; refunded: boolean; hunting: string[]; back93: boolean };
+  child: string[]; adult: string[]; tracking: boolean; zora: boolean; zora2: boolean; ambush: boolean; refunded: boolean; hunting: string[]; back93: boolean; regions: string[]; shadowCastle: boolean; shadowTown: boolean; shadowHylian: boolean; trials: string[]; clawed: boolean };
 export const fromStoredStory = (v: unknown): Story => {
   const o = v && typeof v === "object" ? v as Record<string, unknown> : {};
   return { vessa: int(o.vessa, 2), knuckle: o.knuckle === true, boss: o.boss === true, gang: o.gang === true,
     met: strings(o.met).filter((id) => KINDS.some((k) => k.id === id)), debt: int(o.debt, 99999),
-    child: maps(o.child), adult: maps(o.adult), tracking: o.tracking === true, zora: o.zora === true, zora2: o.zora2 === true, ambush: o.ambush === true, refunded: o.refunded === true, back93: o.back93 === true,
+    child: maps(o.child), adult: maps(o.adult), tracking: o.tracking === true, zora: o.zora === true, zora2: o.zora2 === true, ambush: o.ambush === true, refunded: o.refunded === true, back93: o.back93 === true, regions: strings(o.regions).filter((id) => REGIONS.some((r) => r.id === id)), shadowCastle: o.shadowCastle === true, shadowTown: o.shadowTown === true, shadowHylian: o.shadowHylian === true, trials: strings(o.trials).filter((r) => r in TRIAL_ROOMS), clawed: o.clawed === true,
     hunting: strings(o.hunting).filter((id) => KINDS.some((k) => k.id === id && k.roams)) };
 };
 
@@ -110,12 +134,12 @@ export const TEMPLE_MEDALS = ["Forest", "Fire", "Water", "Shadow", "Spirit"];
 export const allSix = (p: Progress): boolean => p.light && p.temples.length === 5;
 /** 0.9: Rhasgar, the main nemesis, from the start (child and adult); the others only meet the adult; Vessa never roams. */
 export const unlocked = (k: Kind, p: Progress): boolean =>
-  k.id === "Rhasgar" ? true : k.id === "Vessa" ? false : p.adult === true;
+  k.id === "Rhasgar" ? true : k.id === "Vessa" || k.region || k.boss || k.leader ? false : p.adult === true;
 
 /** Maps a nemesis never roams into: boss rooms (their fight is the game's). */
 export const quiet = (map: string): boolean => /Boss/i.test(map);
 /** Seconds between roaming appearances: a doorway hop back and forth does not chain them. */
-export const COOLDOWN_S = 90;
+export const COOLDOWN_S = 300;   // 0.11: was 90; Rhasgar came too often
 
 /** A roaming pick on a map change: an unlocked kind that has not beaten Link here and whose base enemy the map
  *  does not already have (its damage rules match by type, so they would buff the map's own too). `roll` 0..1. */
@@ -126,21 +150,29 @@ export const pickKind = (pack: Pack, map: string, p: Progress, has: (base: strin
 };
 
 /** A story meeting due on entering `map`, or null. */
-export type Meeting = { id: "vessa1" | "vessa2" | "boss" | "gang" | "intro" | "ambush"; kinds: Kind[] };
+export type Meeting = { id: "vessa1" | "vessa2" | "boss" | "gang" | "intro" | "ambush" | "terror" | "shadow" | "trial"; kinds: Kind[] };
 /** A team fight needs every roaming member met alone first: until then the first one not met comes alone
  *  ("intro"). Vessa only ever shows herself at the Spirit Temple: never met there, she joins the team with no intro. */
 const team = (id: "boss" | "gang", s: Story): Meeting => {
   const unmet = KINDS.find((k) => k.roams && !s.met.includes(k.id));
-  return unmet ? { id: "intro", kinds: [unmet] } : { id, kinds: KINDS };
+  return unmet ? { id: "intro", kinds: [unmet] } : { id, kinds: KINDS.filter((k) => !k.region && !k.boss && !k.leader) };
 };
 export const storyMeeting = (map: string, adult: boolean, p: Progress, s: Story): Meeting | null => {
-  if (map.startsWith("InsideGanonCastle")) return !s.gang ? team("gang", s) : null;
+  // 0.11: in Ganon's Castle the three mercenaries bar the way; beaten, they summon Shadow Link
+  if (map.startsWith("InsideGanonCastle"))
+    return !s.gang ? { id: "gang", kinds: LEADERS.map(kind) } : !s.shadowCastle && shadowOk(p) ? { id: "shadow", kinds: [kind("Shadow")] } : null;
   // 0.9.1: the three spiritual stones held, Rhasgar ambushes the child in Hyrule Field with his minions, until beaten
   if (map === "HyruleField_Child" && !adult && (p.stones ?? 0) >= 3 && !s.ambush) return { id: "ambush", kinds: [kind("Rhasgar")] };
+  // 0.10: the first time in a lieutenant's region, Rhasgar's gang terrorizes it (every entry there until beaten)
+  const r = regionOf(map);
+  // 0.11: Varek beaten in the Hylian lands, after the Water Temple: Shadow Link, a mini-boss fight there (until beaten)
+  if (r?.id === "hylian" && s.regions.includes("hylian") && shadowOk(p) && !s.shadowHylian && !quiet(map)) return { id: "shadow", kinds: [kind("Shadow")] };
+  if (r && !s.regions.includes(r.id) && !quiet(map)) return { id: "terror", kinds: [kind("Rhasgar"), kind(r.lt)] };
   if (map.startsWith("DesertColossus") && !adult && p.requiem && s.vessa === 0) return { id: "vessa1", kinds: [kind("Vessa")] };
   if (map.startsWith("SpiritTemple") && adult && (s.knuckle || p.temples.includes("Spirit")) && s.vessa < 2)
     return { id: "vessa2", kinds: [kind("Vessa")] };
-  if (allSix(p) && !s.boss && !quiet(map) && !map.startsWith("GanonCastle")) return team("boss", s);
+  // 0.11: after the six medallions, the whole gang in Castle Town, then Shadow Link there
+  if (allSix(p) && /^Market/.test(map)) return !s.boss ? team("boss", s) : !s.shadowTown && shadowOk(p) ? { id: "shadow", kinds: [kind("Shadow")] } : null;
   return null;
 };
 
@@ -151,6 +183,12 @@ export const actorsFor = (kinds: Kind[]): string[] => kinds.flatMap((k) => Array
 export const storyWon = (s: Story, id: Meeting["id"]): Story =>
   id === "vessa1" ? { ...s, vessa: Math.max(s.vessa, 1) } : id === "vessa2" ? { ...s, vessa: 2 } :
   id === "boss" ? { ...s, boss: true } : id === "gang" ? { ...s, gang: true } : id === "ambush" ? { ...s, ambush: true } : s;
+/** 0.11: Shadow Link beaten: in the castle or in Castle Town. */
+export const shadowWon = (s: Story, map: string): Story => (map.startsWith("InsideGanonCastle") ? { ...s, shadowCastle: true }
+  : !s.shadowHylian && regionOf(map)?.id === "hylian" ? { ...s, shadowHylian: true } : { ...s, shadowTown: true });
+/** Shadow Link's phantoms: copies of him that vanish at their first hit (2 waves of 2). */
+export const PHANTOM_WAVES: readonly (readonly string[])[] = [["fdelaesp/nemesis:Shadow", "fdelaesp/nemesis:Shadow"], ["fdelaesp/nemesis:Shadow", "fdelaesp/nemesis:Shadow"]];
+export const SHADOW_LINE = "Shadow Link rises from the shadows, as in the Water Temple! Some of him are only phantoms.";
 
 /** 0.9.1: Rhasgar's minions in the ambush, wave by wave (the game's own enemies; not a Lizalfos: his rules match that type).
  *  With him, at most MAX_ACTORS at once. The fight counts as a team of 4 for the stakes. */
@@ -173,8 +211,11 @@ export const roamingTeam = (s: Story, p: Progress, _roll: number, pick: number):
 
 // --- rupee stakes ---
 /** What a win pays: alone 50 to 100 by level, a team 200 and 25 more per member. */
+/** 0.11: smaller, as encounters are common now (was 50-100 alone, 200+ a team). */
 export const reward = (level: number, members: number): number =>
-  members > 1 ? 200 + 25 * members : 50 + 5 * Math.min(10, Math.max(0, level));
+  members > 1 ? 80 + 10 * members : 20 + 3 * Math.min(10, Math.max(0, level));
+/** 0.11, asked by the player: rupees taken back once from a save paid at the old rates (never below 0, no debt). */
+export const CLAWBACK = 125;
 /** What a loss takes: alone 40 and 10 a level, a team 150. */
 export const stake = (level: number, members: number): number =>
   members > 1 ? 150 : 40 + 10 * Math.min(10, Math.max(0, level));
@@ -193,12 +234,16 @@ export const LINES: Record<string, { first: string; again: string }> = {
   Gorrak: { first: "Gorrak: \"Gorrak smash small green one!\"", again: "Gorrak: \"Rhasgar owes me rupees. You pay!\"" },
   Bones: { first: "The Bone Brothers: \"Two of us. One of you. Clack clack.\"", again: "The Bone Brothers: \"We told the others where you sleep.\"" },
   Vessa: { first: "Vessa: \"Lord Ganondorf sends his regards.\"", again: "Vessa: \"The fools could not finish you. I will.\"" },
+  Zorlak: { first: "Zorlak: \"The river is ours now, little hero.\"", again: "Zorlak: \"The water remembers you. So do I.\"" },
+  Captain: { first: "Captain Varek: \"I swore an oath to Hyrule once. Ganondorf pays better.\"", again: "Captain Varek: \"Kneel, boy.\"" },
+  Shadow: { first: "Shadow Link: \"...\"", again: "Shadow Link: \"...\"" },
+  Grumm: { first: "Grumm: \"Grumm crush rock. Grumm crush you.\"", again: "Grumm: \"Mountain angry. Grumm angrier.\"" },
 };
 export const TEAM_LINE = "\"Together, then!\" The nemeses have joined forces.";
 
 // --- 0.8.0: random encounters and first visits ---
 /** Each roaming kind's chance (0..1) to come when Link enters a place: the settings' defaults. */
-export const CHANCE: Record<string, number> = { Bones: 0.35, Rhasgar: 0.5, Gorrak: 0.3 };   // 0.9: Rhasgar the main one
+export const CHANCE: Record<string, number> = { Bones: 0.25, Rhasgar: 0.15, Gorrak: 0.2 };   // 0.11: rarer (the player found Rhasgar too frequent)   // 0.9: Rhasgar the main one
 
 /** On entering `map`: which kinds may come. A first visit at this age (once tracking has begun) brings one for sure
  *  (any unlocked roaming kind, no cooldown); else each unlocked roaming kind rolls its own chance, and only after
@@ -210,9 +255,8 @@ export const onEnter = (s: Story, map: string, adult: boolean, p: Progress, chan
   const story = { ...s, tracking: true, ...(seen.includes(map) ? {} : adult ? { adult: [...s.adult, map] } : { child: [...s.child, map] }) };
   if (quiet(map)) return { story, first, kinds: [] };
   const open = KINDS.filter((k) => k.roams && unlocked(k, p));
-  if (first) return { story, first, kinds: open.map((k) => k.id) };
-  if (!cooled) return { story, first, kinds: [] };
-  return { story, first, kinds: open.filter((k) => (rolls[k.id] ?? 1) < (chance[k.id] ?? 0)).map((k) => k.id) };
+  if (!cooled) return { story, first, kinds: [] };   // 0.11: a first visit no longer brings one for sure, only twice the chance
+  return { story, first, kinds: open.filter((k) => (rolls[k.id] ?? 1) < (chance[k.id] ?? 0) * (first ? 2 : 1)).map((k) => k.id) };
 };
 
 /** 0.9.1: after the game says Link died, what it was: his life back in play = a fairy revived him; still down after
@@ -234,3 +278,46 @@ export const unhunt = (s: Story, ids: string[]): Story => ({ ...s, hunting: s.hu
 /** Which hunters come into `map` (never a boss room; a locked one waits). */
 export const pursuers = (s: Story, p: Progress, map: string): Kind[] =>
   quiet(map) ? [] : KINDS.filter((k) => s.hunting.includes(k.id) && unlocked(k, p));
+
+// --- 0.11: the story told in lines (shown one after another; the game's own NPC texts are never changed) ---
+export const SCRIPT: Record<string, string[]> = {
+  castle: [
+    "Captain Varek: \"So the forest boy made it this far. Rhasgar, you said he was nothing.\"",
+    "Rhasgar: \"He... got lucky, Captain.\"",
+    "Vessa: \"Lucky twice is a pattern. I told you.\"",
+    "Captain Varek: \"Every raid, every rupee, every village burned: my orders. Now you meet the one who gave them.\"",
+  ],
+  shadow: ["Captain Varek: \"Then take the last gift of our master. Rise, shadow!\""],
+  ganonBeaten: ["Captain Varek: \"The Guard... will remember my name...\"", "Vessa: \"Run, Rhasgar! Tell the master!\""],
+  terrorFled: ["Rhasgar: \"The Captain will hear of this, boy.\""],
+  zoraFear: ["A Zora whispers: \"A lizard warrior and his gang took the river. They said a captain sent them.\""],
+  zoraFreed: ["The Zoras cheer: the river is free of Rhasgar's gang."],
+  goronFear: ["A Goron grumbles: \"Strange brutes on the mountain, brother. They work for some human captain.\""],
+  goronFreed: ["The Gorons cheer: the mountain is free of Rhasgar's gang!"],
+  hylianFear: ["A guard whispers: \"The Captain? He left the Guard the night the castle fell. Now he hunts for Ganondorf.\""],
+  hylianFreed: ["Captain Varek: \"Fall back! This is not over, boy. The shadow you fought in the lake answers to me now.\""],
+  townFear: ["Townsfolk whisper: \"A captain of the Guard was seen with lizard men at night...\""],
+};
+
+// --- 0.11: Ganon's Castle trial rooms, by position (one map). Room centres read from the game's own placements of
+// InsideGanonCastle (Land_InsideGanonCastle_RoomNN and the EftLoc_..._SageRoom_* locators; x, z in metres). ---
+export const TRIAL_ROOMS: Record<string, [number, number][]> = {
+  Forest: [[22.9, 19.5], [38.9, 47.3], [45.2, 58.1], [52.7, 71.2]],
+  Water: [[50.3, -21], [79.4, -21], [93.3, -21], [108.4, -21]],
+  Shadow: [[39.3, -90], [62.3, -129.8], [69.9, -142.9]],
+  Fire: [[-30.7, -75.2], [-49.5, -98.7], [-57, -111.7]],
+  Light: [[-40.5, -21], [-48, -21], [-56.4, -21], [-100, -21], [-115.2, -21]],
+  Spirit: [[-22.3, 18.6], [-41.4, 28.6], [-34.6, 45.5], [-42.2, 58.5]],
+};
+/** Which trial room Link is in (null: the central hall, the entrance, the tower above, or too far from any). */
+export const roomAt = (x: number, y: number, z: number): string | null => {
+  if (y > 120 || Math.hypot(x, z) < 16) return null;
+  let best: string | null = null, d = 22;
+  for (const [room, pts] of Object.entries(TRIAL_ROOMS)) for (const [px, pz] of pts) {
+    const e = Math.hypot(x - px, z - pz);
+    if (e < d) { d = e; best = room; }
+  }
+  return best;
+};
+/** Each trial room's mini-boss: one nemesis, once a save until beaten. */
+export const TRIAL_BOSS: Record<string, string> = { Forest: "Gorrak", Water: "Zorlak", Shadow: "Bones", Fire: "Grumm", Light: "Captain", Spirit: "Vessa" };

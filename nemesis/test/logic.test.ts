@@ -1,11 +1,11 @@
 // Nemesis tests: `Longshot.exe mod test` runs them headless over a fake game.
 import type { Tests } from "longshot/testing";
-import { KINDS, MAX_ACTORS, TEMPLE_MEDALS, actorsFor, freshNemesis, fromStored, fromStoredPack, fromStoredStory, isField, loss, pickKind, shouldAppear, gain, reward, roamingTeam, stake, onEnter, CHANCE, MINION_WAVES, afterFall, owesRefund, hunt, unhunt, pursuers, storyMeeting, storyWon, take, toughness, unlocked, win } from "../src/logic.ts";
+import { KINDS, MAX_ACTORS, TEMPLE_MEDALS, actorsFor, freshNemesis, fromStored, fromStoredPack, fromStoredStory, isField, loss, pickKind, shouldAppear, gain, reward, roamingTeam, stake, onEnter, CHANCE, MINION_WAVES, afterFall, owesRefund, hunt, unhunt, pursuers, regionOf, roomAt, shadowOk, storyMeeting, storyWon, take, toughness, unlocked, win } from "../src/logic.ts";
 
 export default {
   "0.7.0: unlocks by medallion, Vessa only in her two meetings, the boss after six, the gang in the castle": (_g, assert) => {
     const pack = fromStoredPack(undefined, { level: 4, mapsSince: 0, killsSince: 0, paid: [], lost: [] });
-    assert.equal(Object.keys(pack).length, 4);
+    assert.equal(Object.keys(pack).length, KINDS.length);
     assert.equal(pack.Rhasgar.level, 4, "an old save's record is Rhasgar's");
     const none = () => false;
     const p0 = { temples: [], light: true, requiem: false, adult: true };
@@ -27,29 +27,29 @@ export default {
     const met = { ...s0, met: KINDS.map((k) => k.id) };
     // 0.8: intro, then the team: an intro marks its kind met (main.ts spawnAll), so the next entry moves on
     const sI = { ...s0, met: ["Rhasgar", "Gorrak"] };
-    assert.equal(storyMeeting("Graveyard_Adult", true, p6, sI)?.id, "intro");
+    assert.equal(storyMeeting("Market_Child", true, p6, sI)?.id, "intro");
     const sI2 = storyWon({ ...sI, met: [...sI.met, "Bones"] }, "intro");
-    assert.equal(storyMeeting("Kakariko_Adult", true, p6, sI2)?.id, "boss", "after the intro, the team fight");
+    assert.equal(storyMeeting("Market_Child", true, p6, sI2)?.id, "boss", "after the intro, the team fight");
     // 0.8: random and first-visit encounters
     const r0 = { Bones: 0, Rhasgar: 0, Gorrak: 0 }, r1 = { Bones: 0.99, Rhasgar: 0.99, Gorrak: 0.99 };
     const old = onEnter(s0, "Kakariko_Child", false, p3, CHANCE, r1, true);
     assert.ok(!old.first && old.kinds.length === 0 && old.story.tracking && old.story.child.includes("Kakariko_Child"), "an old save: tracking starts, no first-visit flood");
     const fv = onEnter(old.story, "HyruleField_Child", false, p3, CHANCE, r1, false);
-    assert.ok(fv.first && fv.kinds.length === 3, "a first visit brings one, cooldown or not");
-    assert.deepEqual(onEnter(old.story, "LakeHylia_Child", false, kid, CHANCE, r1, false).kinds, ["Rhasgar"], "0.9: a child's first visit: Rhasgar");
+    assert.ok(fv.first, "first visit seen");
+    assert.deepEqual(onEnter(old.story, "LakeHylia_Child", false, kid, CHANCE, { Bones: 0.25, Rhasgar: 0.25, Gorrak: 0.25 }, true).kinds, ["Rhasgar"], "0.11: a first visit doubles the chance (0.25 < 2 x 0.15)"); assert.deepEqual(onEnter(old.story, "LakeHylia_Child", false, kid, CHANCE, r0, false).kinds, [], "0.11: no first-visit spawn inside the cooldown");
     assert.ok(onEnter(fv.story, "HyruleField_Adult", true, p3, CHANCE, r1, false).first, "adult counts again");
     assert.equal(onEnter(fv.story, "HyruleField_Child", false, p3, CHANCE, r1, true).kinds.length, 0, "seen: a high roll, none");
-    assert.deepEqual(onEnter(fv.story, "HyruleField_Child", false, p1, CHANCE, { ...r1, Bones: 0.3 }, true).kinds, ["Bones"], "each its own chance");
+    assert.deepEqual(onEnter(fv.story, "HyruleField_Child", false, p1, CHANCE, { ...r1, Bones: 0.2 }, true).kinds, ["Bones"], "each its own chance");
     assert.deepEqual(onEnter(fv.story, "HyruleField_Child", false, kid, CHANCE, r0, true).kinds, ["Rhasgar"], "a child: only Rhasgar rolls");
     assert.equal(onEnter(fv.story, "HyruleField_Child", false, p3, CHANCE, r0, false).kinds.length, 0, "seen and not cooled: none");
     assert.equal(onEnter(fv.story, "ShadowTemple_Boss", true, p3, CHANCE, r0, true).kinds.length, 0, "never in a boss room");
 
     assert.ok(!onEnter(s0, "X", true, p6, CHANCE, r0, true).kinds.includes("Vessa"), "Vessa never roams");
     assert.equal(fromStoredStory(JSON.parse(JSON.stringify(fv.story))).child.length, 2, "maps saved");
-    const noVessa = storyMeeting("Graveyard_Adult", true, p6, { ...s0, met: ["Rhasgar", "Gorrak", "Bones"] });
+    const noVessa = storyMeeting("Market_Child", true, p6, { ...s0, met: ["Rhasgar", "Gorrak", "Bones"] });
     assert.ok(noVessa?.id === "boss" && noVessa.kinds.some((k) => k.id === "Vessa"), "Vessa never met: no intro away from the Spirit Temple, she joins the team");
-    assert.equal(storyMeeting("Graveyard_Adult", true, p6, { ...s0, met: ["Rhasgar", "Gorrak"] })?.kinds[0].id, "Bones", "a roaming one not met comes alone first");
-    assert.equal(storyMeeting("Graveyard_Adult", true, p6, { ...met, vessa: 2 })?.id, "boss", "all six and all met: the team, the first place after");
+    assert.equal(storyMeeting("Market_Child", true, p6, { ...s0, met: ["Rhasgar", "Gorrak"] })?.kinds[0].id, "Bones", "a roaming one not met comes alone first");
+    assert.equal(storyMeeting("Market_Child", true, p6, { ...met, vessa: 2 })?.id, "boss", "all six and all met: the team, in Castle Town");
     assert.equal(storyMeeting("GanonCastle", true, p6, met), null, "Dark Link's place");
     assert.equal(storyMeeting("InsideGanonCastle", true, p6, { ...met, boss: true })?.id, "gang");
     assert.equal(roamingTeam(s0, p3, 0, 0), null, "no team with none met alone");
@@ -65,13 +65,33 @@ export default {
     assert.equal(pursuers(h, kid, "LonLonRanch_Child").length, 0, "a child: an adult-only hunter waits");
     assert.equal(pursuers(unhunt(h, ["Gorrak"]), p0, "LonLonRanch").length, 0, "beaten: back to its chance");
     assert.deepEqual(fromStoredStory(JSON.parse(JSON.stringify(h))).hunting, ["Gorrak"], "the hunt is saved");
-    assert.equal(storyMeeting("InsideGanonCastle", true, p6, { ...s0, boss: true, gang: true }), null, "beaten: gone");
+    assert.equal(storyMeeting("InsideGanonCastle", true, p6, { ...s0, boss: true, gang: true })?.id, "shadow", "0.11: the mercenaries beaten, Shadow Link");
+    assert.equal(storyMeeting("InsideGanonCastle", true, p6, { ...s0, gang: true, shadowCastle: true }), null, "beaten: gone");
+    assert.deepEqual(storyMeeting("InsideGanonCastle", true, p6, s0)?.kinds.map((k) => k.id), ["Captain", "Vessa", "Rhasgar"], "0.11: the three leaders in the castle (the Captain, the true leader)");
+    assert.equal(storyMeeting("Graveyard_Adult", true, p6, met), null, "0.11: the six-medallion fight only in Castle Town");
+    assert.equal(storyMeeting("Market_Child", true, p6, { ...met, boss: true })?.id, "shadow", "Castle Town: then Shadow Link");
+    assert.equal(storyMeeting("Market_Child", true, p6, { ...met, boss: true, shadowTown: true }), null);
+    assert.ok(!storyMeeting("Market_Child", true, p6, met)?.kinds.some((k) => k.boss), "Shadow Link is not in the team");
     assert.equal(storyWon(storyWon(s0, "vessa1"), "vessa2").vessa, 2);
     assert.equal(afterFall(0, true, 2), "wait", "0.9.1: died, life 0: wait (a fairy may come)");
     assert.equal(afterFall(16, true, 4), "revived", "a fairy gave his life back: the fight goes on");
     assert.equal(afterFall(16, false, 4), "wait", "not in play yet");
     assert.equal(afterFall(0, false, 16), "beaten", "still down after 15 s: a game over");
     assert.ok(owesRefund({ ...s0, zora: true }) && !owesRefund({ ...s0, zora: true, refunded: true }) && !owesRefund(s0), "0.9.2: the 50 back once, only to a save that met him at Zora's River before");
+    // 0.10: Rhasgar's gang terrorizes a lieutenant's region the first time, until beaten
+    const tz = storyMeeting("ZoraRiver_Child", false, kid, s0);
+    assert.ok(tz?.id === "terror" && tz.kinds.map((k) => k.id).join() === "Rhasgar,Zorlak", "Zora's River: Rhasgar + Zorlak");
+    assert.equal(storyMeeting("GoronCity_Child", false, kid, s0)?.kinds[1].id, "Grumm", "Goron City: Grumm");
+    assert.equal(storyMeeting("ZoraDomain_Child", false, kid, { ...s0, regions: ["zora"] }), null, "freed: not again");
+    assert.equal(regionOf("LakeHylia_Adult")?.lt, "Zorlak");
+    assert.ok(!KINDS.some((k) => k.region && unlocked(k, p6)), "a lieutenant never roams alone");
+    assert.ok(storyMeeting("Market_Child", true, p6, met)?.kinds.every((k) => !k.region), "never in the castle team");
+    assert.ok(regionOf("Market_Adult")?.lt === "Captain" && regionOf("KakarikoVillage_Adult")?.id === "hylian" && !regionOf("Market_Child"), "0.11: Varek leads the Hylian lands");
+    assert.equal(storyMeeting("Market_Adult", true, p6, s0)?.id, "terror", "Varek raids Castle Town first"); assert.equal(storyMeeting("Market_Adult", true, p6, { ...s0, regions: ["hylian"] })?.id, "shadow", "Varek beaten, after the Water Temple: Shadow Link there"); assert.equal(storyMeeting("Market_Adult", true, { temples: [], light: false, requiem: false, adult: true }, { ...s0, regions: ["hylian"] }), null, "no Shadow Link before the Water Temple");
+    assert.ok(!shadowOk({ temples: ["Forest"], light: false, requiem: false }) && shadowOk({ temples: ["Water"], light: false, requiem: false }), "0.11: Shadow Link only after the Water Temple");
+    assert.ok(roomAt(79.4, 98, -21) === "Water" && roomAt(-49.5, 104, -98.7) === "Fire" && roomAt(45.2, 103, 58.1) === "Forest", "0.11: trial rooms by position (game placements)");
+    assert.ok(roomAt(62.3, 105, -129.8) === "Shadow" && roomAt(-100, 100, -21) === "Light" && roomAt(-41.4, 105, 28.6) === "Spirit");
+    assert.ok(roomAt(0, 100, 0) === null && roomAt(0, 150, -24.6) === null && roomAt(300, 100, 300) === null, "hall, tower, far: none");
     const st3 = { ...kid, stones: 3 };
     assert.equal(storyMeeting("HyruleField_Child", false, st3, s0)?.id, "ambush", "0.9.1: three stones, the ambush in Hyrule Field");
     assert.equal(storyMeeting("HyruleField_Child", false, { ...kid, stones: 2 }, s0), null, "not before the third stone");
@@ -82,7 +102,7 @@ export default {
     const gang = actorsFor(KINDS);
     assert.equal(gang.length, MAX_ACTORS, "capped");
     assert.equal(gang.filter((x) => x === "Bones").length, 2, "two Stalfos");
-    assert.ok(reward(0, 1) === 50 && reward(10, 1) === 100 && reward(0, 4) >= 200, "rewards: 50-100 alone, 200+ a team");
+    assert.ok(reward(0, 1) === 20 && reward(10, 1) === 50 && reward(0, 4) === 120, "0.11 rewards: 20-50 alone, 100+ a team");
     assert.deepEqual(take(30, 0, 70), { rupees: 0, debt: 40 }, "what the wallet cannot pay is debt");
     assert.deepEqual(gain(0, 40, 100, 99), { rupees: 60, debt: 0 }, "a gain pays the debt first");
     assert.deepEqual(gain(90, 0, 100, 99), { rupees: 99, debt: 0 }, "held to the wallet");
