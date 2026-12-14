@@ -1,6 +1,6 @@
 // Nemesis 0.11.3 review checks over the fake game: the one-fight test pick, Vessa's cap and her early exit.
 import type { Tests } from "longshot/testing";
-import { GERUDO, GERUDO_OUT, capFor, gerudoOut } from "../src/logic.ts";
+import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, visit } from "../src/logic.ts";
 
 const nem = (game: { logs: { text: string }[] }) => game.logs.map((l) => l.text).filter((t) => t.startsWith("nemesis:"));
 
@@ -20,6 +20,22 @@ export default {
     assert.equal(gerudoOut(members, "v1", 5, "other"), undefined, "not Link's hit");
     assert.equal(gerudoOut(members, "c1", 5, "player"), undefined, "not a Gerudo underneath");
     assert.equal(gerudoOut([{ id: "Vessa", key: "v1", down: true }], "v1", 5, "player"), undefined, "already down");
+  },
+
+  "0.11.5: a regional raid (a new nemesis) comes only to the adult; a child meets none": (_g, assert) => {
+    const s = fromStoredStory(undefined);
+    const p = { temples: ["Forest", "Fire", "Water"], light: false, requiem: false, adult: false, stones: 3 };
+    assert.equal(storyMeeting("ZoraDomain_Child", false, p, s), null, "child Link at Zora's Domain: no Zorlak");
+    assert.equal(storyMeeting("ZoraDomain_Adult", true, { ...p, adult: true }, s)?.id, "terror", "adult Link: Zorlak's raid");
+  },
+
+  "0.11.5: a visit counts once per age, from any entry (a raid's map is no longer 'first visit' for ever)": (_g, assert) => {
+    const s = visit(fromStoredStory(undefined), "ZoraDomain_Child", false);
+    assert.ok(s.child.includes("ZoraDomain_Child") && s.tracking);
+    assert.equal(visit(s, "ZoraDomain_Child", false).child.length, s.child.length, "a second entry adds nothing");
+    assert.ok(!visit(s, "ZoraDomain_Child", false).adult.includes("ZoraDomain_Child"), "per age");
+    const e = onEnter(s, "ZoraDomain_Child", false, { temples: [], light: false, requiem: false }, { Rhasgar: 0.1 }, { Rhasgar: 0.15 }, true);
+    assert.equal(e.first, false, "after the raid there, a later entry is no first visit");
   },
 
   "test pick: no story meeting and no roll besides it, on any map": async (game, assert) => {

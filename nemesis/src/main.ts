@@ -24,7 +24,7 @@ import type { Rule } from "longshot";
 import {
   COOLDOWN_S, type Kind, KINDS, LINES, type Meeting, type Pack, type Progress, type Story, TEAM_LINE, TEMPLE_MEDALS, actorsFor,
   CHANCE, AMBUSH_LINE, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
-  storyMeeting, storyWon, GERUDO, capFor, gerudoOut, take, toughness, unlocked, win,
+  storyMeeting, storyWon, visit, GERUDO, capFor, gerudoOut, take, toughness, unlocked, win,
 } from "./logic.ts";
 
 const KEY = "nemesis.v1";          // 0.5: Rhasgar's record alone (read once, to carry his level over)
@@ -229,7 +229,7 @@ const entered = (next: string): void => {
   const buddy = m0?.id === "terror" ? companion(m0.kinds[0].id, adult, Math.random(), Math.random()) : null;
   const m = m0 && buddy ? { ...m0, kinds: [kind(buddy), ...m0.kinds] } : m0;
   if (m?.id === "shadow" && !SHADOW_SAFE) { /* 0.11: off, see SHADOW_SAFE */ }
-  else if (m && (m.id === "gang" || m.id === "ambush" || m.id === "terror" || m.id === "shadow" || newPlace)) { want = { meeting: m, kinds: m.kinds }; spawnAt = frame + 600; log.info(`nemesis: ${next}: story meeting ${m.id}`); return; }
+  else if (m && (m.id === "gang" || m.id === "ambush" || m.id === "terror" || m.id === "shadow" || newPlace)) { story = visit(story, next, adult); save(); want = { meeting: m, kinds: m.kinds }; spawnAt = frame + 600; log.info(`nemesis: ${next}: story meeting ${m.id}`); return; }
   if (false && next === "ZoraRiver_Child" && !story.zora2 && !opt("force")) {   // 0.11.2: off, Rhasgar only by chance now   // asked for: Rhasgar at Zora's River (0.9.1: again, the 0.9.0 one cut short)
     story = { ...story, zora: true, zora2: true, refunded: story.refunded || !story.zora, met: story.met.filter((id) => id !== "Rhasgar") }; save();
     want = { meeting: null, kinds: [kind("Rhasgar")] }; spawnAt = frame + 600; log.info(`nemesis: ${next}: Rhasgar comes (asked for here)`); return;
@@ -255,7 +255,7 @@ const entered = (next: string): void => {
     pack = { ...pack, Rhasgar: { ...r0, mapsSince: r0.mapsSince + 1 } };
     go = shouldAppear(pack.Rhasgar, next, Math.random(), opt("force"));
   }
-  log.info(`nemesis: ${next}: ${go ? "one may come" : "not now"} (temple medallions ${p.temples.length}, ${Math.round((frame - lastAt) / 60)} s since the last${why}${allow ? `, rolled ${allow.join("/") || "none"}` : ""})`);
+  log.info(`nemesis: ${next}: ${go ? "one may come" : "not now"} (temple medallions ${p.temples.length}, ${lastAt < 0 ? "none yet this session" : `${Math.round((frame - lastAt) / 60)} s since the last`}${why}${allow ? `, rolled ${allow.join("/") || "none"}` : ""})`);
   if (go) { want = { meeting: null, kinds: opt("force") ? KINDS : [], allow }; spawnAt = frame + 600; }   // the test toggle: the whole gang   // 10 s in: an arrival event can hold play
 };
 
@@ -348,6 +348,7 @@ const linkFell = (): void => {   // a roaming one wins (down a level, never agai
   else for (const id of new Set(fight.members.map((m) => m.id))) pack = { ...pack, [id]: { ...pack[id], level: Math.max(0, pack[id].level - 1) } };
   save();
   end("Link fell");
+  map = "";   // 0.11.5: the game over's continue reloads the same map, often between two polls: decide again there (a story fight comes back)
 };
 
 // 0.9.1: a wave of minions round Link (fail open: a refused spawn is skipped); the next once this one is down.

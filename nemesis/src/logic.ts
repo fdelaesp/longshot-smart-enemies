@@ -173,7 +173,7 @@ export const storyMeeting = (map: string, adult: boolean, p: Progress, s: Story)
   const r = regionOf(map);
   // 0.11: Varek beaten in the Hylian lands, after the Water Temple: Shadow Link, a mini-boss fight there (until beaten)
   if (r?.id === "hylian" && s.regions.includes("hylian") && shadowOk(p) && !s.shadowHylian && !quiet(map) && !(allSix(p) && /^Market/.test(map))) return { id: "shadow", kinds: [kind("Shadow")] };
-  if (r && !s.regions.includes(r.id) && !quiet(map)) return { id: "terror", kinds: [kind(r.lt)] };   // 0.11.1: the lieutenant alone (Rhasgar along every time was too much)
+  if (r && adult && !s.regions.includes(r.id) && !quiet(map)) return { id: "terror", kinds: [kind(r.lt)] };   // 0.11.1: the lieutenant alone (Rhasgar along every time was too much)
   if (map.startsWith("DesertColossus") && !adult && p.requiem && s.vessa === 0) return { id: "vessa1", kinds: [kind("Vessa")] };
   if (map.startsWith("SpiritTemple") && adult && (s.knuckle || p.temples.includes("Spirit")) && s.vessa < 2)
     return { id: "vessa2", kinds: [kind("Vessa")] };
@@ -255,11 +255,16 @@ export const CHANCE: Record<string, number> = { Bones: 0.25, Rhasgar: 0.15, Gorr
 /** On entering `map`: which kinds may come. A first visit at this age (once tracking has begun) brings one for sure
  *  (any unlocked roaming kind, no cooldown); else each unlocked roaming kind rolls its own chance, and only after
  *  the 90 s cooldown. `rolls[id]` 0..1. Also returns the story with the map marked seen (tracking begun). */
-export const onEnter = (s: Story, map: string, adult: boolean, p: Progress, chance: Record<string, number>,
-  rolls: Record<string, number>, cooled: boolean): { story: Story; first: boolean; kinds: string[] } => {
+/** The map counted as seen at this age (0.11.5: every entry, a story meeting's too: before, a raid's map stayed
+ *  "first visit" for ever, so beating Zorlak at Zora's Domain was followed by a doubled first-visit roll there). */
+export const visit = (s: Story, map: string, adult: boolean): Story => {
   const seen = adult ? s.adult : s.child;
-  const first = s.tracking && !seen.includes(map);
-  const story = { ...s, tracking: true, ...(seen.includes(map) ? {} : adult ? { adult: [...s.adult, map] } : { child: [...s.child, map] }) };
+  return { ...s, tracking: true, ...(seen.includes(map) ? {} : adult ? { adult: [...s.adult, map] } : { child: [...s.child, map] }) };
+};
+export const onEnter =(s: Story, map: string, adult: boolean, p: Progress, chance: Record<string, number>,
+  rolls: Record<string, number>, cooled: boolean): { story: Story; first: boolean; kinds: string[] } => {
+  const first = s.tracking && !(adult ? s.adult : s.child).includes(map);
+  const story = visit(s, map, adult);
   if (quiet(map)) return { story, first, kinds: [] };
   const open = KINDS.filter((k) => k.roams && unlocked(k, p));
   if (!cooled) return { story, first, kinds: [] };   // 0.11: a first visit no longer brings one for sure, only twice the chance
