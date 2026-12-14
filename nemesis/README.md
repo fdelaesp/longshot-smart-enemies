@@ -81,3 +81,22 @@ The game's own NPC texts are never changed: the API only replaces texts statical
 
 - Regional raids: the lieutenant alone; 20% of raids one of the three leaders joins (a child meets only Rhasgar).
 - Ammo drops on a win, of a kind Link has a container for: arrows/seeds 10 (20 vs a team), bombs/nuts 5 (10), sticks 3 (5). Needs the `items.grant` permission.
+
+## Rule table (audit 2026-12-14, Nemesis 0.11.2; latest request wins)
+
+| Rule | User request (date, local) | Code | Test |
+|---|---|---|---|
+| Rhasgar by chance only: 10% default, 5 min between encounters, a first visit doubles the chance | "rhazgar is appearing too many times now..." (12-13 ~23:30), "razgar has appeared again many times..." (12-14) | `logic.ts` CHANCE, COOLDOWN_S, onEnter; mod.toml chanceRhasgar; the forced Zora's River visit is off | logic.test.ts "first visit doubles the chance", "no first-visit spawn inside the cooldown" |
+| Pursuit: left unbeaten, he comes on the next map | pursuit request (12-13) | `logic.ts` hunt/pursuers; main.ts end() | "pursuit" asserts |
+| Respawn when the game removes him mid-fight (3 times) | "Rhasgar vanish" fix (12-13) | main.ts removed handler, BACK_MAX | none (runtime only; seen in real play 12-13) |
+| A fairy revive is not a death | fairy bug report (12-13) | `logic.ts` afterFall; main.ts update | afterFall asserts |
+| Others (Gorrak, Bones) adult only; teams of 2 after a medallion, 3 after three; a team only when 2+ kinds roll in | 12-13 plan; 0.11.2 audit | `logic.ts` unlocked, teamSize; main.ts roaming branch | unlock and team asserts |
+| Regional lieutenants: Zorlak (Zora), Grumm (Goron), Captain Varek (adult Castle Town, Kakariko); raid every entry until beaten; 20% one of the three leaders joins | approved regional plan (12-13); "varek deberia aparecer..." (12-13 ~23:45); "the local bad guy is ok..." (12-14) | `logic.ts` REGIONS, storyMeeting, companion | "Zora's River: Zorlak alone", "Varek leads the Hylian lands", companion asserts |
+| NPC reactions and dialog: rumours on raids, freed-region lines, Triumvirate dialog | "remember the full on dialog and npcs reacting" (12-13) | `logic.ts` SCRIPT; main.ts talk() | none (on-screen text) |
+| Evil Triumvirate in Ganon's Castle (Varek the true leader, Vessa, Rhasgar) | "evil guard of the hylian army who is the true leader. and a gerudo..." (12-13) | `logic.ts` LEADERS, storyMeeting | "the three leaders in the castle" |
+| Trial-room guardians by position, once a save until beaten | "edit the code there then to know in which area you are" (12-13) | `logic.ts` TRIAL_ROOMS, roomAt, TRIAL_BOSS; main.ts update | roomAt asserts |
+| Shadow Link with phantoms, only after the Water Temple: after the Triumvirate, in Castle Town after six medallions (team first, one Shadow Link), in the Hylian lands after Varek | "shadow link debe aparecer solo despues de su pelea en el templo del agua" (12-13 ~23:45) | `logic.ts` shadowOk, shadowWon, PHANTOM_WAVES | shadowOk and Castle Town order asserts |
+| Child ambush in Hyrule Field after the three stones | ambush request (12-13) | `logic.ts` storyMeeting; MINION_WAVES | ambush asserts |
+| Rewards 20-50 alone, 100-120 team; 125-rupee clawback once, only for saves from before 0.11 | "less rupies given and remove rupies from my save too" (12-13 ~23:15) | `logic.ts` reward, CLAWBACK, Story.fresh | reward and "a new save is fresh" asserts |
+| Ammo drops for ammo Link can carry | "other rewards besides rupies like certain kind of ammo" (12-14) | `logic.ts` AMMO, ammoReward | ammo asserts |
+| Test toggles never write the save | 0.11.2 audit | main.ts save() | none |

@@ -125,12 +125,12 @@ export const fromStoredPack = (v: unknown, old: unknown): Pack => {
 export type Story = { vessa: number; knuckle: boolean; boss: boolean; gang: boolean; met: string[]; debt: number;
   /** 0.8: maps seen as a child and as an adult (a first visit brings one), and whether tracking has begun (a save
    *  from before starts it at its next map, which counts as seen: no flood of "first" visits). */
-  child: string[]; adult: string[]; tracking: boolean; zora: boolean; zora2: boolean; ambush: boolean; refunded: boolean; hunting: string[]; back93: boolean; regions: string[]; shadowCastle: boolean; shadowTown: boolean; shadowHylian: boolean; trials: string[]; clawed: boolean };
+  child: string[]; adult: string[]; tracking: boolean; zora: boolean; zora2: boolean; ambush: boolean; refunded: boolean; hunting: string[]; back93: boolean; regions: string[]; shadowCastle: boolean; shadowTown: boolean; shadowHylian: boolean; trials: string[]; clawed: boolean; fresh: boolean };
 export const fromStoredStory = (v: unknown): Story => {
   const o = v && typeof v === "object" ? v as Record<string, unknown> : {};
   return { vessa: int(o.vessa, 2), knuckle: o.knuckle === true, boss: o.boss === true, gang: o.gang === true,
     met: strings(o.met).filter((id) => KINDS.some((k) => k.id === id)), debt: int(o.debt, 99999),
-    child: maps(o.child), adult: maps(o.adult), tracking: o.tracking === true, zora: o.zora === true, zora2: o.zora2 === true, ambush: o.ambush === true, refunded: o.refunded === true, back93: o.back93 === true, regions: strings(o.regions).filter((id) => REGIONS.some((r) => r.id === id)), shadowCastle: o.shadowCastle === true, shadowTown: o.shadowTown === true, shadowHylian: o.shadowHylian === true, trials: strings(o.trials).filter((r) => r in TRIAL_ROOMS), clawed: o.clawed === true,
+    child: maps(o.child), adult: maps(o.adult), tracking: o.tracking === true, zora: o.zora === true, zora2: o.zora2 === true, ambush: o.ambush === true, refunded: o.refunded === true, back93: o.back93 === true, regions: strings(o.regions).filter((id) => REGIONS.some((r) => r.id === id)), shadowCastle: o.shadowCastle === true, shadowTown: o.shadowTown === true, shadowHylian: o.shadowHylian === true, trials: strings(o.trials).filter((r) => r in TRIAL_ROOMS), clawed: o.clawed === true, fresh: o.fresh === true || !(v && typeof v === "object"),
     hunting: strings(o.hunting).filter((id) => KINDS.some((k) => k.id === id && k.roams)) };
 };
 

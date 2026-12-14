@@ -104,7 +104,7 @@ const drawBar = (life: number | null): void => {
 };
 
 const load = (): void => { pack = fromStoredPack(storage.save.get(KEY2), storage.save.get(KEY)); story = fromStoredStory(storage.save.get(KEY3)); lastRupees = -1; };
-const save = (): void => { if (storage.save.slot() !== null) { storage.save.set(KEY2, pack); storage.save.set(KEY3, story); } };
+const save = (): void => { if (storage.save.slot() !== null && !opt("testFights") && !opt("force") && !opt("testAmbush")) { storage.save.set(KEY2, pack); storage.save.set(KEY3, story); } };   // a test toggle never writes the save
 const clearRules = (): void => { for (const r of live) r.remove(); live = []; };
 
 const dropMinions = (): void => { for (const k of minions?.keys ?? []) try { actors.remove(k); } catch { /* gone */ } minions = null; };
@@ -192,6 +192,7 @@ load();
 const entered = (next: string): void => {
   if (fellAt >= 0) linkFell();
   if (fight) end("map changed");
+  want = null; place = null; spawnAt = -1;   // 0.11.2: nothing pending carries into the next map
   map = next;
   const newPlace = next !== lastEntered;
   lastEntered = next;
@@ -199,7 +200,7 @@ const entered = (next: string): void => {
   const p = progress();
   const adult = game.state().age === "adult";
   if (/^Market/.test(next) && !townSaid && story.met.includes("Rhasgar") && !story.gang) { townSaid = true; talk(SCRIPT.townFear); }   // rumours in town
-  const tf = opt("testFights") ? (next.startsWith("KokiriForest") ? "terror" : next.startsWith("HyruleField") ? (testGang++ ? "gang" : "shadow") : null) : null;   // the test toggle
+  const tf = opt("testFights") ? (next.startsWith("KokiriForest") ? "terror" : next.startsWith("HyruleField") ? (testGang++ ? "shadow" : "gang") : null) : null;   // the test toggle
   const m0 = tf === "terror" ? { id: "terror" as const, kinds: [kind("Zorlak")] }
     : tf === "shadow" ? { id: "shadow" as const, kinds: [kind("Shadow")] } : tf === "gang" ? { id: "gang" as const, kinds: LEADERS.map(kind) }
     : opt("story") ? storyMeeting(next, adult, p, story) : null;
@@ -207,7 +208,7 @@ const entered = (next: string): void => {
   const m = m0 && buddy ? { ...m0, kinds: [kind(buddy), ...m0.kinds] } : m0;
   if (m?.id === "shadow" && !SHADOW_SAFE) { /* 0.11: off, see SHADOW_SAFE */ }
   else if (m && (m.id === "gang" || m.id === "ambush" || m.id === "terror" || m.id === "shadow" || newPlace)) { want = { meeting: m, kinds: m.kinds }; spawnAt = frame + 600; log.info(`nemesis: ${next}: story meeting ${m.id}`); return; }
-  if (next === "ZoraRiver_Child" && !story.zora2 && !opt("force")) {   // asked for: Rhasgar at Zora's River (0.9.1: again, the 0.9.0 one cut short)
+  if (false && next === "ZoraRiver_Child" && !story.zora2 && !opt("force")) {   // 0.11.2: off, Rhasgar only by chance now   // asked for: Rhasgar at Zora's River (0.9.1: again, the 0.9.0 one cut short)
     story = { ...story, zora: true, zora2: true, refunded: story.refunded || !story.zora, met: story.met.filter((id) => id !== "Rhasgar") }; save();
     want = { meeting: null, kinds: [kind("Rhasgar")] }; spawnAt = frame + 600; log.info(`nemesis: ${next}: Rhasgar comes (asked for here)`); return;
   }
@@ -301,7 +302,7 @@ const linkFell = (): void => {   // a roaming one wins (down a level, never agai
   if (!fight) return;
   const ids = [...new Set(fight.members.map((m) => m.id))];
   const st = player.state();
-  const t = take(st?.rupees ?? 0, story.debt, stake(Math.max(...ids.map((id) => pack[id].level)), fight.meeting === "ambush" ? AMBUSH_TEAM : ids.length));
+  const t = take(st?.rupees ?? 0, story.debt, stake(Math.max(...ids.map((id) => pack[id].level)), fight.meeting === "ambush" || fight.meeting === "shadow" ? AMBUSH_TEAM : ids.length));
   const lost = (st?.rupees ?? 0) - t.rupees + (t.debt - story.debt);
   story = { ...story, debt: t.debt };
   try { player.set({ rupees: t.rupees }); lastRupees = t.rupees; } catch { /* the wallet could not be written now */ }
@@ -341,11 +342,12 @@ const callWave = async (): Promise<void> => {
 
 update.on((f) => {
   frame = f.frame;
-  if (frame % 60 === 20 && !fight && !want && map.startsWith("InsideGanonCastle") && opt("on") && game.state().mode === "play") {   // 0.11: trial rooms
+  if (frame % 60 === 20 && !fight && !want && map.startsWith("InsideGanonCastle") && opt("on") && opt("story") && game.state().mode === "play") {   // 0.11: trial rooms
     const c = player.state()?.position, room = c ? roomAt(c.x, c.y, c.z) : null;
     if (room && !story.trials.includes(room) && !has(kind(TRIAL_BOSS[room]).base)) {
+      if (trialRoom !== room) talk([`The ${room} Trial: ${kind(TRIAL_BOSS[room]).name} guards it.`]);   // once a room, not every retry
       trialRoom = room; want = { meeting: { id: "trial", kinds: [kind(TRIAL_BOSS[room])] }, kinds: [kind(TRIAL_BOSS[room])] }; spawnAt = frame + 60;
-      talk([`The ${room} Trial: ${kind(TRIAL_BOSS[room]).name} guards it.`]); log.info(`nemesis: trial room ${room}: ${TRIAL_BOSS[room]}`);
+      log.info(`nemesis: trial room ${room}: ${TRIAL_BOSS[room]}`);
     }
   }
   if (lines.length && frame >= lineAt && game.state().mode === "play") { ui.notify(lines.shift()!, { seconds: 5 }); lineAt = frame + 330; }
@@ -353,7 +355,7 @@ update.on((f) => {
     story = { ...hunt(story, ["Rhasgar"]), back93: true }; save();   // 0.9.3: the Rhasgar the game took at Zora's River follows Link
     log.info("nemesis: Rhasgar hunts Link again (taken by the game in 0.9.1)");
   }
-  if (frame % 60 === 50 && !story.clawed && story.met.includes("Rhasgar") && game.state().mode === "play" && storage.save.slot() !== null) {
+  if (frame % 60 === 50 && !story.clawed && !story.fresh && story.met.includes("Rhasgar") && game.state().mode === "play" && storage.save.slot() !== null) {
     const r = player.state()?.rupees;   // once: a save paid at the old (bigger) rates gives some back, as the player asked
     if (r != null) try {
       const to = Math.max(0, r - CLAWBACK);
@@ -410,7 +412,7 @@ update.on((f) => {
     let kinds = w.kinds;
     if (!w.meeting && !kinds.length) {   // a roaming one: which kind, now that the map's own enemies are out
       const p = progress();
-      const t = roamingTeam(story, p, Math.random(), Math.random());
+      const t = (w.allow?.length ?? 0) >= 2 ? roamingTeam(story, p, Math.random(), Math.random()) : null;   // 0.11.2: a team only when 2+ kinds rolled in
       const k = pickKind(pack, map, p, has, Math.random(), w.allow);
       kinds = t && !t.some((x) => has(x.base) || pack[x.id].lost.includes(map)) ? t : k ? [k] : [];
       const reg = regionOf(map);   // 0.10: the mercenaries team up with the local lieutenant, half the time, once his region was freed

@@ -81,6 +81,7 @@ export default {
     // 0.10: Rhasgar's gang terrorizes a lieutenant's region the first time, until beaten
     const tz = storyMeeting("ZoraRiver_Child", false, kid, s0);
     assert.ok(tz?.id === "terror" && tz.kinds.map((k) => k.id).join() === "Zorlak", "0.11.1: Zora's River: Zorlak alone");
+    assert.ok(fromStoredStory(undefined).fresh && !fromStoredStory({ met: ["Rhasgar"] }).fresh && fromStoredStory({ fresh: true }).fresh, "0.11.2: a new save is fresh (no clawback); an older one is not");
     assert.equal(ammoReward(() => 0, 1, 0), null, "0.11.1: no bag, no ammo");
     const kidAmmo = ammoReward((it) => (it === "Item_BulletBag_Small" ? 1 : 0), 3, 0.5);
     assert.ok(kidAmmo?.item === "Item_DekuSeed" && kidAmmo.count === 20, "0.11.1: only ammo he can carry, more for a team");
