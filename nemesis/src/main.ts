@@ -104,6 +104,8 @@ const drawBar = (life: number | null): void => {
 };
 
 const load = (): void => { pack = fromStoredPack(storage.save.get(KEY2), storage.save.get(KEY)); story = fromStoredStory(storage.save.get(KEY3)); lastRupees = -1; };
+/** The size a fight counts as, for its reward, its ammo and its stake alike: the ambush and Shadow Link (with his phantoms) as a team. */
+const sizeOf = (meeting: string | null, members: number): number => (meeting === "ambush" || meeting === "shadow" ? AMBUSH_TEAM : members);
 const save = (): void => { if (storage.save.slot() !== null && !opt("testFights") && !opt("force") && !opt("testAmbush")) { storage.save.set(KEY2, pack); storage.save.set(KEY3, story); } };   // a test toggle never writes the save
 const clearRules = (): void => { for (const r of live) r.remove(); live = []; };
 
@@ -243,10 +245,10 @@ const won = (): void => {   // every member down
   minions = null;
   const st = player.state();
   const ids = [...new Set(f.members.map((m) => m.id))];
-  const pay = reward(Math.max(...ids.map((id) => pack[id].level)), f.meeting === "ambush" || f.meeting === "shadow" ? AMBUSH_TEAM : ids.length);
+  const pay = reward(Math.max(...ids.map((id) => pack[id].level)), sizeOf(f.meeting, ids.length));
   for (const id of ids) pack = { ...pack, [id]: win(pack[id], map, 0, 0).next };   // (its rupees: the stakes below)
   try {   // 0.11.1: ammo too, of a kind Link carries (fails open: no grant permission, nothing given)
-    const am = ammoReward((it) => { try { return items.held(it) ?? 0; } catch { return 0; } }, f.meeting === "ambush" || f.meeting === "shadow" ? AMBUSH_TEAM : ids.length, Math.random());
+    const am = ammoReward((it) => { try { return items.held(it) ?? 0; } catch { return 0; } }, sizeOf(f.meeting, ids.length), Math.random());
     if (am) { items.grant(am.item, { count: am.count }).catch(() => { /* not given */ }); talk([`They dropped ${am.count} ${am.name}.`]); log.info(`nemesis: ammo ${am.item} x${am.count}`); }
   } catch (e) { log.warn(`nemesis: ammo not given: ${e instanceof Error ? e.message : String(e)}`); }
   if (f.meeting === "trial" && trialRoom && !story.trials.includes(trialRoom)) { story = { ...story, trials: [...story.trials, trialRoom] }; talk([`The ${trialRoom} Trial's guardian falls.`]); }
@@ -302,7 +304,7 @@ const linkFell = (): void => {   // a roaming one wins (down a level, never agai
   if (!fight) return;
   const ids = [...new Set(fight.members.map((m) => m.id))];
   const st = player.state();
-  const t = take(st?.rupees ?? 0, story.debt, stake(Math.max(...ids.map((id) => pack[id].level)), fight.meeting === "ambush" || fight.meeting === "shadow" ? AMBUSH_TEAM : ids.length));
+  const t = take(st?.rupees ?? 0, story.debt, stake(Math.max(...ids.map((id) => pack[id].level)), sizeOf(fight.meeting, ids.length)));
   const lost = (st?.rupees ?? 0) - t.rupees + (t.debt - story.debt);
   story = { ...story, debt: t.debt };
   try { player.set({ rupees: t.rupees }); lastRupees = t.rupees; } catch { /* the wallet could not be written now */ }
