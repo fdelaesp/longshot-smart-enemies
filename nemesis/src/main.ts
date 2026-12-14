@@ -126,7 +126,7 @@ const dropMinions = (): void => { for (const k of minions?.keys ?? []) try { act
 const end = (why: string): void => {
   if (fight && !fight.meeting && (why === "map changed" || why === "Link ran off" || why === "lost")) {   // 0.9.2: left standing, it hunts him
     const left = [...new Set(fight.members.filter((m) => !m.down).map((m) => m.id))];
-    if (left.length) { story = hunt(story, left); save(); log.info(`nemesis: ${left.join("+")} hunts Link (not beaten)`); }
+    const roam = left.filter((id) => kind(id).roams); if (roam.length) { story = hunt(story, roam); save(); log.info(`nemesis: ${roam.join("+")} hunts Link (not beaten)`); }   // only roamers hunt (Vessa, the lieutenants and Shadow keep their places)
   }
   if (fight) for (const m of fight.members) if (!m.down && m.key) try { actors.remove(m.key); } catch { /* already gone (a load) */ }
   dropMinions();
