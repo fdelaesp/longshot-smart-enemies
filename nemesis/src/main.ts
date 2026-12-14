@@ -23,7 +23,7 @@ import log from "longshot/log";
 import type { Rule } from "longshot";
 import {
   COOLDOWN_S, type Kind, KINDS, LINES, type Meeting, type Pack, type Progress, type Story, TEAM_LINE, TEMPLE_MEDALS, actorsFor,
-  CHANCE, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
+  CHANCE, AMBUSH_LINE, AMBUSH_TEAM, afterFall, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
   storyMeeting, storyWon, take, toughness, unlocked, win,
 } from "./logic.ts";
 
@@ -53,10 +53,11 @@ let live: Rule[] = [];
 let buff: Rule | null = null;
 let buffUntil = -1;
 let frame = 0;
-let lastRupees = -1;               // the wallet a second ago: a rise pays the debt first
+let lastRupees = -1;
+let minions: { keys: string[]; wave: number; at: number } | null = null;   // 0.9.1: the ambush's minions; `at`: next wave's frame               // the wallet a second ago: a rise pays the debt first
 
 function KINDS0(): Kind { return kind("Rhasgar"); }
-const opt = (id: "on" | "force" | "every" | "story"): boolean => {   // a toggle may come as true or 1 (LONGSHOT_SET)
+const opt = (id: "on" | "force" | "every" | "story" | "testAmbush"): boolean => {   // a toggle may come as true or 1 (LONGSHOT_SET)
   try { const v: unknown = settings.get(id); return v === true || v === 1 || v === "1"; } catch { return false; }
 };
 const pct = (id: "Bones" | "Rhasgar" | "Gorrak"): number => {   // a chance slider, 0..100 %
@@ -66,7 +67,7 @@ const held = (item: string): boolean => { try { return (items.held(item) ?? 0) >
 const progress = (): Progress => opt("force")
   ? { temples: TEMPLE_MEDALS, light: false, requiem: true, adult: true }   // the test toggle: every roaming kind, no boss fight
   : { temples: TEMPLE_MEDALS.filter((m) => held(`Item_Medal_${m}`)), light: held("Item_Medal_Light"), requiem: held("Item_Melody_SpiritRequiem"),
-      adult: game.state().age === "adult" };
+      adult: game.state().age === "adult", stones: opt("testAmbush") ? 3 : ["Forest", "Fire", "Water"].filter((s) => held(`Item_Stone_${s}`)).length };
 
 // The bar (bottom right): the nemesis' level out of 10, and while a fight is on, the life left in it.
 let barCanvas: ReturnType<typeof ui.createCanvas> | null = null, barShown = "";
@@ -95,8 +96,10 @@ const load = (): void => { pack = fromStoredPack(storage.save.get(KEY2), storage
 const save = (): void => { if (storage.save.slot() !== null) { storage.save.set(KEY2, pack); storage.save.set(KEY3, story); } };
 const clearRules = (): void => { for (const r of live) r.remove(); live = []; };
 
+const dropMinions = (): void => { for (const k of minions?.keys ?? []) try { actors.remove(k); } catch { /* gone */ } minions = null; };
 const end = (why: string): void => {
   if (fight) for (const m of fight.members) if (!m.down) actors.remove(m.key);
+  dropMinions();
   log.info(`nemesis: ${fight ? fight.meeting ?? fight.members[0]?.id : "none"} ends (${why})`);
   fight = null; awaySince = -1; missing = 0;
   clearRules();
@@ -157,6 +160,7 @@ const spawnAll = async (pos: { x: number; y: number; z: number }, w: { meeting: 
     say = `${first ? LINES[shown.id].first : LINES[shown.id].again} (level ${pack[shown.id].level + 1})`;
     if (first) { story = { ...story, met: [...story.met, shown.id] }; save(); }   // met alone: it can join a team now
   }
+  if (w.meeting?.id === "ambush") { say = AMBUSH_LINE; minions = { keys: [], wave: 0, at: frame + 120 }; }   // the first wave 2 s in
   ui.notify(say, { seconds: 6 });
   if (members.some((m) => m.id === "Rhasgar")) try { mods.emit("level", pack.Rhasgar.level); } catch { /* none listens */ }   // Smart Enemies scales his items by it
   log.info(`nemesis: ${w.meeting?.id ?? "roaming"} in ${map}: ${members.map((m) => `${m.id}#${m.key}`).join(", ")} (of ${ids.length})`);
@@ -167,6 +171,7 @@ load();
 
 // ponytail: the map is read once a second, not from mapLoaded: that event missed a teleported arrival in testing.
 const entered = (next: string): void => {
+  if (fellAt >= 0) linkFell();
   if (fight) end("map changed");
   map = next;
   const newPlace = next !== lastEntered;
@@ -175,9 +180,9 @@ const entered = (next: string): void => {
   const p = progress();
   const adult = game.state().age === "adult";
   const m = opt("story") ? storyMeeting(next, adult, p, story) : null;
-  if (m && (m.id === "gang" || newPlace)) { want = { meeting: m, kinds: m.kinds }; spawnAt = frame + 600; log.info(`nemesis: ${next}: story meeting ${m.id}`); return; }
-  if (next === "ZoraRiver_Child" && !story.zora && !opt("force")) {   // 0.9, asked once: Rhasgar at Zora's River
-    story = { ...story, zora: true }; save();
+  if (m && (m.id === "gang" || m.id === "ambush" || newPlace)) { want = { meeting: m, kinds: m.kinds }; spawnAt = frame + 600; log.info(`nemesis: ${next}: story meeting ${m.id}`); return; }
+  if (next === "ZoraRiver_Child" && !story.zora2 && !opt("force")) {   // asked for: Rhasgar at Zora's River (0.9.1: again, the 0.9.0 one cut short)
+    story = { ...story, zora: true, zora2: true, met: story.met.filter((id) => id !== "Rhasgar") }; save();
     want = { meeting: null, kinds: [kind("Rhasgar")] }; spawnAt = frame + 600; log.info(`nemesis: ${next}: Rhasgar comes (asked for here)`); return;
   }
   let go: boolean, allow: string[] | undefined, why = "";
@@ -201,9 +206,11 @@ const entered = (next: string): void => {
 const won = (): void => {   // every member down
   const f = fight;
   if (!f) return;
+  for (const k of minions?.keys ?? []) corpses.push({ key: k, at: frame + 300 });   // his minions scatter with him
+  minions = null;
   const st = player.state();
   const ids = [...new Set(f.members.map((m) => m.id))];
-  const pay = reward(Math.max(...ids.map((id) => pack[id].level)), ids.length);
+  const pay = reward(Math.max(...ids.map((id) => pack[id].level)), f.meeting === "ambush" ? AMBUSH_TEAM : ids.length);
   for (const id of ids) pack = { ...pack, [id]: win(pack[id], map, 0, 0).next };   // (its rupees: the stakes below)
   if (f.meeting) story = storyWon(story, f.meeting);
   const g = gain(st?.rupees ?? 0, story.debt, pay, st?.maxRupees ?? 99);
@@ -214,7 +221,7 @@ const won = (): void => {   // every member down
   buff?.remove();
   buff = rules.damageTaken.add({ scale: 0.75 });
   buffUntil = frame + BUFF_SECONDS * 60;
-  const who = f.meeting === "boss" || f.meeting === "gang" ? "The nemeses fall" : `${kind(f.members[0].id).name} falls`;
+  const who = f.meeting === "ambush" ? "Rhasgar and his minions fall" : f.meeting === "boss" || f.meeting === "gang" ? "The nemeses fall" : `${kind(f.members[0].id).name} falls`;
   ui.notify(`${who}: ${pay} rupees${story.debt ? ` (debt left: ${story.debt})` : ""}, full health, and hits hurt less for a while`, { seconds: 6 });
   log.info(`nemesis: ${f.meeting ?? f.members[0].id} beaten in ${map}: levels ${f.members.map((m) => `${m.id} ${pack[m.id].level}`).join(", ")}`);
   for (const m of f.members) corpses.push({ key: m.key, at: frame + 300 });   // their deaths play, then they go
@@ -227,6 +234,7 @@ actors.damaged.on((e) => {
   if (e.sourceKind !== "player" || e.life !== 0 || e.type === "Player") return;
   const m = fight?.members.find((x) => x.key === e.key && !x.down);   // decided here, not in died: damaged comes after died
   if (m) { m.down = true; if (fight!.members.every((x) => x.down)) won(); return; }
+  if (minions?.keys.includes(e.key)) { minionGone(e.key); return; }
   if (!fight) { const r0 = pack.Rhasgar; pack = { ...pack, Rhasgar: { ...r0, killsSince: r0.killsSince + 1 } }; }
 });
 
@@ -234,11 +242,18 @@ actors.died.on((e) => {   // the Iron Knuckle (Nabooru) beaten: Vessa's second m
   if (e.type === "Enemy_MiddleBoss_IronKnuckle_Nabooru" && !story.knuckle) { story = { ...story, knuckle: true }; save(); log.info("nemesis: the Iron Knuckle is beaten"); }
 });
 
-actors.died.on(() => {   // Link fell: a roaming one wins (down a level, never again here); a story one waits for him
+// Link's death is only a loss once it sticks: a bottled fairy revives him (the game still sends died, then gives his
+// life back). Decided in update: life back in play = revived, the fight goes on; still 0 after 15 s, or a load (the
+// game over's continue) = beaten. 0.9.1, from play: a fairy revive had taken 50 rupees and sent Rhasgar away.
+let fellAt = -1;
+const REVIVE_WAIT_S = 15;
+actors.died.on(() => { if (fight && fellAt < 0) fellAt = frame; }, { type: "Player" });
+const linkFell = (): void => {   // a roaming one wins (down a level, never again here); a story one waits for him
+  fellAt = -1;
   if (!fight) return;
   const ids = [...new Set(fight.members.map((m) => m.id))];
   const st = player.state();
-  const t = take(st?.rupees ?? 0, story.debt, stake(Math.max(...ids.map((id) => pack[id].level)), ids.length));
+  const t = take(st?.rupees ?? 0, story.debt, stake(Math.max(...ids.map((id) => pack[id].level)), fight.meeting === "ambush" ? AMBUSH_TEAM : ids.length));
   const lost = (st?.rupees ?? 0) - t.rupees + (t.debt - story.debt);
   story = { ...story, debt: t.debt };
   try { player.set({ rupees: t.rupees }); lastRupees = t.rupees; } catch { /* the wallet could not be written now */ }
@@ -248,10 +263,45 @@ actors.died.on(() => {   // Link fell: a roaming one wins (down a level, never a
   else for (const id of new Set(fight.members.map((m) => m.id))) pack = { ...pack, [id]: { ...pack[id], level: Math.max(0, pack[id].level - 1) } };
   save();
   end("Link fell");
-}, { type: "Player" });
+};
+
+// 0.9.1: a wave of minions round Link (fail open: a refused spawn is skipped); the next once this one is down.
+const minionGone = (key: string): void => {
+  if (!minions) return;
+  minions.keys = minions.keys.filter((k) => k !== key);
+  if (!minions.keys.length && minions.wave < MINION_WAVES.length) minions.at = frame + 180;
+};
+const callWave = async (): Promise<void> => {
+  const mw = minions, f = fight;
+  if (!mw || !f || mw.wave >= MINION_WAVES.length) return;
+  const wave = MINION_WAVES[mw.wave++];
+  const room = MAX_ACTORS - f.members.filter((m) => !m.down).length;
+  const c = player.state()?.position;
+  if (!c) return;
+  for (let i = 0; i < Math.min(room, wave.length); i++) {
+    const a = (i * 2 * Math.PI) / wave.length + mw.wave;
+    try {
+      const key = await actors.spawn({ type: wave[i], position: { x: c.x + Math.sin(a) * 5, y: c.y + 0.5, z: c.z + Math.cos(a) * 5 } });
+      if (key && minions === mw) mw.keys.push(key);
+    } catch (e) { log.warn(`nemesis: minion ${wave[i]} refused: ${e instanceof Error ? e.message : String(e)}`); }
+  }
+  if (mw.keys.length) ui.notify(mw.wave === 1 ? "Rhasgar's minions burst out!" : "More minions answer Rhasgar's call!", { seconds: 4 });
+  log.info(`nemesis: ambush wave ${mw.wave}: ${mw.keys.length} of ${wave.length}`);
+};
 
 update.on((f) => {
   frame = f.frame;
+  if (fellAt >= 0 && frame % 30 === 0) {
+    const st = game.state(), life = player.state()?.life ?? 0;
+    const was = afterFall(life, st.mode === "play" && !st.loading, (frame - fellAt) / 60, REVIVE_WAIT_S);
+    if (!fight) fellAt = -1;
+    else if (was === "revived") { fellAt = -1; log.info("nemesis: Link revived (a fairy): the fight goes on"); }
+    else if (was === "beaten") linkFell();
+  }
+  if (minions && fight && minions.at >= 0 && frame >= minions.at && game.state().mode === "play") {
+    minions.at = -1;
+    callWave().catch((e) => log.warn(`nemesis: wave failed: ${e instanceof Error ? e.message : String(e)}`));
+  }
   if (buff && frame >= buffUntil) { buff.remove(); buff = null; }
   corpses = corpses.filter((c) => { if (frame < c.at) return true; actors.remove(c.key); return false; });
   if (frame % 60 === 0) {
@@ -308,6 +358,8 @@ update.on((f) => {
 
 // A load (even of the same map: a warp, a void-out) takes spawned actors with it.
 actors.removed.on((e) => {
+  if (fellAt >= 0 && fight?.members.some((x) => x.key === e.key)) linkFell();   // the game over's reload: beaten
+  if (minions?.keys.includes(e.key)) minionGone(e.key);
   const m = fight?.members.find((x) => x.key === e.key);
   if (!m || m.down) return;
   const st = game.state();

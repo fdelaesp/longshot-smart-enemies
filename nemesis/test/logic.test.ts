@@ -1,6 +1,6 @@
 // Nemesis tests: `Longshot.exe mod test` runs them headless over a fake game.
 import type { Tests } from "longshot/testing";
-import { KINDS, MAX_ACTORS, TEMPLE_MEDALS, actorsFor, freshNemesis, fromStored, fromStoredPack, fromStoredStory, isField, loss, pickKind, shouldAppear, gain, reward, roamingTeam, stake, onEnter, CHANCE, storyMeeting, storyWon, take, toughness, unlocked, win } from "../src/logic.ts";
+import { KINDS, MAX_ACTORS, TEMPLE_MEDALS, actorsFor, freshNemesis, fromStored, fromStoredPack, fromStoredStory, isField, loss, pickKind, shouldAppear, gain, reward, roamingTeam, stake, onEnter, CHANCE, MINION_WAVES, afterFall, storyMeeting, storyWon, take, toughness, unlocked, win } from "../src/logic.ts";
 
 export default {
   "0.7.0: unlocks by medallion, Vessa only in her two meetings, the boss after six, the gang in the castle": (_g, assert) => {
@@ -60,6 +60,17 @@ export default {
     assert.equal(roamingTeam(met, p6, 0, 0)?.length, 3, "all six: every roaming one (three kinds)");
     assert.equal(storyMeeting("InsideGanonCastle", true, p6, { ...s0, boss: true, gang: true }), null, "beaten: gone");
     assert.equal(storyWon(storyWon(s0, "vessa1"), "vessa2").vessa, 2);
+    assert.equal(afterFall(0, true, 2), "wait", "0.9.1: died, life 0: wait (a fairy may come)");
+    assert.equal(afterFall(16, true, 4), "revived", "a fairy gave his life back: the fight goes on");
+    assert.equal(afterFall(16, false, 4), "wait", "not in play yet");
+    assert.equal(afterFall(0, false, 16), "beaten", "still down after 15 s: a game over");
+    const st3 = { ...kid, stones: 3 };
+    assert.equal(storyMeeting("HyruleField_Child", false, st3, s0)?.id, "ambush", "0.9.1: three stones, the ambush in Hyrule Field");
+    assert.equal(storyMeeting("HyruleField_Child", false, { ...kid, stones: 2 }, s0), null, "not before the third stone");
+    assert.equal(storyMeeting("KakarikoVillage_Child", false, st3, s0), null, "only Hyrule Field");
+    assert.equal(storyMeeting("HyruleField_Child", false, st3, storyWon(s0, "ambush")), null, "beaten: once a save");
+    assert.equal(fromStoredStory(JSON.parse(JSON.stringify(storyWon(s0, "ambush")))).ambush, true, "kept in the save");
+    assert.ok(MINION_WAVES.every((w) => w.length + 1 <= MAX_ACTORS && !w.includes("Enemy_Lizalfos")), "waves fit beside him, no Lizalfos (his rules)");
     const gang = actorsFor(KINDS);
     assert.equal(gang.length, MAX_ACTORS, "capped");
     assert.equal(gang.filter((x) => x === "Bones").length, 2, "two Stalfos");

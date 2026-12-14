@@ -3,6 +3,12 @@
 A companion mod, versioned here and shipped as a release asset (`nemesis-<version>.lsmod`). Work on it in
 `ai-mod/nemesis` (which has its own `types/`) and copy src/, test/ and mod.toml here before a release.
 
+- 0.9.1: a fairy revive is not a loss: Nemesis waits up to 15 s after Link "dies"; his life back in play means the
+  fight goes on (no rupees taken, the nemesis stays); still down, or the game over's reload, is the loss. Rhasgar's
+  ambush: once Link holds the three spiritual stones, Rhasgar waits in Hyrule Field (child) with his minions, two
+  waves of the game's own enemies (2 Wolfos, then a club Moblin and 2 Wolfos), 5 actors at most; it comes each time
+  Link enters the field until he wins (paid and charged as a team of 4). Zora's River: Rhasgar once more (the
+  0.9.0 meeting there was cut short by the fairy bug).
 - 0.9.0: Rhasgar is the main nemesis: he hunts from the start, as a child too, with no medallion needed (a 50 %
   chance on places seen before, always on a first visit). The Bone Brothers and Gorrak only meet the adult. After
   three temple medallions the ones Link has met gang up: 2 at 3 medallions, 3 at 5, all at 6. Rhasgar has his own

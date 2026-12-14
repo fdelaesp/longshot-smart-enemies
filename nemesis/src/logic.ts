@@ -95,16 +95,16 @@ export const fromStoredPack = (v: unknown, old: unknown): Pack => {
 export type Story = { vessa: number; knuckle: boolean; boss: boolean; gang: boolean; met: string[]; debt: number;
   /** 0.8: maps seen as a child and as an adult (a first visit brings one), and whether tracking has begun (a save
    *  from before starts it at its next map, which counts as seen: no flood of "first" visits). */
-  child: string[]; adult: string[]; tracking: boolean; zora: boolean };
+  child: string[]; adult: string[]; tracking: boolean; zora: boolean; zora2: boolean; ambush: boolean };
 export const fromStoredStory = (v: unknown): Story => {
   const o = v && typeof v === "object" ? v as Record<string, unknown> : {};
   return { vessa: int(o.vessa, 2), knuckle: o.knuckle === true, boss: o.boss === true, gang: o.gang === true,
     met: strings(o.met).filter((id) => KINDS.some((k) => k.id === id)), debt: int(o.debt, 99999),
-    child: maps(o.child), adult: maps(o.adult), tracking: o.tracking === true, zora: o.zora === true };
+    child: maps(o.child), adult: maps(o.adult), tracking: o.tracking === true, zora: o.zora === true, zora2: o.zora2 === true, ambush: o.ambush === true };
 };
 
 /** What Link has: the temple medallions held (Forest, Fire, Water, Shadow, Spirit), the Light one, the Requiem. */
-export type Progress = { temples: string[]; light: boolean; requiem: boolean; adult?: boolean };
+export type Progress = { temples: string[]; light: boolean; requiem: boolean; adult?: boolean; stones?: number };
 export const TEMPLE_MEDALS = ["Forest", "Fire", "Water", "Shadow", "Spirit"];
 export const allSix = (p: Progress): boolean => p.light && p.temples.length === 5;
 /** 0.9: Rhasgar, the main nemesis, from the start (child and adult); the others only meet the adult; Vessa never roams. */
@@ -125,7 +125,7 @@ export const pickKind = (pack: Pack, map: string, p: Progress, has: (base: strin
 };
 
 /** A story meeting due on entering `map`, or null. */
-export type Meeting = { id: "vessa1" | "vessa2" | "boss" | "gang" | "intro"; kinds: Kind[] };
+export type Meeting = { id: "vessa1" | "vessa2" | "boss" | "gang" | "intro" | "ambush"; kinds: Kind[] };
 /** A team fight needs every roaming member met alone first: until then the first one not met comes alone
  *  ("intro"). Vessa only ever shows herself at the Spirit Temple: never met there, she joins the team with no intro. */
 const team = (id: "boss" | "gang", s: Story): Meeting => {
@@ -134,6 +134,8 @@ const team = (id: "boss" | "gang", s: Story): Meeting => {
 };
 export const storyMeeting = (map: string, adult: boolean, p: Progress, s: Story): Meeting | null => {
   if (map.startsWith("InsideGanonCastle")) return !s.gang ? team("gang", s) : null;
+  // 0.9.1: the three spiritual stones held, Rhasgar ambushes the child in Hyrule Field with his minions, until beaten
+  if (map === "HyruleField_Child" && !adult && (p.stones ?? 0) >= 3 && !s.ambush) return { id: "ambush", kinds: [kind("Rhasgar")] };
   if (map.startsWith("DesertColossus") && !adult && p.requiem && s.vessa === 0) return { id: "vessa1", kinds: [kind("Vessa")] };
   if (map.startsWith("SpiritTemple") && adult && (s.knuckle || p.temples.includes("Spirit")) && s.vessa < 2)
     return { id: "vessa2", kinds: [kind("Vessa")] };
@@ -147,7 +149,13 @@ export const actorsFor = (kinds: Kind[]): string[] => kinds.flatMap((k) => Array
 /** A story meeting beaten: what changes. */
 export const storyWon = (s: Story, id: Meeting["id"]): Story =>
   id === "vessa1" ? { ...s, vessa: Math.max(s.vessa, 1) } : id === "vessa2" ? { ...s, vessa: 2 } :
-  id === "boss" ? { ...s, boss: true } : id === "gang" ? { ...s, gang: true } : s;
+  id === "boss" ? { ...s, boss: true } : id === "gang" ? { ...s, gang: true } : id === "ambush" ? { ...s, ambush: true } : s;
+
+/** 0.9.1: Rhasgar's minions in the ambush, wave by wave (the game's own enemies; not a Lizalfos: his rules match that type).
+ *  With him, at most MAX_ACTORS at once. The fight counts as a team of 4 for the stakes. */
+export const MINION_WAVES: readonly (readonly string[])[] = [["Enemy_Wolfos", "Enemy_Wolfos"], ["Enemy_Moblin_Club", "Enemy_Wolfos", "Enemy_Wolfos"]];
+export const AMBUSH_TEAM = 4;
+export const AMBUSH_LINE = "Rhasgar: \"Three stones, little thief? They're mine. Minions, to me!\"";
 
 /** A roaming team, once every unlocked roaming kind has been met: 2 of them, on a 25% roll (`roll` 0..1, `pick`
  *  0..1 chooses the pair). Else null: one alone (pickKind). */
@@ -205,3 +213,8 @@ export const onEnter = (s: Story, map: string, adult: boolean, p: Progress, chan
   if (!cooled) return { story, first, kinds: [] };
   return { story, first, kinds: open.filter((k) => (rolls[k.id] ?? 1) < (chance[k.id] ?? 0)).map((k) => k.id) };
 };
+
+/** 0.9.1: after the game says Link died, what it was: his life back in play = a fairy revived him; still down after
+ *  `waitS` seconds = beaten (a game over); else wait. */
+export const afterFall = (life: number, playing: boolean, seconds: number, waitS = 15): "revived" | "beaten" | "wait" =>
+  life > 0 && playing ? "revived" : seconds > waitS ? "beaten" : "wait";
