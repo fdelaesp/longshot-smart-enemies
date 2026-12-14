@@ -1,7 +1,7 @@
 #:schema https://longshot.magicbean.dev/schemas/mod.schema.json
 id = "fdelaesp/nemesis"
 name = "Smart Enemies: Nemesis"
-version = "0.11.2"
+version = "0.11.3"
 api = "0.1"
 runtime = "js"
 entry = "src/main.ts"
@@ -90,3 +90,11 @@ type = "toggle"
 label = "Gang raid and Shadow Link (test)"
 default = false
 help = "For trying them out (never saved): Rhasgar's gang raid in Kokiri Forest; in Hyrule Field the three leaders, then Shadow Link with his phantoms at the next entry."
+
+[[settings]]
+id = "testMeet"
+type = "choice"
+label = "One fight (test)"
+options = ["Off", "Rhasgar", "Gorrak", "Bone Brothers", "Zorlak (raid)", "Grumm (raid)", "Captain Varek (raid)", "Vessa", "Gang raid (three leaders)", "Shadow Link", "Hyrule Field ambush", "Trial room (Forest)", "Castle Town (six medallions)"]
+default = 0
+help = "For trying one fight (never saved): it comes in Hyrule Field at each entry until beaten. A roamer comes once; left standing, he hunts Link."

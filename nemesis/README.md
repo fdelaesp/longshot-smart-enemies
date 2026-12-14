@@ -82,6 +82,12 @@ The game's own NPC texts are never changed: the API only replaces texts statical
 - Regional raids: the lieutenant alone; 20% of raids one of the three leaders joins (a child meets only Rhasgar).
 - Ammo drops on a win, of a kind Link has a container for: arrows/seeds 10 (20 vs a team), bombs/nuts 5 (10), sticks 3 (5). Needs the `items.grant` permission.
 
+## 0.11.3 (in-game test, 2026-12-14)
+
+- Fix: a roaming nemesis left standing now hunts Link after a map change. The game removes him during the load, before the map-change hook ran, so the hunt was never recorded (seen in game for Rhasgar, Gorrak and Bones; fixed, retested).
+- Fix: Vessa (a Gerudo thief underneath) never reaches 0 life. Her death ran the game's own Gerudo defeat event: play stopped about 40 s, the map reloaded and the rest of the gang was taken, so the gang raid always ended lost. Now one hit on her is at most 7 quarter hearts and at 8 or less she leaves the fight, beaten.
+- Test only: setting "One fight (test)" (`testMeet`, never saved) brings one chosen fight in Hyrule Field.
+
 ## Rule table (audit 2026-12-14, Nemesis 0.11.2; latest request wins)
 
 | Rule | User request (date, local) | Code | Test |

@@ -64,6 +64,19 @@ let townSaid = false;
 let testGang = 0;
 // Shadow Link on. (A "movie" seen in test runs was the game's own Saria scene at the Kokiri bridge, not Dark Link.)
 const SHADOW_SAFE = true;
+/** 0.11.3: the one-fight test pick (never saved): in Hyrule Field that fight at each entry until beaten; a roamer only
+ *  the first time (left standing, his hunt brings him back). Index = the choice setting's option. */
+const TEST_MEETS = ["", "Rhasgar", "Gorrak", "Bones", "Zorlak", "Grumm", "Captain", "Vessa", "gang", "Shadow", "ambush", "trial", "town"];
+const testPick = (): string => { try { return TEST_MEETS[Number(settings.get("testMeet"))] ?? ""; } catch { return ""; } };
+let testFired = false, testWon = false;
+const testMeeting = (id: string): Meeting | null =>
+  id === "Zorlak" || id === "Grumm" || id === "Captain" ? { id: "terror", kinds: [kind(id)] }
+  : id === "Vessa" ? { id: "vessa1", kinds: [kind("Vessa")] }
+  : id === "gang" ? { id: "gang", kinds: LEADERS.map(kind) }
+  : id === "Shadow" ? { id: "shadow", kinds: [kind("Shadow")] }
+  : id === "ambush" ? { id: "ambush", kinds: [kind("Rhasgar")] }
+  : id === "trial" ? { id: "trial", kinds: [kind(TRIAL_BOSS.Forest)] }
+  : id === "town" ? { id: "boss", kinds: KINDS.filter((k) => k.roams) } : null;
 let trialRoom: string | null = null;   // 0.11: the trial room of the mini-boss fight on now   // the test toggle: the leaders first, Shadow Link at the next entry
 let minions: { keys: string[]; wave: number; at: number; waves: readonly (readonly string[])[]; phantom?: boolean } | null = null;   // 0.9.1: the ambush's minions; `at`: next wave's frame               // the wallet a second ago: a rise pays the debt first
 
@@ -106,7 +119,7 @@ const drawBar = (life: number | null): void => {
 const load = (): void => { pack = fromStoredPack(storage.save.get(KEY2), storage.save.get(KEY)); story = fromStoredStory(storage.save.get(KEY3)); lastRupees = -1; };
 /** The size a fight counts as, for its reward, its ammo and its stake alike: the ambush and Shadow Link (with his phantoms) as a team. */
 const sizeOf = (meeting: string | null, members: number): number => (meeting === "ambush" || meeting === "shadow" ? AMBUSH_TEAM : members);
-const save = (): void => { if (storage.save.slot() !== null && !opt("testFights") && !opt("force") && !opt("testAmbush")) { storage.save.set(KEY2, pack); storage.save.set(KEY3, story); } };   // a test toggle never writes the save
+const save = (): void => { if (storage.save.slot() !== null && !opt("testFights") && !opt("force") && !opt("testAmbush") && !testPick()) { storage.save.set(KEY2, pack); storage.save.set(KEY3, story); } };   // a test toggle never writes the save
 const clearRules = (): void => { for (const r of live) r.remove(); live = []; };
 
 const dropMinions = (): void => { for (const k of minions?.keys ?? []) try { actors.remove(k); } catch { /* gone */ } minions = null; };
@@ -115,7 +128,7 @@ const end = (why: string): void => {
     const left = [...new Set(fight.members.filter((m) => !m.down).map((m) => m.id))];
     if (left.length) { story = hunt(story, left); save(); log.info(`nemesis: ${left.join("+")} hunts Link (not beaten)`); }
   }
-  if (fight) for (const m of fight.members) if (!m.down && m.key) actors.remove(m.key);
+  if (fight) for (const m of fight.members) if (!m.down && m.key) try { actors.remove(m.key); } catch { /* already gone (a load) */ }
   dropMinions();
   log.info(`nemesis: ${fight ? fight.meeting ?? fight.members[0]?.id : "none"} ends (${why})`);
   fight = null; awaySince = -1; missing = 0;
@@ -152,7 +165,7 @@ const spawnAll = async (pos: { x: number; y: number; z: number }, w: { meeting: 
   const ids = actorsFor(w.kinds);
   for (const k of w.kinds) {
     const t = toughness(pack[k.id].level);
-    live.push(rules.damageDealt.add({ scale: t.taken * k.taken, where: { target: k.base, sourceKind: "player" } }),
+    live.push(rules.damageDealt.add({ scale: t.taken * k.taken, ...(k.base === GERUDO ? { max: GERUDO_OUT - 1 } : {}), where: { target: k.base, sourceKind: "player" } }),
       rules.damageTaken.add({ scale: t.dealt * k.dealt, where: { source: { owner: k.base } } }));
   }
   const members: Member[] = [];
@@ -202,6 +215,12 @@ const entered = (next: string): void => {
   const p = progress();
   const adult = game.state().age === "adult";
   if (/^Market/.test(next) && !townSaid && story.met.includes("Rhasgar") && !story.gang) { townSaid = true; talk(SCRIPT.townFear); }   // rumours in town
+  const tp = testPick();
+  if (tp && next.startsWith("HyruleField") && !testWon) {
+    const tm = testMeeting(tp);
+    if (tm) { if (tp === "trial") trialRoom = "Forest"; want = { meeting: tm, kinds: tm.kinds }; spawnAt = frame + 600; log.info(`nemesis: ${next}: test ${tp}: story meeting ${tm.id}`); return; }
+    if (!testFired) { testFired = true; want = { meeting: null, kinds: [kind(tp)] }; spawnAt = frame + 600; log.info(`nemesis: ${next}: test ${tp} comes`); return; }
+  }
   const tf = opt("testFights") ? (next.startsWith("KokiriForest") ? "terror" : next.startsWith("HyruleField") ? (testGang++ ? "shadow" : "gang") : null) : null;   // the test toggle
   const m0 = tf === "terror" ? { id: "terror" as const, kinds: [kind("Zorlak")] }
     : tf === "shadow" ? { id: "shadow" as const, kinds: [kind("Shadow")] } : tf === "gang" ? { id: "gang" as const, kinds: LEADERS.map(kind) }
@@ -273,10 +292,23 @@ const won = (): void => {   // every member down
   clearRules();
   if (opt("force") && !f.meeting) { want = { meeting: null, kinds: KINDS }; spawnAt = frame + 1200; }
   const nextM = f.meeting === "gang" || f.meeting === "boss" || f.meeting === "terror" ? storyMeeting(map, game.state().age === "adult", progress(), story) : null;
-  if (nextM?.id === "shadow" && SHADOW_SAFE) { want = { meeting: nextM, kinds: nextM.kinds }; spawnAt = frame + 300; log.info(`nemesis: ${map}: the mercenaries summon Shadow Link`); }   // 0.11   // the test toggle: again 20 s later
+  if (nextM?.id === "shadow" && SHADOW_SAFE) { want = { meeting: nextM, kinds: nextM.kinds }; spawnAt = frame + 300; log.info(`nemesis: ${map}: the mercenaries summon Shadow Link`); }
+  if (testPick() && !testWon) { testWon = true; if (testPick() === "town" && f.meeting === "boss") { want = { meeting: { id: "shadow", kinds: [kind("Shadow")] }, kinds: [kind("Shadow")] }; spawnAt = frame + 300; log.info(`nemesis: ${map}: test town: Shadow Link after the team`); } }   // 0.11   // the test toggle: again 20 s later
 };
 
+// 0.11.3, from the in-game test: a Gerudo thief's death runs the game's own defeat event (play stops ~40 s, the map
+// reloads, the other nemeses are taken). Vessa never reaches 0: one hit on her is at most GERUDO_OUT - 1, and at
+// GERUDO_OUT or less she leaves the fight, beaten.
+const GERUDO = "Enemy_MiddleBoss_GerudoThief", GERUDO_OUT = 8;
 actors.damaged.on((e) => {
+  const g = e.sourceKind === "player" && e.life > 0 && e.life <= GERUDO_OUT ? fight?.members.find((x) => x.key === e.key && !x.down && kind(x.id).base === GERUDO) : undefined;
+  if (g) {
+    g.down = true;
+    try { actors.remove(e.key); } catch { /* gone */ }
+    log.info(`nemesis: ${g.id} beaten (taken out before the game's Gerudo defeat event)`);
+    if (fight!.members.every((x) => x.down)) won();
+    return;
+  }
   if (minions?.phantom && e.sourceKind === "player" && minions.keys.includes(e.key)) {   // 0.11: a phantom: gone at the first hit
     try { actors.remove(e.key); } catch { /* gone */ }
     minionGone(e.key); return;
@@ -402,7 +434,7 @@ update.on((f) => {
     callWave().catch((e) => log.warn(`nemesis: wave failed: ${e instanceof Error ? e.message : String(e)}`));
   }
   if (buff && frame >= buffUntil) { buff.remove(); buff = null; }
-  corpses = corpses.filter((c) => { if (frame < c.at) return true; actors.remove(c.key); return false; });
+  corpses = corpses.filter((c) => { if (frame < c.at) return true; try { actors.remove(c.key); } catch { /* gone */ } return false; });
   if (frame % 60 === 0) {
     const st = game.state();
     if (st.loading) { map = ""; spawnAt = -1; place = null; }      // a reload of the same map takes spawned actors with it
@@ -464,6 +496,7 @@ actors.removed.on((e) => {
   const m = fight?.members.find((x) => x.key === e.key);
   if (!m || m.down) return;
   const st = game.state();
+  if (st.loading && fellAt < 0) { end("map changed"); map = ""; return; }   // 0.11.3: a load takes him before entered() runs: he hunts Link from here (in game, 12-14: no hunt at all before)
   if (!st.loading && fellAt < 0 && (fight!.back ?? 0) < BACK_MAX) {   // 0.9.3: the game took him (a menu or an event stops play): back near Link
     m.key = ""; fight!.backAt = frame + 180;
     log.info(`nemesis: ${m.id} removed by the game (mode ${st.mode}): back in 3 s (${(fight!.back ?? 0) + 1} of ${BACK_MAX})`);
