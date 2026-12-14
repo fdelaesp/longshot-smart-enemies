@@ -154,8 +154,9 @@ const findPlace = async (): Promise<void> => {
     place = { x, y: ground.position.y + 0.3, z };   // spawned from update, not from this ray's callback
     return;
   }
-  want = null;
-  log.info(`nemesis: no open ground near Link in ${map} (${seenKinds.join(",")}): not this time`);
+  const again = respawnIn(spawnTries++);   // 0.11.5: Link may walk onto open ground: the same 3 tries a map as an empty spawn
+  if (again === null) want = null; else spawnAt = frame + again;
+  log.info(`nemesis: no open ground near Link in ${map} (${seenKinds.join(",")}): ${again === null ? "not this time" : `trying again in ${again / 60} s`}`);
 };
 
 // ponytail: "does the map have this enemy already" is read from the live actor list, not the map's placements: 10 s
