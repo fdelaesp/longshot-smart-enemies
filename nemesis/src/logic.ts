@@ -166,7 +166,7 @@ export const storyMeeting = (map: string, adult: boolean, p: Progress, s: Story)
   // 0.10: the first time in a lieutenant's region, Rhasgar's gang terrorizes it (every entry there until beaten)
   const r = regionOf(map);
   // 0.11: Varek beaten in the Hylian lands, after the Water Temple: Shadow Link, a mini-boss fight there (until beaten)
-  if (r?.id === "hylian" && s.regions.includes("hylian") && shadowOk(p) && !s.shadowHylian && !quiet(map)) return { id: "shadow", kinds: [kind("Shadow")] };
+  if (r?.id === "hylian" && s.regions.includes("hylian") && shadowOk(p) && !s.shadowHylian && !quiet(map) && !(allSix(p) && /^Market/.test(map))) return { id: "shadow", kinds: [kind("Shadow")] };
   if (r && !s.regions.includes(r.id) && !quiet(map)) return { id: "terror", kinds: [kind("Rhasgar"), kind(r.lt)] };
   if (map.startsWith("DesertColossus") && !adult && p.requiem && s.vessa === 0) return { id: "vessa1", kinds: [kind("Vessa")] };
   if (map.startsWith("SpiritTemple") && adult && (s.knuckle || p.temples.includes("Spirit")) && s.vessa < 2)
@@ -185,6 +185,7 @@ export const storyWon = (s: Story, id: Meeting["id"]): Story =>
   id === "boss" ? { ...s, boss: true } : id === "gang" ? { ...s, gang: true } : id === "ambush" ? { ...s, ambush: true } : s;
 /** 0.11: Shadow Link beaten: in the castle or in Castle Town. */
 export const shadowWon = (s: Story, map: string): Story => (map.startsWith("InsideGanonCastle") ? { ...s, shadowCastle: true }
+  : /^Market/.test(map) && s.boss ? { ...s, shadowTown: true, shadowHylian: s.shadowHylian || regionOf(map)?.id === "hylian" }
   : !s.shadowHylian && regionOf(map)?.id === "hylian" ? { ...s, shadowHylian: true } : { ...s, shadowTown: true });
 /** Shadow Link's phantoms: copies of him that vanish at their first hit (2 waves of 2). */
 export const PHANTOM_WAVES: readonly (readonly string[])[] = [["fdelaesp/nemesis:Shadow", "fdelaesp/nemesis:Shadow"], ["fdelaesp/nemesis:Shadow", "fdelaesp/nemesis:Shadow"]];

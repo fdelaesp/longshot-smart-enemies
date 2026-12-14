@@ -1,6 +1,6 @@
 // Nemesis tests: `Longshot.exe mod test` runs them headless over a fake game.
 import type { Tests } from "longshot/testing";
-import { KINDS, MAX_ACTORS, TEMPLE_MEDALS, actorsFor, freshNemesis, fromStored, fromStoredPack, fromStoredStory, isField, loss, pickKind, shouldAppear, gain, reward, roamingTeam, stake, onEnter, CHANCE, MINION_WAVES, afterFall, owesRefund, hunt, unhunt, pursuers, regionOf, roomAt, shadowOk, storyMeeting, storyWon, take, toughness, unlocked, win } from "../src/logic.ts";
+import { KINDS, MAX_ACTORS, TEMPLE_MEDALS, actorsFor, freshNemesis, fromStored, fromStoredPack, fromStoredStory, isField, loss, pickKind, shouldAppear, gain, reward, roamingTeam, stake, onEnter, CHANCE, MINION_WAVES, afterFall, owesRefund, hunt, unhunt, pursuers, regionOf, roomAt, shadowOk, shadowWon, storyMeeting, storyWon, take, toughness, unlocked, win } from "../src/logic.ts";
 
 export default {
   "0.7.0: unlocks by medallion, Vessa only in her two meetings, the boss after six, the gang in the castle": (_g, assert) => {
@@ -87,7 +87,9 @@ export default {
     assert.ok(!KINDS.some((k) => k.region && unlocked(k, p6)), "a lieutenant never roams alone");
     assert.ok(storyMeeting("Market_Child", true, p6, met)?.kinds.every((k) => !k.region), "never in the castle team");
     assert.ok(regionOf("Market_Adult")?.lt === "Captain" && regionOf("KakarikoVillage_Adult")?.id === "hylian" && !regionOf("Market_Child"), "0.11: Varek leads the Hylian lands");
-    assert.equal(storyMeeting("Market_Adult", true, p6, s0)?.id, "terror", "Varek raids Castle Town first"); assert.equal(storyMeeting("Market_Adult", true, p6, { ...s0, regions: ["hylian"] })?.id, "shadow", "Varek beaten, after the Water Temple: Shadow Link there"); assert.equal(storyMeeting("Market_Adult", true, { temples: [], light: false, requiem: false, adult: true }, { ...s0, regions: ["hylian"] }), null, "no Shadow Link before the Water Temple");
+    assert.equal(storyMeeting("Market_Adult", true, p6, s0)?.id, "terror", "Varek raids Castle Town first"); assert.equal(storyMeeting("KakarikoVillage_Adult", true, p6, { ...s0, regions: ["hylian"] })?.id, "shadow", "Varek beaten, after the Water Temple: Shadow Link there"); assert.equal(storyMeeting("Market_Adult", true, { temples: [], light: false, requiem: false, adult: true }, { ...s0, regions: ["hylian"] }), null, "no Shadow Link before the Water Temple");
+    assert.equal(storyMeeting("Market_Adult", true, p6, { ...met, vessa: 2, regions: ["hylian"] })?.id, "boss", "all six in Castle Town: the team fight before the Hylian Shadow Link");
+    assert.equal(storyMeeting("Market_Adult", true, p6, shadowWon({ ...met, vessa: 2, regions: ["hylian"], boss: true }, "Market_Adult")), null, "one Shadow Link after the team, not two");
     assert.ok(!shadowOk({ temples: ["Forest"], light: false, requiem: false }) && shadowOk({ temples: ["Water"], light: false, requiem: false }), "0.11: Shadow Link only after the Water Temple");
     assert.ok(roomAt(79.4, 98, -21) === "Water" && roomAt(-49.5, 104, -98.7) === "Fire" && roomAt(45.2, 103, 58.1) === "Forest", "0.11: trial rooms by position (game placements)");
     assert.ok(roomAt(62.3, 105, -129.8) === "Shadow" && roomAt(-100, 100, -21) === "Light" && roomAt(-41.4, 105, 28.6) === "Spirit");
