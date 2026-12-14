@@ -1,6 +1,6 @@
 // Nemesis 0.11.3 review checks over the fake game: the one-fight test pick, Vessa's cap and her early exit.
 import type { Tests } from "longshot/testing";
-import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, visit } from "../src/logic.ts";
+import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, visit, respawnIn } from "../src/logic.ts";
 
 const nem = (game: { logs: { text: string }[] }) => game.logs.map((l) => l.text).filter((t) => t.startsWith("nemesis:"));
 
@@ -36,6 +36,10 @@ export default {
     assert.ok(!visit(s, "ZoraDomain_Child", false).adult.includes("ZoraDomain_Child"), "per age");
     const e = onEnter(s, "ZoraDomain_Child", false, { temples: [], light: false, requiem: false }, { Rhasgar: 0.1 }, { Rhasgar: 0.15 }, true);
     assert.equal(e.first, false, "after the raid there, a later entry is no first visit");
+  },
+
+  "0.11.5: an empty spawn is tried again 2 s on, 3 times a map, then given up": (_g, assert) => {
+    assert.deepEqual([0, 1, 2, 3].map(respawnIn), [120, 120, 120, null]);
   },
 
   "test pick: no story meeting and no roll besides it, on any map": async (game, assert) => {

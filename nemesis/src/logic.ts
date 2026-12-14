@@ -351,7 +351,9 @@ export const ammoReward = (held: (item: string) => number, members: number, pick
 };
 
 // --- 0.11.3: Vessa (a Gerudo thief underneath) never reaches 0: her death runs the game's own Gerudo defeat event ---
-export const GERUDO = "Enemy_MiddleBoss_GerudoThief", GERUDO_OUT = 8;
+/** Frames until the next try after a spawn came back empty, or null: given up (3 tries a map). */
+export const respawnIn = (tries: number): number | null => (tries < 3 ? 120 : null);
+export const GERUDO ="Enemy_MiddleBoss_GerudoThief", GERUDO_OUT = 8;
 /** The per-hit cap on a kind's damage rule: Vessa's, only while the map has no thieves of its own (a rule matches by
  *  type, never by key: d.ts DamageWhere.target; it would cap theirs too). */
 export const capFor = (base: string, mapThieves: boolean): number | undefined => (base === GERUDO && !mapThieves ? GERUDO_OUT - 1 : undefined);

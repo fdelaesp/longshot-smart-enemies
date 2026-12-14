@@ -24,7 +24,7 @@ import type { Rule } from "longshot";
 import {
   COOLDOWN_S, type Kind, KINDS, LINES, type Meeting, type Pack, type Progress, type Story, TEAM_LINE, TEMPLE_MEDALS, actorsFor,
   CHANCE, AMBUSH_LINE, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
-  storyMeeting, storyWon, visit, GERUDO, capFor, gerudoOut, take, toughness, unlocked, win,
+  storyMeeting, storyWon, visit, respawnIn, GERUDO, capFor, gerudoOut, take, toughness, unlocked, win,
 } from "./logic.ts";
 
 const KEY = "nemesis.v1";          // 0.5: Rhasgar's record alone (read once, to carry his level over)
@@ -49,6 +49,7 @@ let corpses: { key: string; at: number }[] = [];
 let want: { meeting: Meeting | null; kinds: Kind[]; allow?: string[] } | null = null;   // what to spawn once a place is found
 let place: { x: number; y: number; z: number } | null = null;
 let spawnAt = -1;
+let spawnTries = 0;
 let live: Rule[] = [];
 let buff: Rule | null = null;
 let buffUntil = -1;
@@ -179,7 +180,13 @@ const spawnAll = async (pos: { x: number; y: number; z: number }, w: { meeting: 
       else log.info(`nemesis: ${ids[i]} could not be made in ${map}`);
     } catch (e) { log.warn(`nemesis: ${ids[i]} spawn refused: ${e instanceof Error ? e.message : String(e)}`); }   // fail open
   }
-  if (!members.length) { clearRules(); return; }
+  if (!members.length) {
+    clearRules();
+    const again = respawnIn(spawnTries++);   // 0.11.5: a spawn at a menu's close came back empty (no error): a new spot near Link, 2 s on
+    if (again !== null && !fight && !want) { want = w; spawnAt = frame + again; log.info(`nemesis: ${map}: trying again in ${again / 60} s`); }
+    return;
+  }
+  spawnTries = 0;
   fight = { meeting: w.meeting?.id ?? null, members };
   shown = kind(members[0].id);
   if (!w.meeting) { lastAt = frame; const id = members[0].id; pack = { ...pack, [id]: { ...pack[id], mapsSince: 0, killsSince: 0 } }; save(); }
@@ -208,7 +215,7 @@ load();
 const entered = (next: string): void => {
   if (fellAt >= 0) linkFell();
   if (fight) end("map changed");
-  want = null; place = null; spawnAt = -1;   // 0.11.2: nothing pending carries into the next map
+  want = null; place = null; spawnAt = -1; spawnTries = 0;   // 0.11.2: nothing pending carries into the next map
   map = next;
   const newPlace = next !== lastEntered;
   lastEntered = next;
