@@ -3,6 +3,31 @@
 A companion mod, versioned here and shipped as a release asset (`nemesis-<version>.lsmod`). Work on it in
 `ai-mod/nemesis` (which has its own `types/`) and copy src/, test/ and mod.toml here before a release.
 
+- 0.9.3: when the game itself removes a nemesis mid-fight (a menu or an event stops play: seen at Zora's River), it
+  comes back near Link 3 s later, up to 3 times a fight; past that it pursues him at the next place. Rhasgar, taken
+  that way in 0.9.1, hunts Link once more after the install.
+- 0.9.2: pursuit, pairs from the Forest Medallion, and the 50 rupees back. Rules now:
+
+  | When | Who can come | How many at once |
+  |---|---|---|
+  | From the start (child or adult) | Rhasgar | alone |
+  | Adult | + the Bone Brothers (2 Stalfos) and Gorrak | alone until each was met alone once |
+  | After the Forest Medallion | the ones met alone | two kinds together (a pair) |
+  | After 3 temple medallions | the ones met alone | all three roaming kinds |
+  | After all six medallions | everyone, Vessa too | the team fight in the first place after, and inside Ganon's Castle until beaten |
+  | Spirit Temple | Vessa only (child after the Requiem, adult after the Iron Knuckle) | alone |
+  | Child with the 3 spiritual stones | Rhasgar's ambush in Hyrule Field, with 2 waves of minions | Rhasgar + up to 4 |
+
+  | On entering a place | What happens |
+  |---|---|
+  | A nemesis you left standing (not beaten, you did not fall) | it pursues you: 100 % on every entry, no 90 s cooldown, until you beat it |
+  | First visit to this place at this age | one always comes |
+  | A place seen before | each unlocked one rolls its chance (Rhasgar 50 %, Bone Brothers 35 %, Gorrak 30 %), 90 s apart |
+  | A boss room | never |
+
+  Beat it: rupees (50-100 alone, 200+ a team), full health, and it goes back to its chance. Fall (a real game over,
+  not a fairy revive): it takes rupees (debt if the wallet is short) and the hunt ends. The 50 rupees the 0.9.0 fairy
+  bug took at Zora's River come back once, on load.
 - 0.9.1: a fairy revive is not a loss: Nemesis waits up to 15 s after Link "dies"; his life back in play means the
   fight goes on (no rupees taken, the nemesis stays); still down, or the game over's reload, is the loss. Rhasgar's
   ambush: once Link holds the three spiritual stones, Rhasgar waits in Hyrule Field (child) with his minions, two

@@ -1,6 +1,6 @@
 // Nemesis tests: `Longshot.exe mod test` runs them headless over a fake game.
 import type { Tests } from "longshot/testing";
-import { KINDS, MAX_ACTORS, TEMPLE_MEDALS, actorsFor, freshNemesis, fromStored, fromStoredPack, fromStoredStory, isField, loss, pickKind, shouldAppear, gain, reward, roamingTeam, stake, onEnter, CHANCE, MINION_WAVES, afterFall, storyMeeting, storyWon, take, toughness, unlocked, win } from "../src/logic.ts";
+import { KINDS, MAX_ACTORS, TEMPLE_MEDALS, actorsFor, freshNemesis, fromStored, fromStoredPack, fromStoredStory, isField, loss, pickKind, shouldAppear, gain, reward, roamingTeam, stake, onEnter, CHANCE, MINION_WAVES, afterFall, owesRefund, hunt, unhunt, pursuers, storyMeeting, storyWon, take, toughness, unlocked, win } from "../src/logic.ts";
 
 export default {
   "0.7.0: unlocks by medallion, Vessa only in her two meetings, the boss after six, the gang in the castle": (_g, assert) => {
@@ -54,16 +54,24 @@ export default {
     assert.equal(storyMeeting("InsideGanonCastle", true, p6, { ...met, boss: true })?.id, "gang");
     assert.equal(roamingTeam(s0, p3, 0, 0), null, "no team with none met alone");
     assert.equal(roamingTeam({ ...s0, met: ["Rhasgar"] }, p3, 0, 0), null, "one met: still alone");
-    assert.equal(roamingTeam(met, p1, 0, 0), null, "0.9: no gang before three medallions");
-    assert.equal(roamingTeam(met, p3, 0.9, 0)?.length, 2, "three medallions: a pair, every time");
-    assert.equal(roamingTeam(met, { ...p0, temples: ["Forest", "Fire", "Water", "Shadow", "Spirit"], light: false }, 0, 0)?.length, 3, "five: three");
+    assert.equal(roamingTeam(met, p0, 0, 0), null, "0.9.2: no pair before the Forest Medallion");
+    assert.equal(roamingTeam(met, p1, 0.9, 0)?.length, 2, "0.9.2: two at a time from the Forest Medallion");
+    assert.equal(roamingTeam(met, p3, 0, 0)?.length, 3, "three medallions: all three roaming kinds");
     assert.equal(roamingTeam(met, p6, 0, 0)?.length, 3, "all six: every roaming one (three kinds)");
+    const h = hunt(s0, ["Gorrak", "Vessa"]);
+    assert.deepEqual(h.hunting, ["Gorrak"], "0.9.2: left standing, it hunts (Vessa never roams)");
+    assert.deepEqual(pursuers(h, p0, "LonLonRanch").map((k) => k.id), ["Gorrak"], "next entry: it comes, 100%");
+    assert.equal(pursuers(h, p0, "DekuTreeBoss").length, 0, "not into a boss room");
+    assert.equal(pursuers(h, kid, "LonLonRanch_Child").length, 0, "a child: an adult-only hunter waits");
+    assert.equal(pursuers(unhunt(h, ["Gorrak"]), p0, "LonLonRanch").length, 0, "beaten: back to its chance");
+    assert.deepEqual(fromStoredStory(JSON.parse(JSON.stringify(h))).hunting, ["Gorrak"], "the hunt is saved");
     assert.equal(storyMeeting("InsideGanonCastle", true, p6, { ...s0, boss: true, gang: true }), null, "beaten: gone");
     assert.equal(storyWon(storyWon(s0, "vessa1"), "vessa2").vessa, 2);
     assert.equal(afterFall(0, true, 2), "wait", "0.9.1: died, life 0: wait (a fairy may come)");
     assert.equal(afterFall(16, true, 4), "revived", "a fairy gave his life back: the fight goes on");
     assert.equal(afterFall(16, false, 4), "wait", "not in play yet");
     assert.equal(afterFall(0, false, 16), "beaten", "still down after 15 s: a game over");
+    assert.ok(owesRefund({ ...s0, zora: true }) && !owesRefund({ ...s0, zora: true, refunded: true }) && !owesRefund(s0), "0.9.2: the 50 back once, only to a save that met him at Zora's River before");
     const st3 = { ...kid, stones: 3 };
     assert.equal(storyMeeting("HyruleField_Child", false, st3, s0)?.id, "ambush", "0.9.1: three stones, the ambush in Hyrule Field");
     assert.equal(storyMeeting("HyruleField_Child", false, { ...kid, stones: 2 }, s0), null, "not before the third stone");

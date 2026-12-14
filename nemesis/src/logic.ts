@@ -95,12 +95,13 @@ export const fromStoredPack = (v: unknown, old: unknown): Pack => {
 export type Story = { vessa: number; knuckle: boolean; boss: boolean; gang: boolean; met: string[]; debt: number;
   /** 0.8: maps seen as a child and as an adult (a first visit brings one), and whether tracking has begun (a save
    *  from before starts it at its next map, which counts as seen: no flood of "first" visits). */
-  child: string[]; adult: string[]; tracking: boolean; zora: boolean; zora2: boolean; ambush: boolean };
+  child: string[]; adult: string[]; tracking: boolean; zora: boolean; zora2: boolean; ambush: boolean; refunded: boolean; hunting: string[]; back93: boolean };
 export const fromStoredStory = (v: unknown): Story => {
   const o = v && typeof v === "object" ? v as Record<string, unknown> : {};
   return { vessa: int(o.vessa, 2), knuckle: o.knuckle === true, boss: o.boss === true, gang: o.gang === true,
     met: strings(o.met).filter((id) => KINDS.some((k) => k.id === id)), debt: int(o.debt, 99999),
-    child: maps(o.child), adult: maps(o.adult), tracking: o.tracking === true, zora: o.zora === true, zora2: o.zora2 === true, ambush: o.ambush === true };
+    child: maps(o.child), adult: maps(o.adult), tracking: o.tracking === true, zora: o.zora === true, zora2: o.zora2 === true, ambush: o.ambush === true, refunded: o.refunded === true, back93: o.back93 === true,
+    hunting: strings(o.hunting).filter((id) => KINDS.some((k) => k.id === id && k.roams)) };
 };
 
 /** What Link has: the temple medallions held (Forest, Fire, Water, Shadow, Spirit), the Light one, the Requiem. */
@@ -161,7 +162,7 @@ export const AMBUSH_LINE = "Rhasgar: \"Three stones, little thief? They're mine.
  *  0..1 chooses the pair). Else null: one alone (pickKind). */
 /** 0.9: after three temple medallions they gang up, the ones Link has met alone: 2 at 3 medallions, 3 at 5, all
  *  at 6. `pick` 0..1 picks where the team starts in the list. (`_roll`: kept for the call site.) */
-export const teamSize = (p: Progress): number => (allSix(p) ? KINDS.length : p.temples.length >= 5 ? 3 : p.temples.length >= 3 ? 2 : 0);
+export const teamSize = (p: Progress): number => (p.temples.length >= 3 ? 3 : p.temples.length >= 1 ? 2 : 0);   // 0.9.2: pairs from the Forest Medallion, all three from the third
 export const roamingTeam = (s: Story, p: Progress, _roll: number, pick: number): Kind[] | null => {
   const ok = KINDS.filter((k) => k.roams && unlocked(k, p) && s.met.includes(k.id));
   const n = Math.min(teamSize(p), ok.length);
@@ -218,3 +219,18 @@ export const onEnter = (s: Story, map: string, adult: boolean, p: Progress, chan
  *  `waitS` seconds = beaten (a game over); else wait. */
 export const afterFall = (life: number, playing: boolean, seconds: number, waitS = 15): "revived" | "beaten" | "wait" =>
   life > 0 && playing ? "revived" : seconds > waitS ? "beaten" : "wait";
+
+/** 0.9.2: the 50 rupees a fairy revive wrongly took at Zora's River (0.9.0) given back once. Rupees and this story
+ *  are saved together, so a save that kept that visit (`zora`) kept the loss too; one that did not, lost nothing. */
+export const REFUND = 50;
+export const owesRefund = (s: Story): boolean => s.zora && !s.refunded;
+
+// --- 0.9.2: pursuit ---
+/** A roaming nemesis Link walked away from (not beaten, Link not fallen) hunts him: it comes at every entry, no chance
+ *  roll, no cooldown, until he beats it. */
+export const hunt = (s: Story, ids: string[]): Story =>
+  ({ ...s, hunting: [...new Set([...s.hunting, ...ids.filter((id) => kind(id).roams)])] });
+export const unhunt = (s: Story, ids: string[]): Story => ({ ...s, hunting: s.hunting.filter((id) => !ids.includes(id)) });
+/** Which hunters come into `map` (never a boss room; a locked one waits). */
+export const pursuers = (s: Story, p: Progress, map: string): Kind[] =>
+  quiet(map) ? [] : KINDS.filter((k) => s.hunting.includes(k.id) && unlocked(k, p));

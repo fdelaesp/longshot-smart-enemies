@@ -23,7 +23,7 @@ import log from "longshot/log";
 import type { Rule } from "longshot";
 import {
   COOLDOWN_S, type Kind, KINDS, LINES, type Meeting, type Pack, type Progress, type Story, TEAM_LINE, TEMPLE_MEDALS, actorsFor,
-  CHANCE, AMBUSH_LINE, AMBUSH_TEAM, afterFall, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
+  CHANCE, AMBUSH_LINE, AMBUSH_TEAM, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
   storyMeeting, storyWon, take, toughness, unlocked, win,
 } from "./logic.ts";
 
@@ -38,7 +38,7 @@ let pack: Pack = fromStoredPack(null, null);
 let story: Story = fromStoredStory(null);
 // The fight now: its members (kind and actor key), which story meeting it is (null: a roaming one), its rules.
 type Member = { id: string; key: string; down: boolean };
-let fight: { meeting: Meeting["id"] | null; members: Member[] } | null = null;
+let fight: { meeting: Meeting["id"] | null; members: Member[]; back?: number; backAt?: number } | null = null;   // back: respawns used (0.9.3)
 let shown: Kind = KINDS0();        // the bar's nemesis
 let lastAt = -1e9;                 // frame of the last roaming appearance (the cooldown)
 let map = "";
@@ -98,7 +98,11 @@ const clearRules = (): void => { for (const r of live) r.remove(); live = []; };
 
 const dropMinions = (): void => { for (const k of minions?.keys ?? []) try { actors.remove(k); } catch { /* gone */ } minions = null; };
 const end = (why: string): void => {
-  if (fight) for (const m of fight.members) if (!m.down) actors.remove(m.key);
+  if (fight && !fight.meeting && (why === "map changed" || why === "Link ran off" || why === "lost")) {   // 0.9.2: left standing, it hunts him
+    const left = [...new Set(fight.members.filter((m) => !m.down).map((m) => m.id))];
+    if (left.length) { story = hunt(story, left); save(); log.info(`nemesis: ${left.join("+")} hunts Link (not beaten)`); }
+  }
+  if (fight) for (const m of fight.members) if (!m.down && m.key) actors.remove(m.key);
   dropMinions();
   log.info(`nemesis: ${fight ? fight.meeting ?? fight.members[0]?.id : "none"} ends (${why})`);
   fight = null; awaySince = -1; missing = 0;
@@ -182,8 +186,14 @@ const entered = (next: string): void => {
   const m = opt("story") ? storyMeeting(next, adult, p, story) : null;
   if (m && (m.id === "gang" || m.id === "ambush" || newPlace)) { want = { meeting: m, kinds: m.kinds }; spawnAt = frame + 600; log.info(`nemesis: ${next}: story meeting ${m.id}`); return; }
   if (next === "ZoraRiver_Child" && !story.zora2 && !opt("force")) {   // asked for: Rhasgar at Zora's River (0.9.1: again, the 0.9.0 one cut short)
-    story = { ...story, zora: true, zora2: true, met: story.met.filter((id) => id !== "Rhasgar") }; save();
+    story = { ...story, zora: true, zora2: true, refunded: story.refunded || !story.zora, met: story.met.filter((id) => id !== "Rhasgar") }; save();
     want = { meeting: null, kinds: [kind("Rhasgar")] }; spawnAt = frame + 600; log.info(`nemesis: ${next}: Rhasgar comes (asked for here)`); return;
+  }
+  const hunters = opt("force") ? [] : pursuers(story, p, next);
+  if (hunters.length) {   // 0.9.2: every entry, no roll, no cooldown (the 10 s delay stays)
+    want = { meeting: null, kinds: hunters }; spawnAt = frame + 600;
+    story = onEnter(story, next, adult, p, {}, {}, false).story; save();   // the visit still counts as seen
+    log.info(`nemesis: ${next}: ${hunters.map((k) => k.id).join("+")} pursues Link`); return;
   }
   let go: boolean, allow: string[] | undefined, why = "";
   if (opt("every") && opt("force")) go = true;
@@ -213,6 +223,7 @@ const won = (): void => {   // every member down
   const pay = reward(Math.max(...ids.map((id) => pack[id].level)), f.meeting === "ambush" ? AMBUSH_TEAM : ids.length);
   for (const id of ids) pack = { ...pack, [id]: win(pack[id], map, 0, 0).next };   // (its rupees: the stakes below)
   if (f.meeting) story = storyWon(story, f.meeting);
+  story = unhunt(story, ids);   // beaten: back to its chance
   const g = gain(st?.rupees ?? 0, story.debt, pay, st?.maxRupees ?? 99);
   story = { ...story, debt: g.debt };
   save();
@@ -247,6 +258,7 @@ actors.died.on((e) => {   // the Iron Knuckle (Nabooru) beaten: Vessa's second m
 // game over's continue) = beaten. 0.9.1, from play: a fairy revive had taken 50 rupees and sent Rhasgar away.
 let fellAt = -1;
 const REVIVE_WAIT_S = 15;
+const BACK_MAX = 3;   // 0.9.3: respawns a fight after the game removes a nemesis
 actors.died.on(() => { if (fight && fellAt < 0) fellAt = frame; }, { type: "Player" });
 const linkFell = (): void => {   // a roaming one wins (down a level, never again here); a story one waits for him
   fellAt = -1;
@@ -259,6 +271,7 @@ const linkFell = (): void => {   // a roaming one wins (down a level, never agai
   try { player.set({ rupees: t.rupees }); lastRupees = t.rupees; } catch { /* the wallet could not be written now */ }
   ui.notify(`${ids.length > 1 ? "The nemeses take" : `${kind(ids[0]).name} takes`} ${lost} rupees${t.debt ? `. You owe them ${t.debt}` : ""}`, { seconds: 6 });
   log.info(`nemesis: Link beaten by ${ids.join("+")}: took ${lost}, debt ${t.debt}`);
+  story = unhunt(story, ids);   // it won: the hunt is over
   if (!fight.meeting) for (const id of new Set(fight.members.map((m) => m.id))) pack = { ...pack, [id]: loss(pack[id], map) };
   else for (const id of new Set(fight.members.map((m) => m.id))) pack = { ...pack, [id]: { ...pack[id], level: Math.max(0, pack[id].level - 1) } };
   save();
@@ -291,6 +304,33 @@ const callWave = async (): Promise<void> => {
 
 update.on((f) => {
   frame = f.frame;
+  if (frame % 60 === 45 && !story.back93 && game.state().mode === "play" && storage.save.slot() !== null && story.zora) {
+    story = { ...hunt(story, ["Rhasgar"]), back93: true }; save();   // 0.9.3: the Rhasgar the game took at Zora's River follows Link
+    log.info("nemesis: Rhasgar hunts Link again (taken by the game in 0.9.1)");
+  }
+  if (frame % 60 === 15 && owesRefund(story) && game.state().mode === "play" && storage.save.slot() !== null) {
+    const st = player.state();
+    if (st?.rupees != null) {   // once: the 0.9.0/0.9.1 fairy-revive bug's 50 rupees back
+      const g = gain(st.rupees, story.debt, REFUND, st.maxRupees ?? 99);
+      try {
+        player.set({ rupees: g.rupees }); lastRupees = g.rupees;
+        story = { ...story, debt: g.debt, refunded: true }; save();
+        ui.notify(`Rhasgar's 50 rupees, wrongly taken when a fairy revived you, are back.`, { seconds: 6 });
+        log.info(`nemesis: refund ${REFUND} rupees (${st.rupees} -> ${g.rupees})`);
+      } catch { /* next second */ }
+    }
+  }
+  if (fight?.backAt != null && frame >= fight.backAt && game.state().mode === "play" && !game.state().loading) {
+    const f = fight; f.backAt = undefined; f.back = (f.back ?? 0) + 1;
+    const c = player.state()?.position;
+    for (const m of f.members.filter((x) => !x.down && !x.key)) {
+      const at = c ? { x: c.x + 4, y: c.y + 0.5, z: c.z + 4 } : null;
+      if (!at) { m.down = true; continue; }
+      actors.spawn({ type: `fdelaesp/nemesis:${m.id}`, position: at })
+        .then((key) => { if (key && fight === f) { m.key = key; log.info(`nemesis: ${m.id} back (${key})`); } else m.down = true; })
+        .catch((e) => { m.down = true; log.warn(`nemesis: ${m.id} could not come back: ${e instanceof Error ? e.message : String(e)}`); });
+    }
+  }
   if (fellAt >= 0 && frame % 30 === 0) {
     const st = game.state(), life = player.state()?.life ?? 0;
     const was = afterFall(life, st.mode === "play" && !st.loading, (frame - fellAt) / 60, REVIVE_WAIT_S);
@@ -340,12 +380,12 @@ update.on((f) => {
     const him = first ? actors.list({ key: first.key, limit: 1 })[0] : undefined;
     try { drawBar(him?.life != null && him.maxLife ? him.life / him.maxLife : null); } catch (e) { log.warn(`nemesis: bar: ${e instanceof Error ? e.message : String(e)}`); }
   }
-  if (!fight || frame % 60 !== 0) return;
+  if (!fight || frame % 60 !== 0 || fight.backAt != null || fight.members.some((m) => !m.down && !m.key)) return;   // one coming back
   const up = fight.members.filter((m) => !m.down);
   const listed = up.map((m) => actors.list({ key: m.key, limit: 1 })[0]).filter(Boolean);
   if (!listed.length) {                                // a fresh spawn may not be listed yet: 3 misses in a row
     if (++missing < 3) return;
-    end("gone, not by Link's hand"); return;
+    end("lost"); log.info("nemesis: gone, not by Link's hand"); return;
   }
   missing = 0;
   if (fight.meeting) return;                           // a story fight does not give up
@@ -363,9 +403,14 @@ actors.removed.on((e) => {
   const m = fight?.members.find((x) => x.key === e.key);
   if (!m || m.down) return;
   const st = game.state();
+  if (!st.loading && fellAt < 0 && (fight!.back ?? 0) < BACK_MAX) {   // 0.9.3: the game took him (a menu or an event stops play): back near Link
+    m.key = ""; fight!.backAt = frame + 180;
+    log.info(`nemesis: ${m.id} removed by the game (mode ${st.mode}): back in 3 s (${(fight!.back ?? 0) + 1} of ${BACK_MAX})`);
+    return;
+  }
   m.down = true;
   log.info(`nemesis: ${m.id} removed (mode ${st.mode}, loading ${st.loading})`);
-  if (fight!.members.every((x) => x.down)) { fight = null; clearRules(); }
+  if (fight!.members.every((x) => x.down)) { if (!st.loading && fellAt < 0) end("lost"); else { fight = null; clearRules(); } }
   if (st.loading || st.mode !== "play") map = "";
 });
 
