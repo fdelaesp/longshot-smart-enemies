@@ -3,6 +3,11 @@
 A companion mod, versioned here and shipped as a release asset (`nemesis-<version>.lsmod`). Work on it in
 `ai-mod/nemesis` (which has its own `types/`) and copy src/, test/ and mod.toml here before a release.
 
+- 0.9.0: Rhasgar is the main nemesis: he hunts from the start, as a child too, with no medallion needed (a 50 %
+  chance on places seen before, always on a first visit). The Bone Brothers and Gorrak only meet the adult. After
+  three temple medallions the ones Link has met gang up: 2 at 3 medallions, 3 at 5, all at 6. Rhasgar has his own
+  colours (crimson scales, blackened armour: a skin over the game's normal maps) and more attacks (his hop away
+  becomes a jump attack, circling becomes running in). He comes once at Zora's River on the next visit there.
 - 0.8.0: encounters. The first time Link reaches a place (counted apart as a child and as an adult: dungeons and
   their entrances too) an unlocked nemesis always comes, cooldown or not. Other times, on entering a different
   place, each unlocked nemesis rolls its own chance (settings: Bone Brothers 40 %, Rhasgar 25 %, Gorrak 25 %), at

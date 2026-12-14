@@ -12,9 +12,15 @@ try {
       { op: "root", command: "Uproar", to: 5 },
       { op: "root", command: "WalkBackwards", to: 6 },
       { op: "root", command: "Walk", to: 18 },
+      // 0.9: more attacks, both re-points Smart Enemies crash-tested on the Lizalfos: its hop away becomes the jump
+      // attack (it follows sidehops and backflips), circling becomes running in.
+      { op: "root", command: "StepJump", to: 6 },
+      { op: "root", command: "Strafe", to: 18 },
     ],
   });
-  log.info(`nemesis: content: ${content.actor({ id: "Rhasgar", from: "Enemy_Lizalfos", components: { BSA: { ActionSlotMainAin: t } } })}`);
+  log.info(`nemesis: content: ${content.actor({ id: "Rhasgar", from: "Enemy_Lizalfos", components: { BSA: { ActionSlotMainAin: t } },
+    // 0.9: his own colours (crimson scales, blackened armour) over the game's normal maps, so the scales still show
+    skin: { Mt_Body_Enemy_Lizalfos_Alb: "skins/rhasgar_body.png", Mt_Armor_Enemy_Lizalfos_Alb: "skins/rhasgar_armor.png" } })}`);
 } catch (e) {
   log.warn(`nemesis: content: Rhasgar not made: ${e instanceof Error ? e.message : String(e)}`);
 }

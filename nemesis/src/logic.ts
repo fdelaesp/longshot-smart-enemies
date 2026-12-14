@@ -95,20 +95,21 @@ export const fromStoredPack = (v: unknown, old: unknown): Pack => {
 export type Story = { vessa: number; knuckle: boolean; boss: boolean; gang: boolean; met: string[]; debt: number;
   /** 0.8: maps seen as a child and as an adult (a first visit brings one), and whether tracking has begun (a save
    *  from before starts it at its next map, which counts as seen: no flood of "first" visits). */
-  child: string[]; adult: string[]; tracking: boolean };
+  child: string[]; adult: string[]; tracking: boolean; zora: boolean };
 export const fromStoredStory = (v: unknown): Story => {
   const o = v && typeof v === "object" ? v as Record<string, unknown> : {};
   return { vessa: int(o.vessa, 2), knuckle: o.knuckle === true, boss: o.boss === true, gang: o.gang === true,
     met: strings(o.met).filter((id) => KINDS.some((k) => k.id === id)), debt: int(o.debt, 99999),
-    child: maps(o.child), adult: maps(o.adult), tracking: o.tracking === true };
+    child: maps(o.child), adult: maps(o.adult), tracking: o.tracking === true, zora: o.zora === true };
 };
 
 /** What Link has: the temple medallions held (Forest, Fire, Water, Shadow, Spirit), the Light one, the Requiem. */
-export type Progress = { temples: string[]; light: boolean; requiem: boolean };
+export type Progress = { temples: string[]; light: boolean; requiem: boolean; adult?: boolean };
 export const TEMPLE_MEDALS = ["Forest", "Fire", "Water", "Shadow", "Spirit"];
 export const allSix = (p: Progress): boolean => p.light && p.temples.length === 5;
+/** 0.9: Rhasgar, the main nemesis, from the start (child and adult); the others only meet the adult; Vessa never roams. */
 export const unlocked = (k: Kind, p: Progress): boolean =>
-  k.id === "Bones" ? p.temples.includes("Forest") : k.id === "Vessa" ? false : p.temples.length >= 3;
+  k.id === "Rhasgar" ? true : k.id === "Vessa" ? false : p.adult === true;
 
 /** Maps a nemesis never roams into: boss rooms (their fight is the game's). */
 export const quiet = (map: string): boolean => /Boss/i.test(map);
@@ -150,11 +151,15 @@ export const storyWon = (s: Story, id: Meeting["id"]): Story =>
 
 /** A roaming team, once every unlocked roaming kind has been met: 2 of them, on a 25% roll (`roll` 0..1, `pick`
  *  0..1 chooses the pair). Else null: one alone (pickKind). */
-export const roamingTeam = (s: Story, p: Progress, roll: number, pick: number): Kind[] | null => {
-  const ok = KINDS.filter((k) => k.roams && unlocked(k, p));
-  if (ok.length < 2 || roll >= 0.25 || !ok.every((k) => s.met.includes(k.id))) return null;
+/** 0.9: after three temple medallions they gang up, the ones Link has met alone: 2 at 3 medallions, 3 at 5, all
+ *  at 6. `pick` 0..1 picks where the team starts in the list. (`_roll`: kept for the call site.) */
+export const teamSize = (p: Progress): number => (allSix(p) ? KINDS.length : p.temples.length >= 5 ? 3 : p.temples.length >= 3 ? 2 : 0);
+export const roamingTeam = (s: Story, p: Progress, _roll: number, pick: number): Kind[] | null => {
+  const ok = KINDS.filter((k) => k.roams && unlocked(k, p) && s.met.includes(k.id));
+  const n = Math.min(teamSize(p), ok.length);
+  if (n < 2) return null;
   const i = Math.floor(pick * ok.length) % ok.length;
-  return [ok[i], ok[(i + 1) % ok.length]];
+  return Array.from({ length: n }, (_, j) => ok[(i + j) % ok.length]);
 };
 
 // --- rupee stakes ---
@@ -184,7 +189,7 @@ export const TEAM_LINE = "\"Together, then!\" The nemeses have joined forces.";
 
 // --- 0.8.0: random encounters and first visits ---
 /** Each roaming kind's chance (0..1) to come when Link enters a place: the settings' defaults. */
-export const CHANCE: Record<string, number> = { Bones: 0.4, Rhasgar: 0.25, Gorrak: 0.25 };
+export const CHANCE: Record<string, number> = { Bones: 0.35, Rhasgar: 0.5, Gorrak: 0.3 };   // 0.9: Rhasgar the main one
 
 /** On entering `map`: which kinds may come. A first visit at this age (once tracking has begun) brings one for sure
  *  (any unlocked roaming kind, no cooldown); else each unlocked roaming kind rolls its own chance, and only after

@@ -64,8 +64,9 @@ const pct = (id: "Bones" | "Rhasgar" | "Gorrak"): number => {   // a chance slid
 };
 const held = (item: string): boolean => { try { return (items.held(item) ?? 0) > 0; } catch { return false; } };
 const progress = (): Progress => opt("force")
-  ? { temples: TEMPLE_MEDALS, light: false, requiem: true }   // the test toggle: every roaming kind, no boss fight
-  : { temples: TEMPLE_MEDALS.filter((m) => held(`Item_Medal_${m}`)), light: held("Item_Medal_Light"), requiem: held("Item_Melody_SpiritRequiem") };
+  ? { temples: TEMPLE_MEDALS, light: false, requiem: true, adult: true }   // the test toggle: every roaming kind, no boss fight
+  : { temples: TEMPLE_MEDALS.filter((m) => held(`Item_Medal_${m}`)), light: held("Item_Medal_Light"), requiem: held("Item_Melody_SpiritRequiem"),
+      adult: game.state().age === "adult" };
 
 // The bar (bottom right): the nemesis' level out of 10, and while a fight is on, the life left in it.
 let barCanvas: ReturnType<typeof ui.createCanvas> | null = null, barShown = "";
@@ -175,6 +176,10 @@ const entered = (next: string): void => {
   const adult = game.state().age === "adult";
   const m = opt("story") ? storyMeeting(next, adult, p, story) : null;
   if (m && (m.id === "gang" || newPlace)) { want = { meeting: m, kinds: m.kinds }; spawnAt = frame + 600; log.info(`nemesis: ${next}: story meeting ${m.id}`); return; }
+  if (next === "ZoraRiver_Child" && !story.zora && !opt("force")) {   // 0.9, asked once: Rhasgar at Zora's River
+    story = { ...story, zora: true }; save();
+    want = { meeting: null, kinds: [kind("Rhasgar")] }; spawnAt = frame + 600; log.info(`nemesis: ${next}: Rhasgar comes (asked for here)`); return;
+  }
   let go: boolean, allow: string[] | undefined, why = "";
   if (opt("every") && opt("force")) go = true;
   else if (opt("every")) {   // 0.8: a first visit at this age brings one; else each kind rolls its own chance
