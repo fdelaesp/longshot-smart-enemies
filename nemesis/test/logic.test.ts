@@ -1,6 +1,6 @@
 // Nemesis tests: `Longshot.exe mod test` runs them headless over a fake game.
 import type { Tests } from "longshot/testing";
-import { KINDS, MAX_ACTORS, TEMPLE_MEDALS, actorsFor, freshNemesis, fromStored, fromStoredPack, fromStoredStory, isField, loss, pickKind, shouldAppear, gain, reward, roamingTeam, stake, onEnter, CHANCE, MINION_WAVES, afterFall, owesRefund, hunt, unhunt, pursuers, regionOf, roomAt, shadowOk, shadowWon, storyMeeting, storyWon, take, toughness, unlocked, win } from "../src/logic.ts";
+import { KINDS, MAX_ACTORS, TEMPLE_MEDALS, actorsFor, freshNemesis, fromStored, fromStoredPack, fromStoredStory, isField, loss, pickKind, shouldAppear, gain, reward, roamingTeam, stake, onEnter, CHANCE, MINION_WAVES, afterFall, owesRefund, hunt, unhunt, pursuers, regionOf, roomAt, shadowOk, shadowWon, companion, ammoReward, storyMeeting, storyWon, take, toughness, unlocked, win } from "../src/logic.ts";
 
 export default {
   "0.7.0: unlocks by medallion, Vessa only in her two meetings, the boss after six, the gang in the castle": (_g, assert) => {
@@ -80,8 +80,12 @@ export default {
     assert.ok(owesRefund({ ...s0, zora: true }) && !owesRefund({ ...s0, zora: true, refunded: true }) && !owesRefund(s0), "0.9.2: the 50 back once, only to a save that met him at Zora's River before");
     // 0.10: Rhasgar's gang terrorizes a lieutenant's region the first time, until beaten
     const tz = storyMeeting("ZoraRiver_Child", false, kid, s0);
-    assert.ok(tz?.id === "terror" && tz.kinds.map((k) => k.id).join() === "Rhasgar,Zorlak", "Zora's River: Rhasgar + Zorlak");
-    assert.equal(storyMeeting("GoronCity_Child", false, kid, s0)?.kinds[1].id, "Grumm", "Goron City: Grumm");
+    assert.ok(tz?.id === "terror" && tz.kinds.map((k) => k.id).join() === "Zorlak", "0.11.1: Zora's River: Zorlak alone");
+    assert.equal(ammoReward(() => 0, 1, 0), null, "0.11.1: no bag, no ammo");
+    const kidAmmo = ammoReward((it) => (it === "Item_BulletBag_Small" ? 1 : 0), 3, 0.5);
+    assert.ok(kidAmmo?.item === "Item_DekuSeed" && kidAmmo.count === 20, "0.11.1: only ammo he can carry, more for a team");
+    assert.ok(companion("Zorlak", false, 0.5, 0) === null && companion("Zorlak", false, 0.1, 0.9) === "Rhasgar" && companion("Captain", true, 0.1, 0.99) === "Rhasgar" && companion("Captain", true, 0.1, 0) === "Vessa", "0.11.1: a leader joins 20% of raids, never the lieutenant twice");
+    assert.equal(storyMeeting("GoronCity_Child", false, kid, s0)?.kinds[0].id, "Grumm", "Goron City: Grumm");
     assert.equal(storyMeeting("ZoraDomain_Child", false, kid, { ...s0, regions: ["zora"] }), null, "freed: not again");
     assert.equal(regionOf("LakeHylia_Adult")?.lt, "Zorlak");
     assert.ok(!KINDS.some((k) => k.region && unlocked(k, p6)), "a lieutenant never roams alone");

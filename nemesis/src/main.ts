@@ -23,7 +23,7 @@ import log from "longshot/log";
 import type { Rule } from "longshot";
 import {
   COOLDOWN_S, type Kind, KINDS, LINES, type Meeting, type Pack, type Progress, type Story, TEAM_LINE, TEMPLE_MEDALS, actorsFor,
-  CHANCE, AMBUSH_LINE, AMBUSH_TEAM, CLAWBACK, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
+  CHANCE, AMBUSH_LINE, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
   storyMeeting, storyWon, take, toughness, unlocked, win,
 } from "./logic.ts";
 
@@ -200,9 +200,11 @@ const entered = (next: string): void => {
   const adult = game.state().age === "adult";
   if (/^Market/.test(next) && !townSaid && story.met.includes("Rhasgar") && !story.gang) { townSaid = true; talk(SCRIPT.townFear); }   // rumours in town
   const tf = opt("testFights") ? (next.startsWith("KokiriForest") ? "terror" : next.startsWith("HyruleField") ? (testGang++ ? "gang" : "shadow") : null) : null;   // the test toggle
-  const m = tf === "terror" ? { id: "terror" as const, kinds: [kind("Rhasgar"), kind("Zorlak")] }
+  const m0 = tf === "terror" ? { id: "terror" as const, kinds: [kind("Zorlak")] }
     : tf === "shadow" ? { id: "shadow" as const, kinds: [kind("Shadow")] } : tf === "gang" ? { id: "gang" as const, kinds: LEADERS.map(kind) }
     : opt("story") ? storyMeeting(next, adult, p, story) : null;
+  const buddy = m0?.id === "terror" ? companion(m0.kinds[0].id, adult, Math.random(), Math.random()) : null;
+  const m = m0 && buddy ? { ...m0, kinds: [kind(buddy), ...m0.kinds] } : m0;
   if (m?.id === "shadow" && !SHADOW_SAFE) { /* 0.11: off, see SHADOW_SAFE */ }
   else if (m && (m.id === "gang" || m.id === "ambush" || m.id === "terror" || m.id === "shadow" || newPlace)) { want = { meeting: m, kinds: m.kinds }; spawnAt = frame + 600; log.info(`nemesis: ${next}: story meeting ${m.id}`); return; }
   if (next === "ZoraRiver_Child" && !story.zora2 && !opt("force")) {   // asked for: Rhasgar at Zora's River (0.9.1: again, the 0.9.0 one cut short)
@@ -242,6 +244,10 @@ const won = (): void => {   // every member down
   const ids = [...new Set(f.members.map((m) => m.id))];
   const pay = reward(Math.max(...ids.map((id) => pack[id].level)), f.meeting === "ambush" || f.meeting === "shadow" ? AMBUSH_TEAM : ids.length);
   for (const id of ids) pack = { ...pack, [id]: win(pack[id], map, 0, 0).next };   // (its rupees: the stakes below)
+  try {   // 0.11.1: ammo too, of a kind Link carries (fails open: no grant permission, nothing given)
+    const am = ammoReward((it) => { try { return items.held(it) ?? 0; } catch { return 0; } }, f.meeting === "ambush" || f.meeting === "shadow" ? AMBUSH_TEAM : ids.length, Math.random());
+    if (am) { items.grant(am.item, { count: am.count }).catch(() => { /* not given */ }); talk([`They dropped ${am.count} ${am.name}.`]); log.info(`nemesis: ammo ${am.item} x${am.count}`); }
+  } catch (e) { log.warn(`nemesis: ammo not given: ${e instanceof Error ? e.message : String(e)}`); }
   if (f.meeting === "trial" && trialRoom && !story.trials.includes(trialRoom)) { story = { ...story, trials: [...story.trials, trialRoom] }; talk([`The ${trialRoom} Trial's guardian falls.`]); }
   if (f.meeting) story = f.meeting === "shadow" ? shadowWon(story, map) : storyWon(story, f.meeting);
   const won0 = f.meeting === "terror" ? regionHere() : undefined;

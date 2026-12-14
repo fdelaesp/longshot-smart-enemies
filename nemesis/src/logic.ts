@@ -93,14 +93,20 @@ export const LEADERS = ["Captain", "Vessa", "Rhasgar"];
 /** 0.10: regions with a lieutenant: its maps, and the minions that come with the gang there (waves). */
 export const REGIONS: { id: string; maps: RegExp; lt: string; waves: readonly (readonly string[])[]; line: string }[] = [
   { id: "zora", maps: /^(ZoraRiver|ZoraDomain|ZoraFountain|LakeHylia)/, lt: "Zorlak", waves: [["Enemy_Octorok", "Enemy_Tektite_Blue"], ["Enemy_Tektite_Blue", "Enemy_Tektite_Blue"]],
-    line: "Rhasgar's gang is terrorizing the Zoras! Zorlak the Drowned rises with him." },
+    line: "Zorlak the Drowned, Rhasgar's lieutenant, is terrorizing the Zoras!" },
   { id: "goron", maps: /^(DeathMountain|GoronCity)/, lt: "Grumm", waves: [["Enemy_Keese_Fire", "Enemy_Keese_Fire"], ["Enemy_Keese_Fire", "Enemy_Keese_Fire"]],
-    line: "Rhasgar's gang is terrorizing the Gorons! Grumm the Stone Fist stomps in with him." },
+    line: "Grumm the Stone Fist, Rhasgar's lieutenant, is terrorizing the Gorons!" },
   // 0.11: the Hylian lands (adult Castle Town and Kakariko): Captain Varek himself leads the raid
   { id: "hylian", maps: /^(Market_Adult|KakarikoVillage_Adult)/, lt: "Captain", waves: [["Enemy_Stalchild", "Enemy_Stalchild"], ["Enemy_ReDead"]],
-    line: "Captain Varek of the Hylian Guard rides in with Rhasgar! The Hylians cower." },
+    line: "Captain Varek of the Hylian Guard rides in! The Hylians cower." },
 ];
 /** 0.11: Shadow Link only after Link has fought him in the Water Temple (its medallion held). */
+/** 0.11.1: now and then (20%) one of the three leaders joins a regional raid: a child meets only Rhasgar. */
+export const COMPANION = 0.2;
+export const companion = (lt: string, adult: boolean, roll: number, pick: number): string | null => {
+  const pool = (adult ? LEADERS : ["Rhasgar"]).filter((id) => id !== lt);
+  return roll < COMPANION && pool.length ? pool[Math.min(pool.length - 1, Math.floor(pick * pool.length))] : null;
+};
 export const shadowOk = (p: Progress): boolean => p.temples.includes("Water");
 export const regionOf = (map: string): (typeof REGIONS)[number] | undefined => REGIONS.find((r) => r.maps.test(map));
 export const kind = (id: string): Kind => KINDS.find((k) => k.id === id) ?? KINDS[0];
@@ -167,7 +173,7 @@ export const storyMeeting = (map: string, adult: boolean, p: Progress, s: Story)
   const r = regionOf(map);
   // 0.11: Varek beaten in the Hylian lands, after the Water Temple: Shadow Link, a mini-boss fight there (until beaten)
   if (r?.id === "hylian" && s.regions.includes("hylian") && shadowOk(p) && !s.shadowHylian && !quiet(map) && !(allSix(p) && /^Market/.test(map))) return { id: "shadow", kinds: [kind("Shadow")] };
-  if (r && !s.regions.includes(r.id) && !quiet(map)) return { id: "terror", kinds: [kind("Rhasgar"), kind(r.lt)] };
+  if (r && !s.regions.includes(r.id) && !quiet(map)) return { id: "terror", kinds: [kind(r.lt)] };   // 0.11.1: the lieutenant alone (Rhasgar along every time was too much)
   if (map.startsWith("DesertColossus") && !adult && p.requiem && s.vessa === 0) return { id: "vessa1", kinds: [kind("Vessa")] };
   if (map.startsWith("SpiritTemple") && adult && (s.knuckle || p.temples.includes("Spirit")) && s.vessa < 2)
     return { id: "vessa2", kinds: [kind("Vessa")] };
@@ -322,3 +328,19 @@ export const roomAt = (x: number, y: number, z: number): string | null => {
 };
 /** Each trial room's mini-boss: one nemesis, once a save until beaten. */
 export const TRIAL_BOSS: Record<string, string> = { Forest: "Gorrak", Water: "Zorlak", Shadow: "Bones", Fire: "Grumm", Light: "Captain", Spirit: "Vessa" };
+
+// --- 0.11.1: ammo as a reward too (only kinds Link has a container for) ---
+export const AMMO: { item: string; bags: string[]; solo: number; team: number; name: string }[] = [
+  { item: "Item_Arrow_Normal", bags: ["Item_Quiver_Small", "Item_Quiver_Medium", "Item_Quiver_Large"], solo: 10, team: 20, name: "arrows" },
+  { item: "Item_DekuSeed", bags: ["Item_BulletBag_Small", "Item_BulletBag_Medium", "Item_BulletBag_Large"], solo: 10, team: 20, name: "Deku seeds" },
+  { item: "Item_Bomb", bags: ["Item_BombBag_Small", "Item_BombBag_Medium", "Item_BombBag_Large"], solo: 5, team: 10, name: "bombs" },
+  { item: "Item_DekuNut", bags: ["Item_NutBag_Small", "Item_NutBag_Medium", "Item_NutBag_Large"], solo: 5, team: 10, name: "Deku nuts" },
+  { item: "Item_DekuStick", bags: ["Item_StickBag_Small", "Item_StickBag_Medium", "Item_StickBag_Large"], solo: 3, team: 5, name: "Deku sticks" },
+];
+/** One ammo kind Link can carry (`held(item)` > 0 for a bag), picked by `pick` 0..1; null when he has none. */
+export const ammoReward = (held: (item: string) => number, members: number, pick: number): { item: string; count: number; name: string } | null => {
+  const open = AMMO.filter((a) => a.bags.some((b) => held(b) > 0));
+  if (!open.length) return null;
+  const a = open[Math.min(open.length - 1, Math.floor(pick * open.length))];
+  return { item: a.item, count: members > 1 ? a.team : a.solo, name: a.name };
+};

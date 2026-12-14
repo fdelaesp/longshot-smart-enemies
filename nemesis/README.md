@@ -76,3 +76,8 @@ A companion mod, versioned here and shipped as a release asset (`nemesis-<versio
 | Frequency | 300 s between encounters; a first visit only doubles the chance; Rhasgar 10% by default. |
 
 The game's own NPC texts are never changed: the API only replaces texts statically (always), which would break story dialogue, and the live text filter is not available in this build.
+
+## 0.11.1
+
+- Regional raids: the lieutenant alone; 20% of raids one of the three leaders joins (a child meets only Rhasgar).
+- Ammo drops on a win, of a kind Link has a container for: arrows/seeds 10 (20 vs a team), bombs/nuts 5 (10), sticks 3 (5). Needs the `items.grant` permission.
