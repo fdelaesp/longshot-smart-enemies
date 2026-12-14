@@ -24,7 +24,7 @@ import type { Rule } from "longshot";
 import {
   COOLDOWN_S, type Kind, KINDS, LINES, type Meeting, type Pack, type Progress, type Story, TEAM_LINE, TEMPLE_MEDALS, actorsFor,
   CHANCE, AMBUSH_LINE, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
-  storyMeeting, storyWon, take, toughness, unlocked, win,
+  storyMeeting, storyWon, GERUDO, capFor, gerudoOut, take, toughness, unlocked, win,
 } from "./logic.ts";
 
 const KEY = "nemesis.v1";          // 0.5: Rhasgar's record alone (read once, to carry his level over)
@@ -162,10 +162,11 @@ const findPlace = async (): Promise<void> => {
 const has = (base: string): boolean => { try { return actors.list({ type: base, limit: 1 }).length > 0; } catch { return true; } };
 
 const spawnAll = async (pos: { x: number; y: number; z: number }, w: { meeting: Meeting | null; kinds: Kind[] }): Promise<void> => {
+  const mapThieves = has(GERUDO);   // read before our own spawn: the cap must not reach the map's own thieves
   const ids = actorsFor(w.kinds);
   for (const k of w.kinds) {
     const t = toughness(pack[k.id].level);
-    live.push(rules.damageDealt.add({ scale: t.taken * k.taken, ...(k.base === GERUDO ? { max: GERUDO_OUT - 1 } : {}), where: { target: k.base, sourceKind: "player" } }),
+    live.push(rules.damageDealt.add({ scale: t.taken * k.taken, ...(capFor(k.base, mapThieves) !== undefined ? { max: capFor(k.base, mapThieves) } : {}), where: { target: k.base, sourceKind: "player" } }),
       rules.damageTaken.add({ scale: t.dealt * k.dealt, where: { source: { owner: k.base } } }));
   }
   const members: Member[] = [];
@@ -224,7 +225,7 @@ const entered = (next: string): void => {
   const tf = opt("testFights") ? (next.startsWith("KokiriForest") ? "terror" : next.startsWith("HyruleField") ? (testGang++ ? "shadow" : "gang") : null) : null;   // the test toggle
   const m0 = tf === "terror" ? { id: "terror" as const, kinds: [kind("Zorlak")] }
     : tf === "shadow" ? { id: "shadow" as const, kinds: [kind("Shadow")] } : tf === "gang" ? { id: "gang" as const, kinds: LEADERS.map(kind) }
-    : opt("story") ? storyMeeting(next, adult, p, story) : null;
+    : opt("story") && !tp ? storyMeeting(next, adult, p, story) : null;   // a test pick: no story meeting besides it
   const buddy = m0?.id === "terror" ? companion(m0.kinds[0].id, adult, Math.random(), Math.random()) : null;
   const m = m0 && buddy ? { ...m0, kinds: [kind(buddy), ...m0.kinds] } : m0;
   if (m?.id === "shadow" && !SHADOW_SAFE) { /* 0.11: off, see SHADOW_SAFE */ }
@@ -239,6 +240,7 @@ const entered = (next: string): void => {
     story = onEnter(story, next, adult, p, {}, {}, false).story; save();   // the visit still counts as seen
     log.info(`nemesis: ${next}: ${hunters.map((k) => k.id).join("+")} pursues Link`); return;
   }
+  if (tp) return;   // a test pick: no roll either, only its own fight and the hunt it starts
   let go: boolean, allow: string[] | undefined, why = "";
   if (opt("every") && opt("force")) go = true;
   else if (opt("every")) {   // 0.8: a first visit at this age brings one; else each kind rolls its own chance
@@ -291,7 +293,7 @@ const won = (): void => {   // every member down
   fight = null;
   clearRules();
   if (opt("force") && !f.meeting) { want = { meeting: null, kinds: KINDS }; spawnAt = frame + 1200; }
-  const nextM = f.meeting === "gang" || f.meeting === "boss" || f.meeting === "terror" ? storyMeeting(map, game.state().age === "adult", progress(), story) : null;
+  const nextM = testPick() ? null : f.meeting === "gang" || f.meeting === "boss" || f.meeting === "terror" ? storyMeeting(map, game.state().age === "adult", progress(), story) : null;
   if (nextM?.id === "shadow" && SHADOW_SAFE) { want = { meeting: nextM, kinds: nextM.kinds }; spawnAt = frame + 300; log.info(`nemesis: ${map}: the mercenaries summon Shadow Link`); }
   if (testPick() && !testWon) { testWon = true; if (testPick() === "town" && f.meeting === "boss") { want = { meeting: { id: "shadow", kinds: [kind("Shadow")] }, kinds: [kind("Shadow")] }; spawnAt = frame + 300; log.info(`nemesis: ${map}: test town: Shadow Link after the team`); } }   // 0.11   // the test toggle: again 20 s later
 };
@@ -299,9 +301,8 @@ const won = (): void => {   // every member down
 // 0.11.3, from the in-game test: a Gerudo thief's death runs the game's own defeat event (play stops ~40 s, the map
 // reloads, the other nemeses are taken). Vessa never reaches 0: one hit on her is at most GERUDO_OUT - 1, and at
 // GERUDO_OUT or less she leaves the fight, beaten.
-const GERUDO = "Enemy_MiddleBoss_GerudoThief", GERUDO_OUT = 8;
 actors.damaged.on((e) => {
-  const g = e.sourceKind === "player" && e.life > 0 && e.life <= GERUDO_OUT ? fight?.members.find((x) => x.key === e.key && !x.down && kind(x.id).base === GERUDO) : undefined;
+  const g = fight ? gerudoOut(fight.members, e.key, e.life, e.sourceKind) : undefined;
   if (g) {
     g.down = true;
     try { actors.remove(e.key); } catch { /* gone */ }

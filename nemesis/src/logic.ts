@@ -344,3 +344,13 @@ export const ammoReward = (held: (item: string) => number, members: number, pick
   const a = open[Math.min(open.length - 1, Math.floor(pick * open.length))];
   return { item: a.item, count: members > 1 ? a.team : a.solo, name: a.name };
 };
+
+// --- 0.11.3: Vessa (a Gerudo thief underneath) never reaches 0: her death runs the game's own Gerudo defeat event ---
+export const GERUDO = "Enemy_MiddleBoss_GerudoThief", GERUDO_OUT = 8;
+/** The per-hit cap on a kind's damage rule: Vessa's, only while the map has no thieves of its own (a rule matches by
+ *  type, never by key: d.ts DamageWhere.target; it would cap theirs too). */
+export const capFor = (base: string, mapThieves: boolean): number | undefined => (base === GERUDO && !mapThieves ? GERUDO_OUT - 1 : undefined);
+/** The tracked fight member a hit takes out early: the hit actor's key must be one of the fight's own (never a map
+ *  thief), up, a Gerudo underneath, hit by Link down to 1..GERUDO_OUT (life 0 has already run the game's event). */
+export const gerudoOut = <M extends { id: string; key: string; down: boolean }>(members: readonly M[], key: string, life: number, sourceKind: string | null): M | undefined =>
+  sourceKind === "player" && life > 0 && life <= GERUDO_OUT ? members.find((x) => x.key === key && !x.down && kind(x.id).base === GERUDO) : undefined;

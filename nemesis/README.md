@@ -82,6 +82,12 @@ The game's own NPC texts are never changed: the API only replaces texts statical
 - Regional raids: the lieutenant alone; 20% of raids one of the three leaders joins (a child meets only Rhasgar).
 - Ammo drops on a win, of a kind Link has a container for: arrows/seeds 10 (20 vs a team), bombs/nuts 5 (10), sticks 3 (5). Needs the `items.grant` permission.
 
+## 0.11.4 (code review of 0.11.3)
+
+- Vessa's hit cap (at most 7 a hit) is only set while the map has no Gerudo thieves of its own: a damage rule matches by type, never by actor (d.ts `DamageWhere.target`), so it would cap theirs too. The cap composes with the scale: scales multiply, then adds, then the hit is held at most to the smallest `max` (d.ts `DamageRule`).
+- Her early exit was already limited to the tracked fight member (the hit actor's key must be a member's); now a pure helper (`gerudoOut`) with tests, as is the cap (`capFor`).
+- The one-fight test pick runs nothing else: no story meeting, no roll, no chained meeting after a win; only its own fight and the hunt it starts.
+
 ## 0.11.3 (in-game test, 2026-12-14)
 
 - Fix: a roaming nemesis left standing now hunts Link after a map change. The game removes him during the load, before the map-change hook ran, so the hunt was never recorded (seen in game for Rhasgar, Gorrak and Bones; fixed, retested).
