@@ -102,11 +102,14 @@ export const REGIONS: { id: string; maps: RegExp; lt: string; waves: readonly (r
 ];
 /** 0.11.7: the rebel captain meets the child (an Iron Knuckle against a Kokiri sword: Link's hits on him x2.5, his on
  *  Link x0.5). */
-export const REBEL_EASE = { taken: 2.5, dealt: 0.5 };
+/** 0.11.9: the user: "remove that figh instead add just the usual gang rhazgar and the bone brothers": the child's
+ *  Temple of Time fight (its id stays "rebel", the save's flag) is Rhasgar and the Bone Brothers, at their usual levels;
+ *  child Varek is gone (Varek stays adult-only). Only the cap stays: no hit on Link over a quarter of his life. */
+export const TEMPLE_GANG = ["Rhasgar", "Bones"];
 /** 0.11.9: one hit of child Varek takes at most a quarter of Link's life (at least 4 to fall); no life read: 1 heart. */
 export const rebelHitCap = (maxLife: number): number => (maxLife > 0 ? Math.max(1, Math.floor(maxLife / 4)) : 4);
-export const REBEL_LINE = "Captain Varek, the rebel captain of the Hylian Guard, bars the road to the Temple of Time!";
-export const REBEL_TALK = ["Varek: \"The Temple of Time? Ganondorf wants what lies past its door, boy.\"", "Varek: \"Hand over those stones, or the Guard takes them from you.\""];
+export const REBEL_LINE = "Rhasgar and the Bone Brothers bar the road to the Temple of Time!";
+export const REBEL_TALK = ["Rhasgar: \"Three stones, little thief? The Temple won't take them. We will.\"", "The Bone Brothers: \"Rattle, rattle. Hand them over, boy.\""];
 /** 0.11: Shadow Link only after Link has fought him in the Water Temple (its medallion held). */
 /** 0.11.1: now and then (20%) one of the three leaders joins a regional raid: a child meets only Rhasgar. */
 export const COMPANION = 0.2;
@@ -219,17 +222,27 @@ export const underground = (actorY: number, groundY: number): boolean => groundY
 
 /** 0.11.6: attack turns. At most ATTACKERS of the gang (nemeses and minions) go at Link at once; one keeps its turn
  *  TURN_F frames, then the next closest takes it; the rest hold a ring round him. `held`: key -> frame its turn began. */
-export const ATTACKERS = 2, TURN_F = 480, NEAR = 3.5, FOLLOW = 12;
+export const ATTACKERS = 2, TURN_F = 480, NEAR = 3.5, FOLLOW = 8, CLOSE = 2.5;   // 0.11.9: FOLLOW 12 -> 8 (the user: "the other enemies are not focusing on me")
 export const attackers = (fs: readonly { key: string; dist: number }[], held: Readonly<Record<string, number>>, frame: number, n = ATTACKERS): Record<string, number> => {
-  const out: Record<string, number> = {};
-  const count = (): number => Object.keys(out).length;
-  const byDist = [...fs].sort((a, b) => a.dist - b.dist);
-  for (const f of byDist) if (count() < n && f.key in held && frame - held[f.key] < TURN_F) out[f.key] = held[f.key];   // a turn not over
-  for (const f of byDist) if (count() < n && !(f.key in out) && !(f.key in held)) out[f.key] = frame;                  // the closest waiting
-  for (const f of byDist) if (count() < n && !(f.key in out)) out[f.key] = frame;                                      // none waiting: again
+  // 0.11.9: `held` keeps every member's last turn start (it kept only the two now: the closest, Rhasgar, went every time)
+  const out: Record<string, number> = { ...held };
+  let count = fs.filter((f) => engaged(out, f.key, frame)).length;
+  const queue = fs.filter((f) => !engaged(out, f.key, frame)).sort((a, b) => (out[a.key] ?? -Infinity) - (out[b.key] ?? -Infinity) || a.dist - b.dist);
+  const fresh = count === 0;
+  for (const f of queue) if (count < n) { out[f.key] = fresh && count > 0 ? frame - TURN_F / 2 : frame; count++; }   // the one waiting longest, then the closest
+  // (two at once from none: the second's turn half as long, so the turns end one at a time and rotate)
   return out;
 };
+/** 0.11.9: a member swings now (its turn began under TURN_F frames ago). */
+export const engaged = (turns: Readonly<Record<string, number>>, key: string, frame: number): boolean => key in turns && frame - turns[key] < TURN_F;
 /** A velocity for one without a turn: out of the ring when too close, after Link when too far; null: its own. */
+/** 0.11.9: the yaw (degrees, 0 = +z, 90 = +x) from m that faces l. */
+export const yawTo = (m: { x: number; z: number }, l: { x: number; z: number }): number => (Math.atan2(l.x - m.x, l.z - m.z) * 180) / Math.PI;
+/** 0.11.9: one with a turn: pulled in until CLOSE (his own swing does the rest), never held off. */
+export const closeIn = (m: { x: number; z: number }, l: { x: number; z: number }, speed = 5): { x: number; y: number; z: number } | null => {
+  const dx = l.x - m.x, dz = l.z - m.z, d = Math.hypot(dx, dz);
+  return d > CLOSE ? { x: (dx / d) * speed, y: 0, z: (dz / d) * speed } : null;
+};
 export const ringPush = (m: { x: number; z: number }, l: { x: number; z: number }, speed = 4): { x: number; y: number; z: number } | null => {
   const dx = m.x - l.x, dz = m.z - l.z, d = Math.hypot(dx, dz);
   if (d < 0.01) return { x: speed, y: 0, z: 0 };

@@ -1,6 +1,6 @@
 // Nemesis 0.11.3 review checks over the fake game: the one-fight test pick, Vessa's cap and her early exit.
 import type { Tests } from "longshot/testing";
-import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, REBEL_EASE, rebelDue, atTemple, rebelHitCap, visit, respawnIn, dueStake, minionCap, underground, attackers, ringPush, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
+import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, TEMPLE_GANG, rebelDue, atTemple, rebelHitCap, visit, respawnIn, dueStake, minionCap, underground, attackers, engaged, ringPush, closeIn, yawTo, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
 
 const nem = (game: { logs: { text: string }[] }) => game.logs.map((l) => l.text).filter((t) => t.startsWith("nemesis:"));
 
@@ -57,17 +57,28 @@ export default {
 
   "0.11.6: attack turns: two at a time, closest first, a turn ends, the rest held off or pulled in": (_g, assert) => {
     const fs = [{ key: "a", dist: 9 }, { key: "b", dist: 2 }, { key: "c", dist: 4 }, { key: "d", dist: 6 }];
+    const on = (t: Record<string, number>, f: number): string[] => fs.filter((x) => engaged(t, x.key, f)).map((x) => x.key).sort();
     const t0 = attackers(fs, {}, 0);
-    assert.deepEqual(Object.keys(t0).sort(), ["b", "c"], "the two closest");
-    assert.deepEqual(Object.keys(attackers(fs, t0, 100)).sort(), ["b", "c"], "a turn not over is kept");
-    const t1 = attackers(fs, t0, TURN_F);
-    assert.deepEqual(Object.keys(t1).sort(), ["a", "d"], "turns over: the waiting ones go");
-    assert.deepEqual(Object.keys(attackers(fs.slice(1, 3), t0, TURN_F)).sort(), ["b", "c"], "none waiting: the same again");
-    assert.ok(Object.keys(attackers(fs, {}, 0, 2)).length <= 2 && Object.keys(attackers([fs[0]], {}, 0)).length === 1);
+    assert.deepEqual(on(t0, 0), ["b", "c"], "the two closest");
+    assert.deepEqual(on(attackers(fs, t0, 100), 100), ["b", "c"], "a turn not over is kept");
+    const t1 = attackers(fs, t0, TURN_F / 2);
+    assert.deepEqual(on(t1, TURN_F / 2), ["b", "d"], "0.11.9: the second turn ends first: a waiting one goes (the closer, d)");
+    const t2 = attackers(fs, t1, TURN_F);
+    assert.deepEqual(on(t2, TURN_F), ["a", "d"], "then the closest's turn ends too");
+    const r = [{ key: "R", dist: 1 }, { key: "B1", dist: 8 }, { key: "B2", dist: 8.5 }];
+    let t: Record<string, number> = {}, swungR = 0;
+    const seen = new Set<string>();
+    for (let f = 0; f < 12 * TURN_F; f += 30) { t = attackers(r, t, f); if (engaged(t, "R", f)) swungR++; for (const x of r) if (engaged(t, x.key, f)) seen.add(x.key); }
+    assert.ok(swungR < 0.8 * (12 * TURN_F / 30), "0.11.9: Rhasgar (closest) does not hold a turn all the time");
+    assert.equal(seen.size, 3, "all three swing in turn");
+    assert.ok(on(attackers(fs, {}, 0, 2), 0).length <= 2 && Object.keys(attackers([fs[0]], {}, 0)).length === 1);
     const L = { x: 0, z: 0 };
     assert.ok((ringPush({ x: 1, z: 0 }, L)?.x ?? 0) > 0, "too close: pushed out");
     assert.ok((ringPush({ x: 20, z: 0 }, L)?.x ?? 0) < 0, "too far: pulled to Link");
     assert.equal(ringPush({ x: 6, z: 0 }, L), null, "on the ring: its own");
+    assert.ok((ringPush({ x: 10, z: 0 }, L)?.x ?? 0) < 0, "0.11.9: 10 m off is pulled in too (waiting ones held 3.5..8 m)");
+    assert.ok((closeIn({ x: 6, z: 0 }, L)?.x ?? 0) < 0 && closeIn({ x: 2, z: 0 }, L) === null, "0.11.9: one with a turn closes to 2.5 m");
+    assert.ok(Math.abs(yawTo({ x: 0, z: 0 }, { x: 0, z: 5 })) < 1e-9 && Math.abs(yawTo({ x: 0, z: 0 }, { x: 5, z: 0 }) - 90) < 1e-9, "0.11.9: faces Link (0 = +z, 90 = +x)");
   },
 
   "0.11.6: a beaten Link's stake waits for play, then takes the wallet first (217, 150 owed: 67 left, no debt)": (_g, assert) => {
@@ -80,7 +91,7 @@ export default {
     assert.equal(dueStake(null, 1, true, 217, 0), null);
   },
 
-  "0.11.8: the rebel captain is the child's last nemesis: at the Temple of Time, 3 stones, before the Door of Time, until beaten": (_g, assert) => {
+  "0.11.8: the child's last fight (Rhasgar and the Bone Brothers): at the Temple of Time, 3 stones, before the Door of Time, until beaten": (_g, assert) => {
     const s = fromStoredStory(undefined), kid = { temples: [], light: false, requiem: false, adult: false, stones: 3 };
     assert.ok(rebelDue("Market_Child", false, kid, s, 118, -34), "inside, at the Door of Time");
     assert.ok(rebelDue("Market_Child", false, kid, s, 60, -34) && rebelDue("Market_Child", false, kid, s, 39, -8), "the steps, the gossip stones' garden");
@@ -96,7 +107,7 @@ export default {
     assert.ok(!rebelDue("Market_Child", true, kid, s, 118, -34) && !rebelDue("Market_Adult", false, kid, s, 118, -34), "the child only");
     assert.ok(!rebelDue("Market_Child", false, kid, storyWon(s, "rebel"), 118, -34), "beaten: once a save");
     assert.ok(storyWon(s, "rebel").rebel && fromStoredStory({ rebel: true }).rebel && !s.rebel, "kept in the save");
-    assert.ok(REBEL_EASE.taken > 1 && REBEL_EASE.dealt < 1, "child-sized");
+    assert.deepEqual(TEMPLE_GANG, ["Rhasgar", "Bones"], "0.11.9: the usual gang, not child Varek");
     // 0.11.9: the live bug: Link at 24 life (6 hearts) fell to one 24 swing; held to a quarter, he takes 4 at least
     assert.equal(rebelHitCap(24), 6);
     for (const life of [12, 24, 40, 80]) assert.ok(rebelHitCap(life) * 3 < life, `${life}: 3 hits never kill`);

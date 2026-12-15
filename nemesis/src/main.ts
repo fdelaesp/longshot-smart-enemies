@@ -24,8 +24,8 @@ import type { Rule } from "longshot";
 import { checkPlaced, placeNear } from "./place.ts";
 import {
   COOLDOWN_S, type Kind, KINDS, LINES, type Meeting, type Pack, type Progress, type Story, TEAM_LINE, TEMPLE_MEDALS, actorsFor,
-  CHANCE, AMBUSH_LINE, REBEL_LINE, REBEL_TALK, REBEL_EASE, rebelDue, atTemple, rebelHitCap, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
-  storyMeeting, storyWon, visit, respawnIn, dueStake, type Stake, minionCap, underground, attackers, ringPush, FOLLOW, GERUDO, capFor, gerudoOut, take, toughness, unlocked, win,
+  CHANCE, AMBUSH_LINE, REBEL_LINE, REBEL_TALK, TEMPLE_GANG, rebelDue, atTemple, rebelHitCap, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
+  storyMeeting, storyWon, visit, respawnIn, dueStake, type Stake, minionCap, underground, attackers, engaged, NEAR, ringPush, closeIn, yawTo, GERUDO, capFor, gerudoOut, take, toughness, unlocked, win,
 } from "./logic.ts";
 
 const KEY = "nemesis.v1";          // 0.5: Rhasgar's record alone (read once, to carry his level over)
@@ -78,7 +78,7 @@ const testMeeting = (id: string): Meeting | null =>
   : id === "gang" ? { id: "gang", kinds: LEADERS.map(kind) }
   : id === "Shadow" ? { id: "shadow", kinds: [kind("Shadow")] }
   : id === "ambush" ? { id: "ambush", kinds: [kind("Rhasgar")] }
-  : id === "rebel" ? { id: "rebel", kinds: [kind("Captain")] }
+  : id === "rebel" ? { id: "rebel", kinds: TEMPLE_GANG.map(kind) }
   : id === "trial" ? { id: "trial", kinds: [kind(TRIAL_BOSS.Forest)] }
   : id === "town" ? { id: "boss", kinds: KINDS.filter((k) => k.roams) } : null;
 let rebelTried = false;   // 0.11.8: Varek comes once a map entry (at the Temple of Time), again on the next entry until beaten
@@ -147,7 +147,7 @@ const findPlace = async (): Promise<void> => {
   const p = player.state();
   const link = actors.list({ type: "Player", limit: 1 })[0];
   if (!p?.position || !link) { want = null; return; }
-  const ahead = want?.meeting?.id === "rebel" ? 4.5 : 7;   // 0.11.8: Varek right in front of Link at the Temple of Time
+  const ahead = want?.meeting?.id === "rebel" ? 4.5 : 7;   // 0.11.8: the Temple of Time gang right in front of Link
   const pl = await placeNear(p.position, ahead, ((link.rotation?.yaw ?? 0) * Math.PI) / 180);   // 0.11.7: place.ts, ahead of Link first (the other angles only if that fails)
   if (pl.how !== "link") {
     place = pl.at;   // spawned from update, not from this ray's callback
@@ -195,14 +195,12 @@ const spawnAll = async (pos: { x: number; y: number; z: number }, w: { meeting: 
     if (ruled.has(type)) return;
     ruled.add(type);
     const t = toughness(pack[k.id].level);
-    const kid = rebel ? REBEL_EASE : { taken: 1, dealt: 1 };   // 0.11.7: the child meets Varek: child-sized
-    live.push(rules.damageDealt.add({ scale: t.taken * k.taken * kid.taken, ...(capFor(k.base, mapThieves) !== undefined ? { max: capFor(k.base, mapThieves) } : {}), where: { target: type, sourceKind: "player" } }),
-      rules.damageTaken.add({ scale: t.dealt * k.dealt * kid.dealt, where: { source: { owner: type } } }));
-    const most = rebel ? rebelHitCap(player.state()?.maxLife ?? 0) : null;
-    if (most !== null) live.push(rules.damageTaken.add({ max: most, last: true, where: { source: { owner: type } } }));
+    live.push(rules.damageDealt.add({ scale: t.taken * k.taken, ...(capFor(k.base, mapThieves) !== undefined ? { max: capFor(k.base, mapThieves) } : {}), where: { target: type, sourceKind: "player" } }),
+      rules.damageTaken.add({ scale: t.dealt * k.dealt, where: { source: { owner: type } } }));
   };
   for (const k of w.kinds) addRules(k, k.base);
-  // the fallback that needs no type read: in the child's Varek fight no hit on Link (from anyone) takes over a quarter
+  // the cap that needs no type read: in the child's Temple of Time fight no hit on Link (from anyone) takes over a
+  // quarter of his life, after every mod's scale (Smart Enemies' too)
   if (rebel) live.push(rules.damageTaken.add({ max: rebelHitCap(player.state()?.maxLife ?? 0), last: true, where: { sourceKind: "other" } }));
   const members: Member[] = [];
   for (let i = 0; i < ids.length; i++) {   // round the place, 1.6 m apart
@@ -447,7 +445,7 @@ update.on((f) => {
     const test = testPick() === "rebel" && !testWon && !!c && atTemple(c.x, c.z);   // the test pick: a save with the Door of Time open forces him
     if (c && (test || (opt("story") && !testPick() && rebelDue(map, game.state().age === "adult", progress(), story, c.x, c.z)))) {
       rebelTried = true; story = visit(story, map, false); save();
-      want = { meeting: { id: "rebel", kinds: [kind("Captain")] }, kinds: [kind("Captain")] }; spawnAt = frame + 30;
+      want = { meeting: { id: "rebel", kinds: TEMPLE_GANG.map(kind) }, kinds: TEMPLE_GANG.map(kind) }; spawnAt = frame + 30;
       log.info(`nemesis: Temple of Time (${c.x.toFixed(1)}, ${c.z.toFixed(1)}): story meeting rebel${test ? " (test)" : ""}`);
     }
   }
@@ -553,16 +551,23 @@ update.on((f) => {
     const him = first ? actors.list({ key: first.key, limit: 1 })[0] : undefined;
     try { drawBar(him?.life != null && him.maxLife ? him.life / him.maxLife : null); } catch (e) { log.warn(`nemesis: bar: ${e instanceof Error ? e.message : String(e)}`); }
   }
-  if (fight && frame % 6 === 0 && game.state().mode === "play") {   // 0.11.6: they all come after Link, two at a time attack
+  // 0.11.6: they all come after Link, two at a time attack. 0.11.9 ("the other enemies are not focusing on me"): the API
+  // has no aggro or target to set (actors.answer knows only isDead/isThrown/isPutAway), so every 2 frames: the two
+  // with a turn are pulled in to 2.5 m, the waiting ones held 3.5..8 m and turned to face Link; turns rotate each 8 s.
+  if (fight && frame % 2 === 0 && game.state().mode === "play") {
     const c = player.state()?.position;
     const keys = [...fight.members.filter((m) => !m.down && m.key).map((m) => m.key), ...(minions?.keys ?? [])];
     if (c) try {
       const gang = keys.flatMap((key) => { const a = actors.list({ key, limit: 1 })[0]; return a?.position ? [{ a, key, p: a.position, dist: Math.hypot(a.position.x - c.x, a.position.z - c.z) }] : []; });
       turns = attackers(gang, turns, frame);
       for (const g of gang) {
-        const v = ringPush(g.p, c);   // one with a turn is only pulled after Link, never held off
-        if (v && (!(g.key in turns) || g.dist > FOLLOW)) actors.setVelocity(g.a.actor, v);
+        const turn = engaged(turns, g.key, frame), v = turn ? closeIn(g.p, c) : ringPush(g.p, c);
+        if (v) actors.setVelocity(g.a.actor, v);
+        // its own AI overrides the velocity (the Bone Brothers held 8 m on their turn): a small step by position too
+        if (turn && g.dist > NEAR) actors.setPosition(g.a.actor, { x: g.p.x + ((c.x - g.p.x) / g.dist) * 0.12, y: g.p.y, z: g.p.z + ((c.z - g.p.z) / g.dist) * 0.12 });
+        if (!turn) actors.setRotation(g.a.actor, { yaw: yawTo(g.p, c), pitch: 0, roll: 0 });
       }
+      if (frame % 300 === 0) log.info(`nemesis: turns: ${gang.filter((g) => engaged(turns, g.key, frame)).length} engaged of ${gang.length} (${gang.map((g) => `${g.key} ${g.dist.toFixed(1)} m${engaged(turns, g.key, frame) ? " swinging" : ""}`).join(", ")})`);
       if (frame % 120 === 0) for (const g of gang) checkPlaced(g.key, false).then((r) => { if (r.startsWith("moved")) log.info(`nemesis: ${g.key} put back by Link: ${r}`); }).catch(() => { /* fail open */ });
     } catch (e) { if (frame % 600 === 0) log.warn(`nemesis: turns: ${e instanceof Error ? e.message : String(e)}`); }
   }
