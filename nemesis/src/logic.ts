@@ -105,11 +105,19 @@ export const REGIONS: { id: string; maps: RegExp; lt: string; waves: readonly (r
 /** 0.11.9: the user: "remove that figh instead add just the usual gang rhazgar and the bone brothers": the child's
  *  Temple of Time fight (its id stays "rebel", the save's flag) is Rhasgar and the Bone Brothers, at their usual levels;
  *  child Varek is gone (Varek stays adult-only). Only the cap stays: no hit on Link over a quarter of his life. */
-export const TEMPLE_GANG = ["Rhasgar", "Bones"];
+/** 0.11.11: the user: "too hard just rhazgar and some minions ... a rhazgar that is mor tough this time": Rhasgar
+ *  alone with the ambush's minion waves (3 Wolfos, then a Moblin and 3), Rhasgar tougher here (life x1.5 by Link's
+ *  hits x1/1.5, his hits x1.25), the minions' hits x1.5 in every fight; the quarter-of-life cap per hit holds over all. */
+export const TEMPLE_GANG = ["Rhasgar"];
+export const TEMPLE_TOUGH = { life: 1.5, damage: 1.25 }, MINION_HIT = 1.5;
+/** 0.11.11: the user: "give me back my rupies": once a profile, a wallet under RESTORE_TO is put back to it (the
+ *  stakes of the Temple of Time losses: 418 -> 268); never lowered, held to the wallet's size. */
+export const RESTORE_TO = 418, RESTORE_KEY = "nemesis.restore418";
+export const restored = (rupees: number, wallet: number): number => Math.max(rupees, Math.min(wallet, RESTORE_TO));
 /** 0.11.9: one hit of child Varek takes at most a quarter of Link's life (at least 4 to fall); no life read: 1 heart. */
 export const rebelHitCap = (maxLife: number): number => (maxLife > 0 ? Math.max(1, Math.floor(maxLife / 4)) : 4);
-export const REBEL_LINE = "Rhasgar and the Bone Brothers bar the road to the Temple of Time!";
-export const REBEL_TALK = ["Rhasgar: \"Three stones, little thief? The Temple won't take them. We will.\"", "The Bone Brothers: \"Rattle, rattle. Hand them over, boy.\""];
+export const REBEL_LINE = "Rhasgar and his minions bar the road to the Temple of Time!";
+export const REBEL_TALK = ["Rhasgar: \"Three stones, little thief? The Temple won't take them. We will. Minions, to me!\""];
 /** 0.11: Shadow Link only after Link has fought him in the Water Temple (its medallion held). */
 /** 0.11.1: now and then (20%) one of the three leaders joins a regional raid: a child meets only Rhasgar. */
 export const COMPANION = 0.2;
@@ -279,8 +287,8 @@ export const reward = (level: number, members: number): number =>
 /** 0.11, asked by the player: rupees taken back once from a save paid at the old rates (never below 0, no debt). */
 export const CLAWBACK = 125;
 /** What a loss takes: alone 40 and 10 a level, a team 150. */
-export const stake = (level: number, members: number): number =>
-  members > 1 ? 150 : 40 + 10 * Math.min(10, Math.max(0, level));
+export const stake = (level: number, members: number, child = false): number =>   // 0.11.11: a team against the child 40 (the user: 150 too harsh)
+  members > 1 ? (child ? 40 : 150) : 40 + 10 * Math.min(10, Math.max(0, level));
 /** Rupees in, debt first: a gain pays the debt before it reaches the wallet (held to its size). */
 export const gain = (rupees: number, debt: number, amount: number, wallet: number): { rupees: number; debt: number } => {
   const toDebt = Math.min(debt, amount);

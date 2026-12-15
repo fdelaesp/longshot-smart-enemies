@@ -24,7 +24,7 @@ import type { Rule } from "longshot";
 import { checkPlaced, placeNear } from "./place.ts";
 import {
   COOLDOWN_S, type Kind, KINDS, LINES, type Meeting, type Pack, type Progress, type Story, TEAM_LINE, TEMPLE_MEDALS, actorsFor,
-  CHANCE, AMBUSH_LINE, REBEL_LINE, REBEL_TALK, TEMPLE_GANG, rebelDue, atTemple, rebelHitCap, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
+  CHANCE, AMBUSH_LINE, REBEL_LINE, REBEL_TALK, TEMPLE_GANG, TEMPLE_TOUGH, MINION_HIT, RESTORE_KEY, restored, rebelDue, atTemple, rebelHitCap, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
   storyMeeting, storyWon, visit, respawnIn, dueStake, type Stake, minionCap, underground, attackers, engaged, stepToward, TURN_F, TURN_REACH, FAR, FAR_F, ringPush, closeIn, yawTo, GERUDO, capFor, gerudoOut, take, toughness, unlocked, win,
 } from "./logic.ts";
 
@@ -124,7 +124,7 @@ const drawBar = (life: number | null): void => {
 
 const load = (): void => { pack = fromStoredPack(storage.save.get(KEY2), storage.save.get(KEY)); story = fromStoredStory(storage.save.get(KEY3)); lastRupees = -1; };
 /** The size a fight counts as, for its reward, its ammo and its stake alike: the ambush and Shadow Link (with his phantoms) as a team. */
-const sizeOf = (meeting: string | null, members: number): number => (meeting === "ambush" || meeting === "shadow" ? AMBUSH_TEAM : members);
+const sizeOf = (meeting: string | null, members: number): number => (meeting === "ambush" || meeting === "shadow" || meeting === "rebel" ? AMBUSH_TEAM : members);
 const save = (): void => { if (storage.save.slot() !== null && !opt("testFights") && !opt("force") && !opt("testAmbush") && !testPick()) { storage.save.set(KEY2, pack); storage.save.set(KEY3, story); } };   // a test toggle never writes the save
 const clearRules = (): void => { for (const r of live) r.remove(); live = []; capped.clear(); turns = {}; farSince = {}; waitSince = {}; };
 const capped = new Set<string>();   // 0.11.6: minion types whose hits from Link are held this fight
@@ -196,13 +196,14 @@ const spawnAll = async (pos: { x: number; y: number; z: number }, w: { meeting: 
     if (ruled.has(type)) return;
     ruled.add(type);
     const t = toughness(pack[k.id].level);
-    live.push(rules.damageDealt.add({ scale: t.taken * k.taken, ...(capFor(k.base, mapThieves) !== undefined ? { max: capFor(k.base, mapThieves) } : {}), where: { target: type, sourceKind: "player" } }),
-      rules.damageTaken.add({ scale: t.dealt * k.dealt, where: { source: { owner: type } } }));
+    const tough = rebel && k.id === "Rhasgar" ? TEMPLE_TOUGH : { life: 1, damage: 1 };   // 0.11.11: a tougher Rhasgar at the Temple of Time
+    live.push(rules.damageDealt.add({ scale: (t.taken * k.taken) / tough.life, ...(capFor(k.base, mapThieves) !== undefined ? { max: capFor(k.base, mapThieves) } : {}), where: { target: type, sourceKind: "player" } }),
+      rules.damageTaken.add({ scale: t.dealt * k.dealt * tough.damage, where: { source: { owner: type } } }));
   };
   for (const k of w.kinds) addRules(k, k.base);
-  // the cap that needs no type read: in the child's Temple of Time fight no hit on Link (from anyone) takes over a
-  // quarter of his life, after every mod's scale (Smart Enemies' too)
-  if (rebel) live.push(rules.damageTaken.add({ max: rebelHitCap(player.state()?.maxLife ?? 0), last: true, where: { sourceKind: "other" } }));
+  // the cap that needs no type read: in every Nemesis fight (0.11.11: was the child's Temple of Time one only) no hit
+  // on Link (from anyone) takes over a quarter of his life, after every mod's scale (Smart Enemies' too)
+  live.push(rules.damageTaken.add({ max: rebelHitCap(player.state()?.maxLife ?? 0), last: true, where: { sourceKind: "other" } }));
   const members: Member[] = [];
   for (let i = 0; i < ids.length; i++) {   // round the place, 1.6 m apart
     const a = (i * 2 * Math.PI) / ids.length;
@@ -236,7 +237,7 @@ const spawnAll = async (pos: { x: number; y: number; z: number }, w: { meeting: 
     say = `${first ? LINES[shown.id].first : LINES[shown.id].again} (level ${pack[shown.id].level + 1})`;
     if (first) { story = { ...story, met: [...story.met, shown.id] }; save(); }   // met alone: it can join a team now
   }
-  if (w.meeting?.id === "rebel") { say = REBEL_LINE; talk(REBEL_TALK); }
+  if (w.meeting?.id === "rebel") { say = REBEL_LINE; talk(REBEL_TALK); minions = { keys: [], wave: 0, at: frame + 120, waves: MINION_WAVES }; }   // 0.11.11: Rhasgar and his minions
   if (w.meeting?.id === "ambush") { say = AMBUSH_LINE; minions = { keys: [], wave: 0, at: frame + 120, waves: MINION_WAVES }; }   // the first wave 2 s in
   const reg = w.meeting?.id === "terror" ? regionHere() : undefined;
   if (w.meeting?.id === "shadow") { talk(SCRIPT.shadow); say = SHADOW_LINE; minions = { keys: [], wave: 0, at: frame + 240, waves: PHANTOM_WAVES, phantom: true }; }   // 0.11: his phantoms, 4 s in
@@ -381,7 +382,7 @@ const linkFell = (): void => {   // a roaming one wins (down a level, never agai
   fellAt = -1;
   if (!fight) return;
   const ids = [...new Set(fight.members.map((m) => m.id))];
-  const amount = stake(Math.max(...ids.map((id) => pack[id].level)), sizeOf(fight.meeting, ids.length));
+  const amount = stake(Math.max(...ids.map((id) => pack[id].level)), sizeOf(fight.meeting, ids.length), game.state().age !== "adult");
   const slot = storage.save.slot();   // 0.11.6: taken when play is back (dueStake), kept in the profile store: a continue keeps it
   if (slot !== null && !testPick()) try {
     const was = storage.profile.get(STAKE_KEY) as Stake | null;   // one not taken yet (a second fall first): both
@@ -421,7 +422,8 @@ const callWave = async (): Promise<void> => {
         const t = wave[i], me = actors.list({ key, limit: 1 })[0];
         if (!already.has(t) && !capped.has(t) && me?.maxLife) {   // 0.11.6: never a one-shot
           capped.add(t);
-          live.push(rules.damageDealt.add({ max: minionCap(me.maxLife, level), where: { target: t, sourceKind: "player" } }));
+          live.push(rules.damageDealt.add({ max: minionCap(me.maxLife, level), where: { target: t, sourceKind: "player" } }),
+            rules.damageTaken.add({ scale: MINION_HIT, where: { source: { owner: t } } }));   // 0.11.11: the user: "make them do more damage"
         }
       }
     } catch (e) { log.warn(`nemesis: minion ${wave[i]} refused: ${e instanceof Error ? e.message : String(e)}`); }
@@ -533,6 +535,17 @@ update.on((f) => {
       lastRupees = g.rupees;
     } else if (now != null) lastRupees = now;
   } else if (frame % 60 === 0 && game.state().mode === "play" && !game.state().loading) lastRupees = player.state()?.rupees ?? lastRupees;   // 0.11.6: the game over's wallet reads 0
+  if (frame % 60 === 50 && fellAt < 0 && game.state().mode === "play" && !game.state().loading && storage.save.slot() !== null) {   // 0.11.11: "give me back my rupies", once
+    try {
+      if (!storage.profile.get(RESTORE_KEY) && !storage.profile.get(STAKE_KEY)) {
+        const st = player.state(), had = st?.rupees;
+        if (had != null) {
+          const to = restored(had, st?.maxRupees ?? 99);
+          if (to === had || player.set({ rupees: to })) { storage.profile.set(RESTORE_KEY, { slot: storage.save.slot(), from: had, to }); log.info(`nemesis: refund: ${had} -> ${to} rupees (once)`); if (to > had) ui.notify(`Your ${to - had} rupees are back.`, { seconds: 5 }); }
+        }
+      }
+    } catch { /* next second */ }
+  }
   if (frame % 30 === 10 && fellAt < 0) {   // 0.11.6: a beaten Link's stake, once play is back: the wallet first, the rest owed
     const gs = game.state();
     let s: Stake | null = null;

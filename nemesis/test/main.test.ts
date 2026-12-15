@@ -1,6 +1,6 @@
 // Nemesis 0.11.3 review checks over the fake game: the one-fight test pick, Vessa's cap and her early exit.
 import type { Tests } from "longshot/testing";
-import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, TEMPLE_GANG, rebelDue, atTemple, rebelHitCap, visit, respawnIn, dueStake, minionCap, underground, attackers, engaged, stepToward, ringPush, closeIn, yawTo, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
+import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, TEMPLE_GANG, TEMPLE_TOUGH, MINION_HIT, restored, stake, rebelDue, atTemple, rebelHitCap, visit, respawnIn, dueStake, minionCap, underground, attackers, engaged, stepToward, ringPush, closeIn, yawTo, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
 
 const nem = (game: { logs: { text: string }[] }) => game.logs.map((l) => l.text).filter((t) => t.startsWith("nemesis:"));
 
@@ -108,7 +108,10 @@ export default {
     assert.ok(!rebelDue("Market_Child", true, kid, s, 118, -34) && !rebelDue("Market_Adult", false, kid, s, 118, -34), "the child only");
     assert.ok(!rebelDue("Market_Child", false, kid, storyWon(s, "rebel"), 118, -34), "beaten: once a save");
     assert.ok(storyWon(s, "rebel").rebel && fromStoredStory({ rebel: true }).rebel && !s.rebel, "kept in the save");
-    assert.deepEqual(TEMPLE_GANG, ["Rhasgar", "Bones"], "0.11.9: the usual gang, not child Varek");
+    assert.deepEqual(TEMPLE_GANG, ["Rhasgar"], "0.11.11: Rhasgar and minions, not child Varek nor the Bone Brothers");
+    assert.ok(TEMPLE_TOUGH.life > 1 && TEMPLE_TOUGH.damage > 1 && MINION_HIT > 1, "0.11.11: a tougher Rhasgar, harder minions");
+    assert.equal(restored(268, 500), 418, "0.11.11: the rupees back"); assert.equal(restored(418, 500), 418, "not doubled"); assert.equal(restored(450, 500), 450, "never lowered"); assert.equal(restored(50, 99), 99, "held to the wallet");
+    assert.equal(stake(2, 4, true), 40); assert.equal(stake(2, 4), 150, "0.11.11: a team against the child takes 40");
     // 0.11.9: the live bug: Link at 24 life (6 hearts) fell to one 24 swing; held to a quarter, he takes 4 at least
     assert.equal(rebelHitCap(24), 6);
     for (const life of [12, 24, 40, 80]) assert.ok(rebelHitCap(life) * 3 < life, `${life}: 3 hits never kill`);
