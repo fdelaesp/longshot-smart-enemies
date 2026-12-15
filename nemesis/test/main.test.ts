@@ -1,6 +1,6 @@
 // Nemesis 0.11.3 review checks over the fake game: the one-fight test pick, Vessa's cap and her early exit.
 import type { Tests } from "longshot/testing";
-import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, TEMPLE_GANG, heardOnce, nextLore, LORE, movesAlone, varekDue, awakenDue, awakenHolds, quiet, fieldCap, linkHitScale, roomLeft, roamBlocked, fullHearts, actorsFor, KINDS, TEMPLE_TOUGH, MINION_HIT, restored, stake, rebelDue, atTemple, rebelHitCap, visit, respawnIn, dueStake, minionCap, underground, attackers, engaged, holdTurn, stepToward, ringPush, closeIn, yawTo, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
+import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, TEMPLE_GANG, areaBoss, soloOrDual, DUAL, heardOnce, nextLore, LORE, movesAlone, varekDue, awakenDue, awakenHolds, quiet, fieldCap, linkHitScale, roomLeft, roamBlocked, fullHearts, actorsFor, KINDS, TEMPLE_TOUGH, MINION_HIT, restored, stake, rebelDue, atTemple, rebelHitCap, visit, respawnIn, dueStake, minionCap, underground, attackers, engaged, holdTurn, stepToward, ringPush, closeIn, yawTo, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
 
 const nem = (game: { logs: { text: string }[] }) => game.logs.map((l) => l.text).filter((t) => t.startsWith("nemesis:"));
 
@@ -68,6 +68,11 @@ export default {
     for (const id of ["Rhasgar", "Gorrak", "Bones", "Zorlak", "Grumm", "Vessa", "Captain", "Shadow"]) assert.ok(LORE.some((l) => l.id === id && l.lines.length >= 2), `lore for ${id}`);
     const l0 = nextLore("ZoraDomain_Adult", fromStoredStory({})); assert.equal(l0?.key, "lore.Zorlak.0");
     assert.equal(nextLore("ZoraDomain_Adult", { ...fromStoredStory({}), heard: ["lore.Zorlak.0", "lore.Zorlak.1"] }), null, "each line once"); assert.equal(nextLore("HyruleField_Adult", fromStoredStory({})), null);
+    const np = { temples: [], light: false, requiem: false } as never, fw = { temples: ["Forest", "Fire", "Water"], light: false, requiem: false } as never;
+    assert.deepEqual(["ZoraDomain_Adult", "GoronCity_Adult", "GerudoValley_Adult", "Graveyard_Adult", "LostWood_Child", "KakarikoVillage_Adult", "HyruleField_Child", "ZoraDomain_Child"].map((m) => areaBoss(m, m.endsWith("Adult"), np)),
+      ["Zorlak", "Grumm", "Vessa", "Bones", "Gorrak", "Rhasgar", "Rhasgar", "Rhasgar"], "0.11.21: the area's own nemesis (the child: his gang)");
+    assert.equal(areaBoss("KakarikoVillage_Adult", true, fw), "Captain", "Varek once his gate is met");
+    assert.ok(DUAL <= 0.15 && soloOrDual(["Gorrak", "Bones"], 0.5).length === 1 && soloOrDual(["Gorrak", "Bones"], 0.05).length === 2 && soloOrDual(["Gorrak"], 0).length === 1, "a dual raid rarer: 12 %");
     assert.equal(fieldCap(false), 3); assert.equal(fieldCap(true), 4);
     assert.equal(fullHearts(5, 12), 12, "0.11.14: full hearts before the fight"); assert.equal(fullHearts(12, 12), null, "already full"); assert.equal(fullHearts(null, 12), null, "not read: untouched"); assert.equal(fullHearts(5, 0), null);
     assert.equal(actorsFor(KINDS, fieldCap(false)).length, 3, "a child's team: 3 at most");

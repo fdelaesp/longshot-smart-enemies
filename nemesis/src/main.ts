@@ -24,7 +24,7 @@ import type { Rule } from "longshot";
 import { checkPlaced, placeNear } from "./place.ts";
 import {
   COOLDOWN_S, type Kind, KINDS, LINES, type Meeting, type Pack, type Progress, type Story, TEAM_LINE, TEMPLE_MEDALS, actorsFor,
-  CHANCE, AMBUSH_LINE, REBEL_LINE, REBEL_TALK, TEMPLE_GANG, fieldCap, linkHitScale, roomLeft, roamBlocked, fullHearts, TEMPLE_TOUGH, MINION_HIT, RESTORE_KEY, restored, rebelDue, heardOnce, nextLore, movesAlone, atTemple, awakenDue, awakenHolds, TEMPLE_FLOOR, rebelHitCap, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
+  CHANCE, AMBUSH_LINE, REBEL_LINE, REBEL_TALK, TEMPLE_GANG, fieldCap, linkHitScale, roomLeft, roamBlocked, fullHearts, TEMPLE_TOUGH, MINION_HIT, RESTORE_KEY, restored, rebelDue, areaBoss, soloOrDual, DUAL, heardOnce, nextLore, movesAlone, atTemple, awakenDue, awakenHolds, TEMPLE_FLOOR, rebelHitCap, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
   storyMeeting, storyWon, visit, respawnIn, dueStake, type Stake, minionCap, underground, attackers, engaged, holdTurn, stepToward, TURN_REACH, FAR, FAR_F, ringPush, closeIn, yawTo, GERUDO, capFor, gerudoOut, take, toughness, unlocked, win,
 } from "./logic.ts";
 
@@ -65,7 +65,7 @@ const regionHere = () => regionOf(map) ?? (opt("testFights") && map.startsWith("
 const lines: string[] = [];
 let lineAt = 0;
 const talk = (ls: readonly string[] | undefined): void => { if (ls) lines.push(...ls); };
-let townSaid = false, loreAt = 0;
+let townSaid = false, loreAt = 0, pursuing = false;
 let testGang = 0;
 // Shadow Link on. (A "movie" seen in test runs was the game's own Saria scene at the Kokiri bridge, not Dark Link.)
 const SHADOW_SAFE = true;
@@ -264,7 +264,7 @@ const entered = (next: string): void => {
   if (fellAt >= 0) linkFell();
   if (fight) end("map changed");
   want = null; place = null; spawnAt = -1; spawnTries = 0;   // 0.11.2: nothing pending carries into the next map
-  map = next; rebelTried = false;
+  map = next; rebelTried = false; pursuing = false;
   const newPlace = next !== lastEntered;
   lastEntered = next;
   if (!opt("on")) return;
@@ -292,7 +292,9 @@ const entered = (next: string): void => {
   }
   const hunters = opt("force") ? [] : pursuers(story, p, next);
   if (hunters.length) {   // 0.9.2: every entry, no roll, no cooldown (the 10 s delay stays)
-    want = { meeting: null, kinds: hunters }; spawnAt = frame + 720;
+    const boss = areaBoss(next, adult, p);   // 0.11.21: the area's own nemesis returns, whoever was fled (one, never a pair)
+    want = { meeting: null, kinds: [kind(boss)] }; spawnAt = frame + 720; pursuing = true;
+    log.info(`nemesis: pursuit: ${boss} returns in ${next} (100%; fled: ${hunters.map((k) => k.id).join("+")})`);
     story = onEnter(story, next, adult, p, {}, {}, false).story; save();   // the visit still counts as seen
     log.info(`nemesis: ${next}: ${hunters.map((k) => k.id).join("+")} pursues Link`); return;
   }
@@ -304,7 +306,8 @@ const entered = (next: string): void => {
     const e = onEnter(story, next, adult, p, { Bones: pct("Bones"), Rhasgar: pct("Rhasgar"), Gorrak: pct("Gorrak") }, rolls,
       newPlace && frame - lastAt >= COOLDOWN_S * 60);
     story = e.story; save();
-    allow = e.kinds; go = allow.length > 0; why = e.first ? ", first visit" : "";
+    const dual = Math.random(); allow = soloOrDual(e.kinds, dual); go = allow.length > 0;   // 0.11.21: a pair only 12 % of the time
+    if (e.kinds.length > 1) log.info(`nemesis: ${next}: ${e.kinds.join("/")} rolled: ${allow.length > 1 ? "a dual raid" : `${allow[0]} alone`} (dual ${Math.round(DUAL * 100)} %, roll ${dual.toFixed(2)})`); why = e.first ? ", first visit" : "";
   } else {
     if (!isField(next) || !unlocked(kind("Rhasgar"), p)) return;
     const r0 = pack.Rhasgar;
@@ -333,7 +336,7 @@ const won = (): void => {   // every member down
   const won0 = f.meeting === "terror" ? regionHere() : undefined;
   if (won0 && !story.regions.includes(won0.id)) { story = { ...story, regions: [...story.regions, won0.id] }; talk(SCRIPT.terrorFled); talk(SCRIPT[`${won0.id}Freed`]); }   // 0.10: the region is free
   if (f.meeting === "shadow" && map.startsWith("InsideGanonCastle")) talk(SCRIPT.ganonBeaten);
-  story = unhunt(story, ids);   // beaten: back to its chance
+  story = pursuing ? { ...story, hunting: [] } : unhunt(story, ids);   // beaten: back to its chance (0.11.21: a pursuit's area nemesis beaten ends the whole hunt)
   const g = gain(st?.rupees ?? 0, story.debt, pay, st?.maxRupees ?? 99);
   story = { ...story, debt: g.debt };
   save();

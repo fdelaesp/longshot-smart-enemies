@@ -120,7 +120,7 @@ export const REBEL_LINE = "Rhasgar and his minions bar the road to the Temple of
 export const REBEL_TALK = ["Rhasgar: \"Three stones, little thief? The Temple won't take them. We will. Minions, to me!\""];
 /** 0.11: Shadow Link only after Link has fought him in the Water Temple (its medallion held). */
 /** 0.11.1: now and then (20%) one of the three leaders joins a regional raid: a child meets only Rhasgar. */
-export const COMPANION = 0.2;
+export const COMPANION = 0.12;   // 0.11.21: "a dual raid being rarer than that" (was 0.2)
 export const companion = (lt: string, adult: boolean, roll: number, pick: number): string | null => {
   const pool = (adult ? LEADERS : ["Rhasgar"]).filter((id) => id !== lt);
   return roll < COMPANION && pool.length ? pool[Math.min(pool.length - 1, Math.floor(pick * pool.length))] : null;
@@ -377,6 +377,20 @@ export const owesRefund = (s: Story): boolean => s.zora && !s.refunded;
 export const hunt = (s: Story, ids: string[]): Story =>
   ({ ...s, hunting: [...new Set([...s.hunting, ...ids.filter((id) => kind(id).roams)])] });
 export const unhunt = (s: Story, ids: string[]): Story => ({ ...s, hunting: s.hunting.filter((id) => !ids.includes(id)) });
+/** 0.11.21: "if i get out then the 100% translate to the respective boss from the area": the nemesis of an area
+ *  (the one a pursuit brings back, whoever was fled). The child meets only his own gang (Rhasgar, Gorrak, the Bone
+ *  Brothers); Zorlak, Grumm, Vessa and Varek are the adult's. */
+export const areaBoss = (map: string, adult: boolean, p: Progress): string =>
+  /^(Graveyard|BottomOfTheWell)/.test(map) ? "Bones"
+  : /^(KokiriForest|LostWood|SacredForestMeadow)/.test(map) ? "Gorrak"
+  : adult && /^(ZoraDomain|ZoraRiver|ZoraFountain|LakeHylia|IceCavern)/.test(map) ? "Zorlak"
+  : adult && /^(GoronCity|DeathMountain)/.test(map) ? "Grumm"
+  : adult && /^(Gerudo|DesertColossus|HountedWasteland)/.test(map) ? "Vessa"
+  : adult && /^(KakarikoVillage|Market)/.test(map) && varekDue(p) ? "Captain"
+  : "Rhasgar";
+/** 0.11.21: two nemeses at once (a dual raid): rarer than a single one: 12 % of the rolls that brought two or more. */
+export const DUAL = 0.12;
+export const soloOrDual = (ids: readonly string[], roll: number): string[] => ids.slice(0, ids.length > 1 && roll < DUAL ? 2 : 1);
 /** Which hunters come into `map` (never a boss room; a locked one waits). */
 export const pursuers = (s: Story, p: Progress, map: string): Kind[] =>
   quiet(map) ? [] : KINDS.filter((k) => s.hunting.includes(k.id) && unlocked(k, p));
