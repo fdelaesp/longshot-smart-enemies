@@ -1,6 +1,6 @@
 // Nemesis 0.11.3 review checks over the fake game: the one-fight test pick, Vessa's cap and her early exit.
 import type { Tests } from "longshot/testing";
-import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, REBEL_EASE, rebelDue, visit, respawnIn, dueStake, minionCap, underground, attackers, ringPush, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
+import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, REBEL_EASE, rebelDue, atTemple, visit, respawnIn, dueStake, minionCap, underground, attackers, ringPush, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
 
 const nem = (game: { logs: { text: string }[] }) => game.logs.map((l) => l.text).filter((t) => t.startsWith("nemesis:"));
 
@@ -85,6 +85,11 @@ export default {
     assert.ok(rebelDue("Market_Child", false, kid, s, 118, -34), "inside, at the Door of Time");
     assert.ok(rebelDue("Market_Child", false, kid, s, 60, -34) && rebelDue("Market_Child", false, kid, s, 39, -8), "the steps, the gossip stones' garden");
     assert.ok(!rebelDue("Market_Child", false, kid, s, 0, 58) && !rebelDue("Market_Child", false, kid, s, -20, 10), "not in the Market square or at its entrance");
+    // placements from the dump (Market_Child_Static): every temple one inside, every Market shop door outside
+    for (const [n, x, z] of [["gossip stone", 39.4, -5.1], ["gossip stone", 39.4, -11.9], ["temple yard music", 65.8, -33.7], ["temple ground", 45.2, -34], ["Door of Time", 118.4, -34], ["spiritual stones", 117.9, -36.8], ["Master Sword", 137.6, -34]] as const)
+      assert.ok(atTemple(x, z), n);
+    for (const [n, x, z] of [["mask shop", 9.7, -11.9], ["potion shop", 15, 6.6], ["bazaar", 13, 17.4], ["bombchu shop", -23.1, 25.7], ["shooting gallery", -14.2, -7.9], ["house", -51.1, 23.9]] as const)
+      assert.ok(!atTemple(x, z), n);
     assert.equal(storyMeeting("Market_Child", false, kid, s), null, "no map-entry meeting any more");
     assert.ok(!rebelDue("Market_Child", false, { ...kid, stones: 2 }, s, 118, -34), "not before the third stone");
     assert.ok(!rebelDue("Market_Child", false, { ...kid, door: true }, s, 118, -34), "not once the Door of Time is open");
