@@ -126,9 +126,9 @@ const load = (): void => { pack = fromStoredPack(storage.save.get(KEY2), storage
 /** The size a fight counts as, for its reward, its ammo and its stake alike: the ambush and Shadow Link (with his phantoms) as a team. */
 const sizeOf = (meeting: string | null, members: number): number => (meeting === "ambush" || meeting === "shadow" || meeting === "rebel" ? AMBUSH_TEAM : members);
 const save = (): void => { if (storage.save.slot() !== null && !opt("testFights") && !opt("force") && !opt("testAmbush") && !testPick()) { storage.save.set(KEY2, pack); storage.save.set(KEY3, story); } };   // a test toggle never writes the save
-const clearRules = (): void => { for (const r of live) r.remove(); live = []; capped.clear(); turns = {}; farSince = {}; began = {}; };
+const clearRules = (): void => { for (const r of live) r.remove(); live = []; capped.clear(); turns = {}; farSince = {}; began = {}; hurtAt = {}; hitLogAt = {}; };
 const capped = new Set<string>();   // 0.11.6: minion types whose hits from Link are held this fight
-let farSince: Record<string, number> = {}, began: Record<string, number> = {};   // began: when a member's turn was given   // 0.11.9: key -> frame it went beyond FAR
+let farSince: Record<string, number> = {}, began: Record<string, number> = {}, hurtAt: Record<string, number> = {}, hitLogAt: Record<string, number> = {};   // began: when a member's turn was given   // 0.11.9: key -> frame it went beyond FAR
 let turns: Record<string, number> = {};   // 0.11.6: attack turns, key -> frame it began
 
 const dropMinions = (): void => { for (const k of minions?.keys ?? []) try { actors.remove(k); } catch { /* gone */ } minions = null; };
@@ -197,7 +197,9 @@ const spawnAll = async (pos: { x: number; y: number; z: number }, w: { meeting: 
     ruled.add(type);
     const t = toughness(pack[k.id].level);
     const tough = rebel && k.id === "Rhasgar" ? TEMPLE_TOUGH : { life: 1, damage: 1 };   // 0.11.11: a tougher Rhasgar at the Temple of Time
-    live.push(rules.damageDealt.add({ scale: (t.taken * k.taken) / tough.life, ...(capFor(k.base, mapThieves) !== undefined ? { max: capFor(k.base, mapThieves) } : {}), where: { target: type, sourceKind: "player" } }),
+    // 0.11.15: min 1: Link's hits always hurt (at level 2 with the Temple's x1/1.5 the scale was 0.44 and a 1-point
+    // sword hit rounded to 0: "i cannot harm rhazgar"); the toughness shows on bigger hits
+    live.push(rules.damageDealt.add({ scale: (t.taken * k.taken) / tough.life, min: 1, ...(capFor(k.base, mapThieves) !== undefined ? { max: capFor(k.base, mapThieves) } : {}), where: { target: type, sourceKind: "player" } }),
       rules.damageTaken.add({ scale: t.dealt * k.dealt * tough.damage, where: { source: { owner: type } } }));
   };
   for (const k of w.kinds) addRules(k, k.base);
@@ -226,7 +228,7 @@ const spawnAll = async (pos: { x: number; y: number; z: number }, w: { meeting: 
   }
   spawnTries = 0;
   fight = { meeting: w.meeting?.id ?? null, members };
-  try {   // 0.11.14: the user: "before the fight give me full hearts"
+  if (rebel) try {   // 0.11.15: the user: "before the fight give me full hearts", then "just for this": the child's Temple of Time fight only (each try; once beaten it never comes again)
     const st = player.state(), to = fullHearts(st?.life, st?.maxLife);
     if (to !== null && player.set({ life: to })) { ui.notify("Full hearts!", { seconds: 3 }); log.info(`nemesis: full hearts before the fight: ${st?.life} -> ${to}`); }
   } catch { /* fail open */ }
@@ -352,6 +354,10 @@ const won = (): void => {   // every member down
 // reloads, the other nemeses are taken). Vessa never reaches 0: one hit on her is at most GERUDO_OUT - 1, and at
 // GERUDO_OUT or less she leaves the fight, beaten.
 actors.damaged.on((e) => {
+  if (fight && e.sourceKind === "player" && (fight.members.some((m) => m.key === e.key) || minions?.keys.includes(e.key))) {
+    hurtAt[e.key] = frame;   // 0.11.15: left to his hurt and knockback a moment (no step, no pull)
+    if (frame - (hitLogAt[e.key] ?? -9999) > 300) { hitLogAt[e.key] = frame; log.info(`nemesis: Link hits ${e.key}: ${e.amount ?? "?"}, life ${e.life ?? "?"}`); }
+  }
   const g = fight ? gerudoOut(fight.members, e.key, e.life, e.sourceKind) : undefined;
   if (g) {
     g.down = true;
@@ -582,6 +588,7 @@ update.on((f) => {
       turns = attackers(gang, turns, frame);
       for (const k in turns) if (turns[k] !== before[k]) began[k] = turns[k];   // a turn given now
       for (const g of gang) {
+        if (frame - (hurtAt[g.key] ?? -9999) < 45) continue;   // 0.11.15: just hit by Link: his hurt and knockback are his own
         const turn = engaged(turns, g.key, frame), v = turn ? closeIn(g.p, c) : ringPush(g.p, c);
         if (v) actors.setVelocity(g.a.actor, v);
         // its own AI overrides the velocity (the Bone Brothers held 8..20 m on their turn): a step by position too
