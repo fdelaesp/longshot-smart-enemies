@@ -426,6 +426,9 @@ export const awakenDue = (map: string, adult: boolean, s: Story, x: number, z: n
 /** 0.11.17: until that Shadow Link is beaten, no other nemesis comes to the adult (roamers, raids, hunters, meetings). */
 export const awakenHolds = (adult: boolean, s: Story): boolean => adult && !s.awaken;
 /** 0.11.17: "i cannot get out until i beat him": the temple floor Link is put back on (the Door of Time hall). */
+/** 0.11.17: Shadow Link (and his phantoms) is never stepped, pulled or turned: he mirrors Link and closes in himself;
+ *  the steps and pulls lost him his footing in the temple (he fell through the floor again and again). */
+export const movesAlone = (type: string | undefined): boolean => type === "Enemy_MiddleBoss_DarkLink";
 export const TEMPLE_FLOOR = { x: 100, y: 104.3, z: -34 } as const;
 /** 0.11.8: the user's rule: the rebel captain, Varek, is the last nemesis before Link first grows up: the child with the
  *  three stones meets him AT the Temple of Time (in front of Link) before the Door of Time opens, every entry until beaten. */

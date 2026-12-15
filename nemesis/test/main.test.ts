@@ -1,6 +1,6 @@
 // Nemesis 0.11.3 review checks over the fake game: the one-fight test pick, Vessa's cap and her early exit.
 import type { Tests } from "longshot/testing";
-import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, TEMPLE_GANG, varekDue, awakenDue, awakenHolds, quiet, fieldCap, linkHitScale, roomLeft, roamBlocked, fullHearts, actorsFor, KINDS, TEMPLE_TOUGH, MINION_HIT, restored, stake, rebelDue, atTemple, rebelHitCap, visit, respawnIn, dueStake, minionCap, underground, attackers, engaged, holdTurn, stepToward, ringPush, closeIn, yawTo, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
+import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, TEMPLE_GANG, movesAlone, varekDue, awakenDue, awakenHolds, quiet, fieldCap, linkHitScale, roomLeft, roamBlocked, fullHearts, actorsFor, KINDS, TEMPLE_TOUGH, MINION_HIT, restored, stake, rebelDue, atTemple, rebelHitCap, visit, respawnIn, dueStake, minionCap, underground, attackers, engaged, holdTurn, stepToward, ringPush, closeIn, yawTo, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
 
 const nem = (game: { logs: { text: string }[] }) => game.logs.map((l) => l.text).filter((t) => t.startsWith("nemesis:"));
 
@@ -62,6 +62,7 @@ export default {
     assert.ok(varekDue({ temples: ["Forest", "Fire", "Water"], light: false, requiem: false } as never) && !varekDue({ temples: ["Forest", "Fire"], light: false, requiem: false } as never) && varekDue(five), "Varek before the Shadow Temple: Forest, Fire, Water held (until beaten)");
     assert.equal(storyMeeting("KakarikoVillage_Adult", true, { temples: ["Forest"], light: false, requiem: false } as never, storyWon(s0, "awaken"))?.id ?? null, null, "no early Kakariko raid");
     assert.equal(storyMeeting("KakarikoVillage_Adult", true, five, storyWon(s0, "awaken"))?.id, "terror", "the late raid");
+    assert.ok(movesAlone("Enemy_MiddleBoss_DarkLink") && !movesAlone("Enemy_Lizalfos") && !movesAlone(undefined), "0.11.17: Shadow Link never stepped or pulled");
     assert.equal(fieldCap(false), 3); assert.equal(fieldCap(true), 4);
     assert.equal(fullHearts(5, 12), 12, "0.11.14: full hearts before the fight"); assert.equal(fullHearts(12, 12), null, "already full"); assert.equal(fullHearts(null, 12), null, "not read: untouched"); assert.equal(fullHearts(5, 0), null);
     assert.equal(actorsFor(KINDS, fieldCap(false)).length, 3, "a child's team: 3 at most");
