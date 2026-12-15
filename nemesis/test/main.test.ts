@@ -1,6 +1,6 @@
 // Nemesis 0.11.3 review checks over the fake game: the one-fight test pick, Vessa's cap and her early exit.
 import type { Tests } from "longshot/testing";
-import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, visit, respawnIn } from "../src/logic.ts";
+import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, visit, respawnIn, minionCap, underground, attackers, ringPush, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
 
 const nem = (game: { logs: { text: string }[] }) => game.logs.map((l) => l.text).filter((t) => t.startsWith("nemesis:"));
 
@@ -40,6 +40,34 @@ export default {
 
   "0.11.5: an empty spawn is tried again 2 s on, 3 times a map, then given up": (_g, assert) => {
     assert.deepEqual([0, 1, 2, 3].map(respawnIn), [120, 120, 120, null]);
+  },
+
+  "0.11.6: a minion takes 3+ hits from Link whatever the sword, more as Rhasgar grows": (_g, assert) => {
+    for (const max of [8, 12, 24, 48]) for (const lv of [0, 3, 9, 20]) {
+      const cap = minionCap(max, lv);
+      assert.ok(cap >= 1 && Math.ceil(max / cap) >= 3, `max ${max} level ${lv}: cap ${cap}`);
+    }
+    assert.ok(minionCap(24, 9) < minionCap(24, 0), "a stronger Rhasgar: more hits");
+    assert.ok(MINION_WAVES.every((w) => w.length + 1 <= MAX_ACTORS) && MINION_WAVES.every((w) => w.length >= 3), "one more a wave, still beside him");
+  },
+
+  "0.11.6: under the ground only with ground over 1 m above the feet": (_g, assert) => {
+    assert.ok(underground(10, 12) && !underground(10, 10.5) && !underground(10, 8));
+  },
+
+  "0.11.6: attack turns: two at a time, closest first, a turn ends, the rest held off or pulled in": (_g, assert) => {
+    const fs = [{ key: "a", dist: 9 }, { key: "b", dist: 2 }, { key: "c", dist: 4 }, { key: "d", dist: 6 }];
+    const t0 = attackers(fs, {}, 0);
+    assert.deepEqual(Object.keys(t0).sort(), ["b", "c"], "the two closest");
+    assert.deepEqual(Object.keys(attackers(fs, t0, 100)).sort(), ["b", "c"], "a turn not over is kept");
+    const t1 = attackers(fs, t0, TURN_F);
+    assert.deepEqual(Object.keys(t1).sort(), ["a", "d"], "turns over: the waiting ones go");
+    assert.deepEqual(Object.keys(attackers(fs.slice(1, 3), t0, TURN_F)).sort(), ["b", "c"], "none waiting: the same again");
+    assert.ok(Object.keys(attackers(fs, {}, 0, 2)).length <= 2 && Object.keys(attackers([fs[0]], {}, 0)).length === 1);
+    const L = { x: 0, z: 0 };
+    assert.ok((ringPush({ x: 1, z: 0 }, L)?.x ?? 0) > 0, "too close: pushed out");
+    assert.ok((ringPush({ x: 20, z: 0 }, L)?.x ?? 0) < 0, "too far: pulled to Link");
+    assert.equal(ringPush({ x: 6, z: 0 }, L), null, "on the ring: its own");
   },
 
   "test pick: no story meeting and no roll besides it, on any map": async (game, assert) => {

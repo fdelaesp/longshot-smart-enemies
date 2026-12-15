@@ -199,7 +199,36 @@ export const SHADOW_LINE = "Shadow Link rises from the shadows, as in the Water 
 
 /** 0.9.1: Rhasgar's minions in the ambush, wave by wave (the game's own enemies; not a Lizalfos: his rules match that type).
  *  With him, at most MAX_ACTORS at once. The fight counts as a team of 4 for the stakes. */
-export const MINION_WAVES: readonly (readonly string[])[] = [["Enemy_Wolfos", "Enemy_Wolfos"], ["Enemy_Moblin_Club", "Enemy_Wolfos", "Enemy_Wolfos"]];
+export const MINION_WAVES: readonly (readonly string[])[] = [["Enemy_Wolfos", "Enemy_Wolfos", "Enemy_Wolfos"], ["Enemy_Moblin_Club", "Enemy_Wolfos", "Enemy_Wolfos", "Enemy_Wolfos"]];   // 0.11.6: one more a wave (the attack turns keep it fair)
+
+/** 0.11.6: Link's hits on a minion are held to its max life / this many: never a one-shot (the Moblin died to one
+ *  kid-sword hit), whatever the sword; more hits as Rhasgar grows. */
+export const minionHits = (level: number): number => Math.min(6, 3 + Math.floor(Math.max(0, level) / 3));
+export const minionCap = (maxLife: number, level: number): number => Math.max(1, Math.floor(maxLife / minionHits(level)));
+
+/** 0.11.6: ground more than 1 m over an actor's feet: it is inside the ground (a slope above where it was put). */
+export const underground = (actorY: number, groundY: number): boolean => groundY - actorY > 1;
+
+/** 0.11.6: attack turns. At most ATTACKERS of the gang (nemeses and minions) go at Link at once; one keeps its turn
+ *  TURN_F frames, then the next closest takes it; the rest hold a ring round him. `held`: key -> frame its turn began. */
+export const ATTACKERS = 2, TURN_F = 480, NEAR = 3.5, FOLLOW = 12;
+export const attackers = (fs: readonly { key: string; dist: number }[], held: Readonly<Record<string, number>>, frame: number, n = ATTACKERS): Record<string, number> => {
+  const out: Record<string, number> = {};
+  const count = (): number => Object.keys(out).length;
+  const byDist = [...fs].sort((a, b) => a.dist - b.dist);
+  for (const f of byDist) if (count() < n && f.key in held && frame - held[f.key] < TURN_F) out[f.key] = held[f.key];   // a turn not over
+  for (const f of byDist) if (count() < n && !(f.key in out) && !(f.key in held)) out[f.key] = frame;                  // the closest waiting
+  for (const f of byDist) if (count() < n && !(f.key in out)) out[f.key] = frame;                                      // none waiting: again
+  return out;
+};
+/** A velocity for one without a turn: out of the ring when too close, after Link when too far; null: its own. */
+export const ringPush = (m: { x: number; z: number }, l: { x: number; z: number }, speed = 4): { x: number; y: number; z: number } | null => {
+  const dx = m.x - l.x, dz = m.z - l.z, d = Math.hypot(dx, dz);
+  if (d < 0.01) return { x: speed, y: 0, z: 0 };
+  if (d < NEAR) return { x: (dx / d) * speed, y: 0, z: (dz / d) * speed };
+  if (d > FOLLOW) return { x: (-dx / d) * speed, y: 0, z: (-dz / d) * speed };
+  return null;
+};
 export const AMBUSH_TEAM = 4;
 export const AMBUSH_LINE = "Rhasgar: \"Three stones, little thief? They're mine. Minions, to me!\"";
 

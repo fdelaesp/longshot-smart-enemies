@@ -24,7 +24,7 @@ import type { Rule } from "longshot";
 import {
   COOLDOWN_S, type Kind, KINDS, LINES, type Meeting, type Pack, type Progress, type Story, TEAM_LINE, TEMPLE_MEDALS, actorsFor,
   CHANCE, AMBUSH_LINE, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
-  storyMeeting, storyWon, visit, respawnIn, GERUDO, capFor, gerudoOut, take, toughness, unlocked, win,
+  storyMeeting, storyWon, visit, respawnIn, minionCap, underground, attackers, ringPush, FOLLOW, GERUDO, capFor, gerudoOut, take, toughness, unlocked, win,
 } from "./logic.ts";
 
 const KEY = "nemesis.v1";          // 0.5: Rhasgar's record alone (read once, to carry his level over)
@@ -121,7 +121,9 @@ const load = (): void => { pack = fromStoredPack(storage.save.get(KEY2), storage
 /** The size a fight counts as, for its reward, its ammo and its stake alike: the ambush and Shadow Link (with his phantoms) as a team. */
 const sizeOf = (meeting: string | null, members: number): number => (meeting === "ambush" || meeting === "shadow" ? AMBUSH_TEAM : members);
 const save = (): void => { if (storage.save.slot() !== null && !opt("testFights") && !opt("force") && !opt("testAmbush") && !testPick()) { storage.save.set(KEY2, pack); storage.save.set(KEY3, story); } };   // a test toggle never writes the save
-const clearRules = (): void => { for (const r of live) r.remove(); live = []; };
+const clearRules = (): void => { for (const r of live) r.remove(); live = []; capped.clear(); turns = {}; };
+const capped = new Set<string>();   // 0.11.6: minion types whose hits from Link are held this fight
+let turns: Record<string, number> = {};   // 0.11.6: attack turns, key -> frame it began
 
 const dropMinions = (): void => { for (const k of minions?.keys ?? []) try { actors.remove(k); } catch { /* gone */ } minions = null; };
 const end = (why: string): void => {
@@ -157,6 +159,30 @@ const findPlace = async (): Promise<void> => {
   const again = respawnIn(spawnTries++);   // 0.11.5: Link may walk onto open ground: the same 3 tries a map as an empty spawn
   if (again === null) want = null; else spawnAt = frame + again;
   log.info(`nemesis: no open ground near Link in ${map} (${seenKinds.join(",")}): ${again === null ? "not this time" : `trying again in ${again / 60} s`}`);
+};
+
+// 0.11.6: a spot on the ground r m from Link (six tries round him, from angle a0); none: beside him, where he stands.
+// Before, a return and the minions were put at Link's height + 0.5 blind: on a slope that is inside the hill.
+type V3 = { x: number; y: number; z: number };
+const groundNear = async (c: V3, r: number, a0 = 0): Promise<V3> => {
+  for (let i = 0; i < 6; i++) {
+    const a = a0 + (i * Math.PI) / 3, x = c.x + Math.sin(a) * r, z = c.z + Math.cos(a) * r;
+    try {
+      const g = await world.ray({ x, y: c.y + 6, z }, { x, y: c.y - 10, z });
+      if (g?.hit && g.kind === "ground") return { x, y: g.position.y + 0.3, z };
+    } catch { /* next */ }
+  }
+  return { x: c.x + 1.5, y: c.y + 0.3, z: c.z };   // ponytail: beside Link, a wall may be there; the game resolves it
+};
+
+// 0.11.6: one of ours under the ground (a field only: a cave's ceiling would read as ground over it) goes back up by Link.
+const unstick = async (key: string): Promise<void> => {
+  const a = actors.list({ key, limit: 1 })[0], c = player.state()?.position;
+  if (!a?.position || !c || !isField(map)) return;
+  const g = await world.ray({ x: a.position.x, y: a.position.y + 40, z: a.position.z }, { x: a.position.x, y: a.position.y - 1, z: a.position.z });
+  if (!g?.hit || g.kind !== "ground" || !underground(a.position.y, g.position.y)) return;
+  const to = await groundNear(c, 4, Math.random() * 6.28);
+  try { if (actors.setPosition(a.actor, to)) log.info(`nemesis: ${key} was under the ground (${a.position.y.toFixed(1)} under ${g.position.y.toFixed(1)}): put back by Link`); } catch { /* fail open */ }
 };
 
 // ponytail: "does the map have this enemy already" is read from the live actor list, not the map's placements: 10 s
@@ -373,11 +399,20 @@ const callWave = async (): Promise<void> => {
   const c = player.state()?.position;
   log.info(`nemesis: wave ${mw.wave} of ${mw.waves.length}: ${wave.join(", ")} (room ${room}, Link ${c ? "here" : "unknown"})`);
   if (!c) return;
+  const already = new Set(wave.filter((t) => has(t)));   // the map's own: no cap on them (the rule is by type)
+  const level = pack.Rhasgar?.level ?? 0;
   for (let i = 0; i < Math.min(room, wave.length); i++) {
     const a = (i * 2 * Math.PI) / wave.length + mw.wave;
     try {
-      const key = await actors.spawn({ type: wave[i], position: { x: c.x + Math.sin(a) * 5, y: c.y + 0.5, z: c.z + Math.cos(a) * 5 } });
-      if (key && minions === mw) mw.keys.push(key);
+      const key = await actors.spawn({ type: wave[i], position: await groundNear(c, 5, a) });   // 0.11.6: on the ground, round Link
+      if (key && minions === mw) {
+        mw.keys.push(key);
+        const t = wave[i], me = actors.list({ key, limit: 1 })[0];
+        if (!already.has(t) && !capped.has(t) && me?.maxLife) {   // 0.11.6: never a one-shot
+          capped.add(t);
+          live.push(rules.damageDealt.add({ max: minionCap(me.maxLife, level), where: { target: t, sourceKind: "player" } }));
+        }
+      }
     } catch (e) { log.warn(`nemesis: minion ${wave[i]} refused: ${e instanceof Error ? e.message : String(e)}`); }
   }
   if (mw.keys.length) ui.notify(mw.wave === 1 ? "Rhasgar's minions burst out!" : "More minions answer Rhasgar's call!", { seconds: 4 });
@@ -424,9 +459,8 @@ update.on((f) => {
     const f = fight; f.backAt = undefined; f.back = (f.back ?? 0) + 1;
     const c = player.state()?.position;
     for (const m of f.members.filter((x) => !x.down && !x.key)) {
-      const at = c ? { x: c.x + 4, y: c.y + 0.5, z: c.z + 4 } : null;
-      if (!at) { m.down = true; continue; }
-      actors.spawn({ type: `fdelaesp/nemesis:${m.id}`, position: at })
+      if (!c) { m.down = true; continue; }
+      groundNear(c, 4, Math.random() * 6.28).then((at) => actors.spawn({ type: `fdelaesp/nemesis:${m.id}`, position: at }))   // 0.11.6: on the ground, not in the hill
         .then((key) => { if (key && fight === f) { m.key = key; log.info(`nemesis: ${m.id} back (${key})`); } else m.down = true; })
         .catch((e) => { m.down = true; log.warn(`nemesis: ${m.id} could not come back: ${e instanceof Error ? e.message : String(e)}`); });
     }
@@ -482,6 +516,19 @@ update.on((f) => {
     const first = fight?.members.find((m) => !m.down);
     const him = first ? actors.list({ key: first.key, limit: 1 })[0] : undefined;
     try { drawBar(him?.life != null && him.maxLife ? him.life / him.maxLife : null); } catch (e) { log.warn(`nemesis: bar: ${e instanceof Error ? e.message : String(e)}`); }
+  }
+  if (fight && frame % 6 === 0 && game.state().mode === "play") {   // 0.11.6: they all come after Link, two at a time attack
+    const c = player.state()?.position;
+    const keys = [...fight.members.filter((m) => !m.down && m.key).map((m) => m.key), ...(minions?.keys ?? [])];
+    if (c) try {
+      const gang = keys.flatMap((key) => { const a = actors.list({ key, limit: 1 })[0]; return a?.position ? [{ a, key, p: a.position, dist: Math.hypot(a.position.x - c.x, a.position.z - c.z) }] : []; });
+      turns = attackers(gang, turns, frame);
+      for (const g of gang) {
+        const v = ringPush(g.p, c);   // one with a turn is only pulled after Link, never held off
+        if (v && (!(g.key in turns) || g.dist > FOLLOW)) actors.setVelocity(g.a.actor, v);
+      }
+      if (frame % 120 === 0) for (const g of gang) unstick(g.key).catch(() => { /* fail open */ });
+    } catch (e) { if (frame % 600 === 0) log.warn(`nemesis: turns: ${e instanceof Error ? e.message : String(e)}`); }
   }
   if (!fight || frame % 60 !== 0 || fight.backAt != null || fight.members.some((m) => !m.down && !m.key)) return;   // one coming back
   const up = fight.members.filter((m) => !m.down);

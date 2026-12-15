@@ -82,6 +82,16 @@ The game's own NPC texts are never changed: the API only replaces texts statical
 - Regional raids: the lieutenant alone; 20% of raids one of the three leaders joins (a child meets only Rhasgar).
 - Ammo drops on a win, of a kind Link has a container for: arrows/seeds 10 (20 vs a team), bombs/nuts 5 (10), sticks 3 (5). Needs the `items.grant` permission.
 
+## 0.11.6 (from live play)
+
+- Minions: Link's hits on a wave minion are held to its max life / 3 (up to 6 as Rhasgar levels), so none dies to one hit; the map's own enemies of that type are not touched. One more minion a wave.
+- Spawns: a nemesis coming back after the game removed him, and every minion, now go on ground found by a ray (before: Link's height + 0.5 m, blind, which on a slope is inside the hill: Rhasgar underground). In a field, one found under the ground is put back by Link (checked every 2 s).
+- Attack turns: at most 2 of the gang (nemeses and minions) attack at once, closest first, 8 s a turn; the others are pushed back to a 3.5 m ring, and any farther than 12 m is pulled after Link. Needs `actors.write`.
+
+## 0.11.5
+
+- A story fight comes back after a game over on the same map; regional raids only for the adult; a raid's map counts as visited; an empty spawn or no open ground is tried again (2 s, 3 times a map).
+
 ## 0.11.4 (code review of 0.11.3)
 
 - Vessa's hit cap (at most 7 a hit) is only set while the map has no Gerudo thieves of its own: a damage rule matches by type, never by actor (d.ts `DamageWhere.target`), so it would cap theirs too. The cap composes with the scale: scales multiply, then adds, then the hit is held at most to the smallest `max` (d.ts `DamageRule`).
