@@ -406,9 +406,10 @@ const minionGone = (key: string): void => {
 const callWave = async (): Promise<void> => {
   const mw = minions, f = fight;
   if (!mw || !f || mw.wave >= mw.waves.length) return;
+  const c = player.state()?.position;
+  if (!c) { mw.at = frame + 60; return; }   // 0.11.13: Link's place not read: the wave waits a second (it was skipped)
   const wave = mw.waves[mw.wave++];
   const room = fieldCap(game.state().age === "adult") - f.members.filter((m) => !m.down).length - mw.keys.length;   // 0.11.13: 3 / 4 on the field, all counted
-  const c = player.state()?.position;
   log.info(`nemesis: wave ${mw.wave} of ${mw.waves.length}: ${wave.join(", ")} (room ${room}, Link ${c ? "here" : "unknown"})`);
   if (!c) return;
   const already = new Set(wave.filter((t) => has(t)));   // the map's own: no cap on them (the rule is by type)
