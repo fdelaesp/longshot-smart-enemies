@@ -392,6 +392,9 @@ export const areaBoss = (map: string, adult: boolean, p: Progress): string =>
 export const DUAL = 0.12;
 /** 0.11.22: a team's members spawn this far from the first (round it, each at its own angle). */
 export const TEAM_GAP = 3.2;
+/** 0.11.23: the life a re-made member gets: as it was when the game took it (never over its max), or null (untouched). */
+export const keptLife = (was: number | undefined, max: number | null | undefined): number | null =>
+  was != null && was > 0 ? (max != null && max > 0 ? Math.min(was, max) : was) : null;
 export const soloOrDual = (ids: readonly string[], roll: number): string[] => ids.slice(0, ids.length > 1 && roll < DUAL ? 2 : 1);
 /** Which hunters come into `map` (never a boss room; a locked one waits). */
 export const pursuers = (s: Story, p: Progress, map: string): Kind[] =>

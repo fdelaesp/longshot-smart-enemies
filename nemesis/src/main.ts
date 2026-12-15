@@ -24,7 +24,7 @@ import type { Rule } from "longshot";
 import { checkPlaced, placeNear } from "./place.ts";
 import {
   COOLDOWN_S, type Kind, KINDS, LINES, type Meeting, type Pack, type Progress, type Story, TEAM_LINE, TEMPLE_MEDALS, actorsFor,
-  CHANCE, AMBUSH_LINE, REBEL_LINE, REBEL_TALK, TEMPLE_GANG, fieldCap, linkHitScale, roomLeft, roamBlocked, fullHearts, TEMPLE_TOUGH, MINION_HIT, RESTORE_KEY, restored, rebelDue, TEAM_GAP, areaBoss, soloOrDual, DUAL, heardOnce, nextLore, movesAlone, atTemple, awakenDue, awakenHolds, TEMPLE_FLOOR, rebelHitCap, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
+  CHANCE, AMBUSH_LINE, REBEL_LINE, REBEL_TALK, TEMPLE_GANG, fieldCap, linkHitScale, roomLeft, roamBlocked, fullHearts, TEMPLE_TOUGH, MINION_HIT, RESTORE_KEY, restored, rebelDue, keptLife, TEAM_GAP, areaBoss, soloOrDual, DUAL, heardOnce, nextLore, movesAlone, atTemple, awakenDue, awakenHolds, TEMPLE_FLOOR, rebelHitCap, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
   storyMeeting, storyWon, visit, respawnIn, dueStake, type Stake, minionCap, underground, attackers, engaged, holdTurn, stepToward, TURN_REACH, FAR, FAR_F, ringPush, closeIn, yawTo, GERUDO, capFor, gerudoOut, take, toughness, unlocked, win,
 } from "./logic.ts";
 
@@ -39,7 +39,7 @@ const BUFF_SECONDS = 300;
 let pack: Pack = fromStoredPack(null, null);
 let story: Story = fromStoredStory(null);
 // The fight now: its members (kind and actor key), which story meeting it is (null: a roaming one), its rules.
-type Member = { id: string; key: string; down: boolean };
+type Member = { id: string; key: string; down: boolean; life?: number };   // life: its last after a hit (0.11.23: kept when the game re-makes it)
 let fight: { meeting: Meeting["id"] | null; members: Member[]; back?: number; backAt?: number } | null = null;   // back: respawns used (0.9.3)
 let shown: Kind = KINDS0();        // the bar's nemesis
 let lastAt = -1e9;                 // frame of the last roaming appearance (the cooldown)
@@ -362,7 +362,8 @@ const won = (): void => {   // every member down
 // GERUDO_OUT or less she leaves the fight, beaten.
 actors.damaged.on((e) => {
   if (fight && e.sourceKind === "player" && (fight.members.some((m) => m.key === e.key) || minions?.keys.includes(e.key))) {
-    hurtAt[e.key] = frame;   // 0.11.15: left to his hurt and knockback a moment (no step, no pull)
+    hurtAt[e.key] = frame;
+    const hm = fight.members.find((m) => m.key === e.key); if (hm && e.life > 0) hm.life = e.life;   // 0.11.15: left to his hurt and knockback a moment (no step, no pull)
     if (frame - (hitLogAt[e.key] ?? -9999) > 300) { hitLogAt[e.key] = frame; log.info(`nemesis: Link hits ${e.key}: ${e.amount ?? "?"}, life ${e.life ?? "?"}`); }
   }
   const g = fight ? gerudoOut(fight.members, e.key, e.life, e.sourceKind) : undefined;
@@ -523,7 +524,13 @@ update.on((f) => {
     for (const m of f.members.filter((x) => !x.down && !x.key)) {
       if (!c) { m.down = true; continue; }
       placeNear(c, 4, Math.random() * 6.28).then((pl) => actors.spawn({ type: `fdelaesp/nemesis:${m.id}`, position: pl.at }))   // 0.11.7: place.ts, not in the hill
-        .then((key) => { if (key && fight === f) { m.key = key; watchSpawn(key); log.info(`nemesis: ${m.id} back (${key})`); } else m.down = true; })
+        .then((key) => {
+          if (!key || fight !== f) { m.down = true; return; }
+          m.key = key; watchSpawn(key);
+          const a = m.life ? actors.list({ key, limit: 1 })[0] : undefined, to = a ? keptLife(m.life, a.maxLife) : null;   // 0.11.23: Link's hits stay
+          if (a && to !== null) try { actors.setLife(a.actor, to); } catch { /* fail open */ }
+          log.info(`nemesis: ${m.id} back (${key})${to !== null ? `, life ${to} as it was` : ""}`);
+        })
         .catch((e) => { m.down = true; log.warn(`nemesis: ${m.id} could not come back: ${e instanceof Error ? e.message : String(e)}`); });
     }
   }
