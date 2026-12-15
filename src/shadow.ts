@@ -34,7 +34,8 @@ export const MEETINGS = [
   // 0.7.20, the user's rule: no Shadow Link while Link is a child (the "stones" meeting in Market_Child is gone: the
   // rebel captain, Nemesis' Varek, is the child's last fight). The first: as Link first walks out of the Temple of Time
   // an adult (it is in Market_Adult: no map of its own), once a save, again each entry until beaten.
-  { id: "adult", map: "Market_Adult", when: () => true, hits: 1.5,
+  // 0.7.22: off: Nemesis 0.11.17 owns the first adult Shadow Link (in the Temple of Time, Link locked in until he falls)
+  { id: "adult", map: "Market_Adult", when: () => false, hits: 1.5,
     say: "shadow.adult", beaten: "shadow.adult_beaten" },
   { id: "field", map: "HyruleField_Adult", when: () => fieldDue(done("Get_Epona_IsCompleted_Exp"), SAGES.map(done)), hits: 1.75,
     say: "shadow.field", beaten: "shadow.field_beaten" },

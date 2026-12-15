@@ -68,6 +68,8 @@ A companion mod, versioned here and shipped as a release asset (`nemesis-<versio
 
 | Rule | What happens |
 |---|---|
+| First adult fight (0.11.17) | "when I just become an adult only shadow link at the light temple that first time and i cannot get out until i beat him": the first fight as an adult is Shadow Link alone in the Temple of Time (Market_Adult, the temple box), full hearts at its start. Link is put back on the temple floor if he leaves the temple during it ("Shadow Link blocks the way!"); after a warp he waits there next time. No other nemesis (roamers, raids, hunters, meetings) comes to the adult until he is beaten. Smart Enemies 0.7.22 turns off its own adult Shadow Link so there is one. |
+| Captain Varek, late (0.11.17) | "the iron knuckle nemesis should appear later when i have more items as a final nemesis": his Kakariko raid only once all five temple medallions are held (Forest, Fire, Water, Shadow, Spirit); then he leads the final gang in Ganon's Castle and guards the Light trial. No earlier adult Varek. |
 | Evil Triumvirate | In Ganon's Castle, Captain Varek of the Hylian Guard (the true leader, an Iron Knuckle in Hyrule blue and silver), Vessa and Rhasgar bar the way. Their story is told in on-screen lines. |
 | Shadow Link | A Dark Link copy with phantoms (two waves of two that vanish at their first hit). Only after the Water Temple (its medallion held): after the Triumvirate in Ganon's Castle, after the six-medallion team fight in Castle Town, and as a mini-boss in the Hylian lands once Varek is beaten there. |
 | Regions | Rhasgar terrorizes Zora lands (with Zorlak), Goron lands (with Grumm) and the adult Hylian lands (Castle Town, Kakariko: Varek) with minion waves, every entry until beaten. Townsfolk rumours on screen. |

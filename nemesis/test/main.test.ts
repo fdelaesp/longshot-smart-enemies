@@ -1,6 +1,6 @@
 // Nemesis 0.11.3 review checks over the fake game: the one-fight test pick, Vessa's cap and her early exit.
 import type { Tests } from "longshot/testing";
-import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, TEMPLE_GANG, quiet, fieldCap, linkHitScale, roomLeft, roamBlocked, fullHearts, actorsFor, KINDS, TEMPLE_TOUGH, MINION_HIT, restored, stake, rebelDue, atTemple, rebelHitCap, visit, respawnIn, dueStake, minionCap, underground, attackers, engaged, holdTurn, stepToward, ringPush, closeIn, yawTo, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
+import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, TEMPLE_GANG, varekDue, awakenDue, awakenHolds, quiet, fieldCap, linkHitScale, roomLeft, roamBlocked, fullHearts, actorsFor, KINDS, TEMPLE_TOUGH, MINION_HIT, restored, stake, rebelDue, atTemple, rebelHitCap, visit, respawnIn, dueStake, minionCap, underground, attackers, engaged, holdTurn, stepToward, ringPush, closeIn, yawTo, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
 
 const nem = (game: { logs: { text: string }[] }) => game.logs.map((l) => l.text).filter((t) => t.startsWith("nemesis:"));
 
@@ -56,6 +56,12 @@ export default {
     assert.equal(roomLeft(true, 1, 0, 1), 2, "Shadow Link counts in the adult's 4"); assert.equal(roomLeft(false, 1, 2, 0), 0); assert.equal(roomLeft(true, 3, 1, 1), 0, "never below 0");
     assert.ok(["Rhasgar", "Gorrak", "Bones", "Vessa", "Captain"].every((id) => linkHitScale(id) >= 1), "0.11.16: Link's hits never cut below the game's");
     assert.ok(Math.ceil(33 / (2 * linkHitScale("Captain"))) >= 12 && Math.ceil(33 / (2 * linkHitScale("Captain"))) <= 16, "Varek (33) in 12-16 Master Sword hits");
+    const s0 = fromStoredStory({}), five = { temples: ["Forest", "Fire", "Water", "Shadow", "Spirit"], light: false, requiem: false } as never;
+    assert.ok(awakenDue("Market_Adult", true, s0, 100, -34) && !awakenDue("Market_Adult", true, s0, 0, -34) && !awakenDue("Market_Child", false, s0, 100, -34), "0.11.17: first adult fight: Shadow Link in the temple");
+    assert.ok(!awakenDue("Market_Adult", true, storyWon(s0, "awaken"), 100, -34) && awakenHolds(true, s0) && !awakenHolds(true, storyWon(s0, "awaken")) && !awakenHolds(false, s0), "beaten: never again; until then nothing else");
+    assert.ok(varekDue(five) && !varekDue({ temples: ["Forest", "Fire", "Water", "Shadow"], light: false, requiem: false } as never), "Varek only with all five temple medallions");
+    assert.equal(storyMeeting("KakarikoVillage_Adult", true, { temples: ["Forest"], light: false, requiem: false } as never, storyWon(s0, "awaken"))?.id ?? null, null, "no early Kakariko raid");
+    assert.equal(storyMeeting("KakarikoVillage_Adult", true, five, storyWon(s0, "awaken"))?.id, "terror", "the late raid");
     assert.equal(fieldCap(false), 3); assert.equal(fieldCap(true), 4);
     assert.equal(fullHearts(5, 12), 12, "0.11.14: full hearts before the fight"); assert.equal(fullHearts(12, 12), null, "already full"); assert.equal(fullHearts(null, 12), null, "not read: untouched"); assert.equal(fullHearts(5, 0), null);
     assert.equal(actorsFor(KINDS, fieldCap(false)).length, 3, "a child's team: 3 at most");

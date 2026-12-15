@@ -24,7 +24,7 @@ import type { Rule } from "longshot";
 import { checkPlaced, placeNear } from "./place.ts";
 import {
   COOLDOWN_S, type Kind, KINDS, LINES, type Meeting, type Pack, type Progress, type Story, TEAM_LINE, TEMPLE_MEDALS, actorsFor,
-  CHANCE, AMBUSH_LINE, REBEL_LINE, REBEL_TALK, TEMPLE_GANG, fieldCap, linkHitScale, roomLeft, roamBlocked, fullHearts, TEMPLE_TOUGH, MINION_HIT, RESTORE_KEY, restored, rebelDue, atTemple, rebelHitCap, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
+  CHANCE, AMBUSH_LINE, REBEL_LINE, REBEL_TALK, TEMPLE_GANG, fieldCap, linkHitScale, roomLeft, roamBlocked, fullHearts, TEMPLE_TOUGH, MINION_HIT, RESTORE_KEY, restored, rebelDue, atTemple, awakenDue, awakenHolds, TEMPLE_FLOOR, rebelHitCap, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
   storyMeeting, storyWon, visit, respawnIn, dueStake, type Stake, minionCap, underground, attackers, engaged, holdTurn, stepToward, TURN_REACH, FAR, FAR_F, ringPush, closeIn, yawTo, GERUDO, capFor, gerudoOut, take, toughness, unlocked, win,
 } from "./logic.ts";
 
@@ -188,7 +188,7 @@ const has = (base: string): boolean => { try { return actors.list({ type: base, 
 const spawnAll = async (pos: { x: number; y: number; z: number }, w: { meeting: Meeting | null; kinds: Kind[] }): Promise<void> => {
   const mapThieves = has(GERUDO);   // read before our own spawn: the cap must not reach the map's own thieves
   const ids = actorsFor(w.kinds, fieldCap(game.state().age === "adult"));   // 0.11.13: 3 against the child, 4 the adult
-  const rebel = w.meeting?.id === "rebel";
+  const rebel = w.meeting?.id === "rebel", awaken = w.meeting?.id === "awaken";
   const ruled = new Set<string>();
   // 0.11.9: a kind's rules, keyed on a type: its base first, then the type the game reports for the spawned copy (the
   // Captain's base Enemy_IronKnuckle_Silver is reported as Enemy_IronKnuckle: his rules never matched, so the child
@@ -230,7 +230,7 @@ const spawnAll = async (pos: { x: number; y: number; z: number }, w: { meeting: 
   }
   spawnTries = 0;
   fight = { meeting: w.meeting?.id ?? null, members };
-  if (rebel) try {   // 0.11.15: the user: "before the fight give me full hearts", then "just for this": the child's Temple of Time fight only (each try; once beaten it never comes again)
+  if (rebel || awaken) try {   // 0.11.17: and the first adult fight (Shadow Link at the temple)   // 0.11.15: the user: "before the fight give me full hearts", then "just for this": the child's Temple of Time fight only (each try; once beaten it never comes again)
     const st = player.state(), to = fullHearts(st?.life, st?.maxLife);
     if (to !== null && player.set({ life: to })) { ui.notify("Full hearts!", { seconds: 3 }); log.info(`nemesis: full hearts before the fight: ${st?.life} -> ${to}`); }
   } catch { /* fail open */ }
@@ -248,6 +248,7 @@ const spawnAll = async (pos: { x: number; y: number; z: number }, w: { meeting: 
   if (w.meeting?.id === "rebel") { say = REBEL_LINE; talk(REBEL_TALK); minions = { keys: [], wave: 0, at: frame + 120, waves: MINION_WAVES }; }   // 0.11.11: Rhasgar and his minions
   if (w.meeting?.id === "ambush") { say = AMBUSH_LINE; minions = { keys: [], wave: 0, at: frame + 120, waves: MINION_WAVES }; }   // the first wave 2 s in
   const reg = w.meeting?.id === "terror" ? regionHere() : undefined;
+  if (w.meeting?.id === "awaken") { say = "Shadow Link bars the Temple of Time! There is no way out until he falls."; }   // 0.11.17
   if (w.meeting?.id === "shadow") { talk(SCRIPT.shadow); say = SHADOW_LINE; minions = { keys: [], wave: 0, at: frame + 240, waves: PHANTOM_WAVES, phantom: true }; }   // 0.11: his phantoms, 4 s in
   if (reg) { talk(SCRIPT[`${reg.id}Fear`]); say = reg.line; minions = { keys: [], wave: 0, at: frame + 120, waves: reg.waves }; }   // 0.10: the gang terrorizes the region
   ui.notify(say, { seconds: 6 });
@@ -270,6 +271,7 @@ const entered = (next: string): void => {
   const p = progress();
   const adult = game.state().age === "adult";
   if (/^Market/.test(next) && !townSaid && story.met.includes("Rhasgar") && !story.gang) { townSaid = true; talk(SCRIPT.townFear); }   // rumours in town
+  if (opt("story") && !testPick() && awakenHolds(adult, story)) { log.info(`nemesis: ${next}: Shadow Link waits at the Temple of Time: no other nemesis until he is beaten`); return; }   // 0.11.17
   const tp = testPick();
   if (tp && tp !== "rebel" && next.startsWith("HyruleField") && !testWon) {   // 0.11.8: the rebel test pick comes at the Temple of Time, as in the story
     const tm = testMeeting(tp);
@@ -463,6 +465,20 @@ update.on((f) => {
       rebelTried = true; story = visit(story, map, false); save();
       want = { meeting: { id: "rebel", kinds: TEMPLE_GANG.map(kind) }, kinds: TEMPLE_GANG.map(kind) }; spawnAt = frame + 30;
       log.info(`nemesis: Temple of Time (${c.x.toFixed(1)}, ${c.z.toFixed(1)}): story meeting rebel${test ? " (test)" : ""}`);
+    }
+  }
+  if (frame % 30 === 20 && !fight && !want && !rebelTried && map === "Market_Adult" && opt("on") && opt("story") && game.state().mode === "play") {   // 0.11.17: the first adult fight
+    const c = player.state()?.position;
+    if (c && awakenDue(map, game.state().age === "adult", story, c.x, c.z)) {
+      rebelTried = true;
+      want = { meeting: { id: "awaken", kinds: [kind("Shadow")] }, kinds: [kind("Shadow")] }; spawnAt = frame + 30;
+      log.info(`nemesis: Temple of Time (${c.x.toFixed(1)}, ${c.z.toFixed(1)}): story meeting awaken (Shadow Link)`);
+    }
+  }
+  if (frame % 15 === 5 && fight?.meeting === "awaken" && map === "Market_Adult" && game.state().mode === "play") {   // 0.11.17: "i cannot get out until i beat him"
+    const me = actors.list({ type: "Player", limit: 1 })[0];
+    if (me?.position && !atTemple(me.position.x, me.position.z) && actors.setPosition(me.actor, TEMPLE_FLOOR)) {
+      ui.notify("Shadow Link blocks the way!", { seconds: 3 }); log.info(`nemesis: Link left the temple in the Shadow Link fight (${me.position.x.toFixed(1)}, ${me.position.z.toFixed(1)}): put back`);
     }
   }
   if (lines.length && frame >= lineAt && game.state().mode === "play") { ui.notify(lines.shift()!, { seconds: 5 }); lineAt = frame + 330; }

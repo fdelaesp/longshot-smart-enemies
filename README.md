@@ -245,7 +245,7 @@ python tools/ui_textures.py <your dump>/romfs     # run it in the installed mod'
       Temple Stalfos 4 to 6 and 8 to 12. Temple extras are the smart copies.
     - **Bars**: your level (bottom left), Rhasgar's level (bottom right), a health bar over each enemy you fight.
     - **Shadow Link** (the game's Dark Link): at the Temple of Time (Market) once you hold the three stones, when you
-      first wake as an adult, and at the foot of Ganon's tower once the five sages are free. Seen spawning and
+      first wake as an adult (0.7.22: off, Nemesis 0.11.17 has that one, in the Temple of Time), and at the foot of Ganon's tower once the five sages are free. Seen spawning and
       fighting (as an adult his hits went 4 to 6). His hits darken your sight for 3 s ("dark arrows": his own
       sword hits, he has no bow).
     - **Mini-dungeons**: Ice Cavern white Wolfos (freezes you, mash A/B; guard stuns it; fire 4x, bombs 2x), Bottom

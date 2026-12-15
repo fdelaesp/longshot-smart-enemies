@@ -157,12 +157,12 @@ export const fromStoredPack = (v: unknown, old: unknown): Pack => {
 export type Story = { vessa: number; knuckle: boolean; boss: boolean; gang: boolean; met: string[]; debt: number;
   /** 0.8: maps seen as a child and as an adult (a first visit brings one), and whether tracking has begun (a save
    *  from before starts it at its next map, which counts as seen: no flood of "first" visits). */
-  child: string[]; adult: string[]; tracking: boolean; zora: boolean; zora2: boolean; ambush: boolean; refunded: boolean; hunting: string[]; back93: boolean; regions: string[]; shadowCastle: boolean; shadowTown: boolean; shadowHylian: boolean; trials: string[]; clawed: boolean; fresh: boolean; rebel: boolean };
+  child: string[]; adult: string[]; tracking: boolean; zora: boolean; zora2: boolean; ambush: boolean; refunded: boolean; hunting: string[]; back93: boolean; regions: string[]; shadowCastle: boolean; shadowTown: boolean; shadowHylian: boolean; trials: string[]; clawed: boolean; fresh: boolean; rebel: boolean; awaken: boolean };
 export const fromStoredStory = (v: unknown): Story => {
   const o = v && typeof v === "object" ? v as Record<string, unknown> : {};
   return { vessa: int(o.vessa, 2), knuckle: o.knuckle === true, boss: o.boss === true, gang: o.gang === true,
     met: strings(o.met).filter((id) => KINDS.some((k) => k.id === id)), debt: int(o.debt, 99999),
-    child: maps(o.child), adult: maps(o.adult), tracking: o.tracking === true, zora: o.zora === true, zora2: o.zora2 === true, ambush: o.ambush === true, refunded: o.refunded === true, back93: o.back93 === true, regions: strings(o.regions).filter((id) => REGIONS.some((r) => r.id === id)), shadowCastle: o.shadowCastle === true, shadowTown: o.shadowTown === true, shadowHylian: o.shadowHylian === true, trials: strings(o.trials).filter((r) => r in TRIAL_ROOMS), clawed: o.clawed === true, rebel: o.rebel === true, fresh: o.fresh === true || !(v && typeof v === "object"),
+    child: maps(o.child), adult: maps(o.adult), tracking: o.tracking === true, zora: o.zora === true, zora2: o.zora2 === true, ambush: o.ambush === true, refunded: o.refunded === true, back93: o.back93 === true, regions: strings(o.regions).filter((id) => REGIONS.some((r) => r.id === id)), shadowCastle: o.shadowCastle === true, shadowTown: o.shadowTown === true, shadowHylian: o.shadowHylian === true, trials: strings(o.trials).filter((r) => r in TRIAL_ROOMS), clawed: o.clawed === true, rebel: o.rebel === true, awaken: o.awaken === true, fresh: o.fresh === true || !(v && typeof v === "object"),
     hunting: strings(o.hunting).filter((id) => KINDS.some((k) => k.id === id && k.roams)) };
 };
 
@@ -191,7 +191,7 @@ export const pickKind = (pack: Pack, map: string, p: Progress, has: (base: strin
 };
 
 /** A story meeting due on entering `map`, or null. */
-export type Meeting = { id: "vessa1" | "vessa2" | "boss" | "gang" | "intro" | "ambush" | "terror" | "shadow" | "trial" | "rebel"; kinds: Kind[] };
+export type Meeting = { id: "vessa1" | "vessa2" | "boss" | "gang" | "intro" | "ambush" | "terror" | "shadow" | "trial" | "rebel" | "awaken"; kinds: Kind[] };
 /** A team fight needs every roaming member met alone first: until then the first one not met comes alone
  *  ("intro"). Vessa only ever shows herself at the Spirit Temple: never met there, she joins the team with no intro. */
 const team = (id: "boss" | "gang", s: Story): Meeting => {
@@ -209,7 +209,7 @@ export const storyMeeting = (map: string, adult: boolean, p: Progress, s: Story)
   const r = regionOf(map);
   // 0.11: Varek beaten in the Hylian lands, after the Water Temple: Shadow Link, a mini-boss fight there (until beaten)
   if (adult && r?.id === "hylian" && !/^Market/.test(map) && s.regions.includes("hylian") && shadowOk(p) && !s.shadowHylian && !quiet(map)) return { id: "shadow", kinds: [kind("Shadow")] };
-  if (r && adult && !(r.id === "hylian" && /^Market/.test(map)) && !s.regions.includes(r.id) && !quiet(map)) return { id: "terror", kinds: [kind(r.lt)] };   // 0.11.1: the lieutenant alone (Rhasgar along every time was too much)
+  if (r && adult && !(r.id === "hylian" && /^Market/.test(map)) && (r.id !== "hylian" || varekDue(p)) && !s.regions.includes(r.id) && !quiet(map)) return { id: "terror", kinds: [kind(r.lt)] };   // 0.11.1: the lieutenant alone (Rhasgar along every time was too much)
   if (map.startsWith("DesertColossus") && !adult && p.requiem && s.vessa === 0) return { id: "vessa1", kinds: [kind("Vessa")] };
   if (map.startsWith("SpiritTemple") && adult && (s.knuckle || p.temples.includes("Spirit")) && s.vessa < 2)
     return { id: "vessa2", kinds: [kind("Vessa")] };
@@ -224,7 +224,7 @@ export const actorsFor = (kinds: Kind[], max = MAX_ACTORS): string[] => kinds.fl
 /** A story meeting beaten: what changes. */
 export const storyWon = (s: Story, id: Meeting["id"]): Story =>
   id === "vessa1" ? { ...s, vessa: Math.max(s.vessa, 1) } : id === "vessa2" ? { ...s, vessa: 2 } :
-  id === "boss" ? { ...s, boss: true } : id === "gang" ? { ...s, gang: true } : id === "ambush" ? { ...s, ambush: true } : id === "rebel" ? { ...s, rebel: true } : s;
+  id === "boss" ? { ...s, boss: true } : id === "gang" ? { ...s, gang: true } : id === "ambush" ? { ...s, ambush: true } : id === "rebel" ? { ...s, rebel: true } : id === "awaken" ? { ...s, awaken: true } : s;
 /** 0.11: Shadow Link beaten: in the castle or in Castle Town. */
 export const shadowWon = (s: Story, map: string): Story => (map.startsWith("InsideGanonCastle") ? { ...s, shadowCastle: true }
   : /^Market/.test(map) && s.boss ? { ...s, shadowTown: true, shadowHylian: s.shadowHylian || regionOf(map)?.id === "hylian" }
@@ -415,6 +415,18 @@ export const TRIAL_ROOMS: Record<string, [number, number][]> = {
  *  garden at x 39, the building x 81..138 along z -34, the Door of Time at x 118): the garden, the steps and inside.
  *  ponytail: a box from the dump, not the game's own area; widen it if Link stands at the temple and nothing comes. */
 export const atTemple = (x: number, z: number): boolean => x >= 32 && x <= 150 && z >= -80 && z <= 10;
+/** 0.11.17: the user: "the iron knuckle nemesis should appear later when i have more items as a final nemesis":
+ *  Captain Varek's Hylian raid (Kakariko, adult) only once all five temple medallions are held (Forest, Fire, Water,
+ *  Shadow, Spirit): the last stretch before Ganon's Castle, where he leads the final gang and guards the Light trial. */
+export const varekDue = (p: Progress): boolean => TEMPLE_MEDALS.every((t) => p.temples.includes(t));
+/** 0.11.17: "when I just become an adult only shadow link at the light temple that first time": the first adult
+ *  fight is Shadow Link in the Temple of Time (Market_Adult, the temple box), every entry there until beaten. */
+export const awakenDue = (map: string, adult: boolean, s: Story, x: number, z: number): boolean =>
+  map === "Market_Adult" && adult && !s.awaken && atTemple(x, z);
+/** 0.11.17: until that Shadow Link is beaten, no other nemesis comes to the adult (roamers, raids, hunters, meetings). */
+export const awakenHolds = (adult: boolean, s: Story): boolean => adult && !s.awaken;
+/** 0.11.17: "i cannot get out until i beat him": the temple floor Link is put back on (the Door of Time hall). */
+export const TEMPLE_FLOOR = { x: 100, y: 104.3, z: -34 } as const;
 /** 0.11.8: the user's rule: the rebel captain, Varek, is the last nemesis before Link first grows up: the child with the
  *  three stones meets him AT the Temple of Time (in front of Link) before the Door of Time opens, every entry until beaten. */
 export const rebelDue = (map: string, adult: boolean, p: Progress, s: Story, x: number, z: number): boolean =>
