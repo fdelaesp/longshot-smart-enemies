@@ -24,7 +24,7 @@ import type { Rule } from "longshot";
 import { checkPlaced, placeNear } from "./place.ts";
 import {
   COOLDOWN_S, type Kind, KINDS, LINES, type Meeting, type Pack, type Progress, type Story, TEAM_LINE, TEMPLE_MEDALS, actorsFor,
-  CHANCE, AMBUSH_LINE, REBEL_LINE, REBEL_TALK, REBEL_EASE, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
+  CHANCE, AMBUSH_LINE, REBEL_LINE, REBEL_TALK, REBEL_EASE, rebelDue, atTemple, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
   storyMeeting, storyWon, visit, respawnIn, dueStake, type Stake, minionCap, underground, attackers, ringPush, FOLLOW, GERUDO, capFor, gerudoOut, take, toughness, unlocked, win,
 } from "./logic.ts";
 
@@ -81,6 +81,7 @@ const testMeeting = (id: string): Meeting | null =>
   : id === "rebel" ? { id: "rebel", kinds: [kind("Captain")] }
   : id === "trial" ? { id: "trial", kinds: [kind(TRIAL_BOSS.Forest)] }
   : id === "town" ? { id: "boss", kinds: KINDS.filter((k) => k.roams) } : null;
+let rebelTried = false;   // 0.11.8: Varek comes once a map entry (at the Temple of Time), again on the next entry until beaten
 let trialRoom: string | null = null;   // 0.11: the trial room of the mini-boss fight on now   // the test toggle: the leaders first, Shadow Link at the next entry
 let minions: { keys: string[]; wave: number; at: number; waves: readonly (readonly string[])[]; phantom?: boolean } | null = null;   // 0.9.1: the ambush's minions; `at`: next wave's frame               // the wallet a second ago: a rise pays the debt first
 
@@ -146,7 +147,8 @@ const findPlace = async (): Promise<void> => {
   const p = player.state();
   const link = actors.list({ type: "Player", limit: 1 })[0];
   if (!p?.position || !link) { want = null; return; }
-  const pl = await placeNear(p.position, 7, ((link.rotation?.yaw ?? 0) * Math.PI) / 180);   // 0.11.7: place.ts, ahead of Link first
+  const ahead = want?.meeting?.id === "rebel" ? 4.5 : 7;   // 0.11.8: Varek right in front of Link at the Temple of Time
+  const pl = await placeNear(p.position, ahead, ((link.rotation?.yaw ?? 0) * Math.PI) / 180);   // 0.11.7: place.ts, ahead of Link first (the other angles only if that fails)
   if (pl.how !== "link") {
     place = pl.at;   // spawned from update, not from this ray's callback
     log.info(`nemesis: spot (${pl.how}) ${pl.at.x.toFixed(1)}, ${pl.at.y.toFixed(1)}, ${pl.at.z.toFixed(1)}; ground ${pl.ground?.toFixed(1)}; Link at ${p.position.y.toFixed(1)}`);
@@ -236,7 +238,7 @@ const entered = (next: string): void => {
   if (fellAt >= 0) linkFell();
   if (fight) end("map changed");
   want = null; place = null; spawnAt = -1; spawnTries = 0;   // 0.11.2: nothing pending carries into the next map
-  map = next;
+  map = next; rebelTried = false;
   const newPlace = next !== lastEntered;
   lastEntered = next;
   if (!opt("on")) return;
@@ -244,7 +246,7 @@ const entered = (next: string): void => {
   const adult = game.state().age === "adult";
   if (/^Market/.test(next) && !townSaid && story.met.includes("Rhasgar") && !story.gang) { townSaid = true; talk(SCRIPT.townFear); }   // rumours in town
   const tp = testPick();
-  if (tp && next.startsWith("HyruleField") && !testWon) {
+  if (tp && tp !== "rebel" && next.startsWith("HyruleField") && !testWon) {   // 0.11.8: the rebel test pick comes at the Temple of Time, as in the story
     const tm = testMeeting(tp);
     if (tm) { if (tp === "trial") trialRoom = "Forest"; want = { meeting: tm, kinds: tm.kinds }; spawnAt = frame + 600; log.info(`nemesis: ${next}: test ${tp}: story meeting ${tm.id}`); return; }
     if (!testFired) { testFired = true; want = { meeting: null, kinds: [kind(tp)] }; spawnAt = frame + 600; log.info(`nemesis: ${next}: test ${tp} comes`); return; }
@@ -421,6 +423,15 @@ update.on((f) => {
       if (trialRoom !== room) talk([`The ${room} Trial: ${kind(TRIAL_BOSS[room]).name} guards it.`]);   // once a room, not every retry
       trialRoom = room; want = { meeting: { id: "trial", kinds: [kind(TRIAL_BOSS[room])] }, kinds: [kind(TRIAL_BOSS[room])] }; spawnAt = frame + 60;
       log.info(`nemesis: trial room ${room}: ${TRIAL_BOSS[room]}`);
+    }
+  }
+  if (frame % 30 === 10 && !fight && !want && !rebelTried && map === "Market_Child" && opt("on") && game.state().mode === "play") {   // 0.11.8: Varek at the Temple of Time
+    const c = player.state()?.position;
+    const test = testPick() === "rebel" && !testWon && !!c && atTemple(c.x, c.z);   // the test pick: a save with the Door of Time open forces him
+    if (c && (test || (opt("story") && !testPick() && rebelDue(map, game.state().age === "adult", progress(), story, c.x, c.z)))) {
+      rebelTried = true; story = visit(story, map, false); save();
+      want = { meeting: { id: "rebel", kinds: [kind("Captain")] }, kinds: [kind("Captain")] }; spawnAt = frame + 30;
+      log.info(`nemesis: Temple of Time (${c.x.toFixed(1)}, ${c.z.toFixed(1)}): story meeting rebel${test ? " (test)" : ""}`);
     }
   }
   if (lines.length && frame >= lineAt && game.state().mode === "play") { ui.notify(lines.shift()!, { seconds: 5 }); lineAt = frame + 330; }

@@ -1,7 +1,7 @@
 #:schema https://longshot.magicbean.dev/schemas/mod.schema.json
 id = "fdelaesp/nemesis"
 name = "Smart Enemies: Nemesis"
-version = "0.11.7"
+version = "0.11.8"
 api = "0.1"
 runtime = "js"
 entry = "src/main.ts"
@@ -75,7 +75,7 @@ id = "story"
 type = "toggle"
 label = "Story fights"
 default = true
-help = "The story: regional raids (Zorlak, Grumm, Captain Varek) until beaten, Rhasgar's ambush after the three stones, Vessa at the Spirit Temple, the Evil Triumvirate and the trial guardians in Ganon's Castle, the rebel captain Varek as the child's last fight (Market, three stones, before the Door of Time), Shadow Link for the adult only, the six-medallion fight in Castle Town."
+help = "The story: regional raids (Zorlak, Grumm, Captain Varek) until beaten, Rhasgar's ambush after the three stones, Vessa at the Spirit Temple, the Evil Triumvirate and the trial guardians in Ganon's Castle, the rebel captain Varek as the child's last fight (at the Temple of Time, in front of Link, three stones, before the Door of Time), Shadow Link for the adult only, the six-medallion fight in Castle Town."
 
 [[settings]]
 id = "testAmbush"

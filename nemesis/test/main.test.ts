@@ -1,6 +1,6 @@
 // Nemesis 0.11.3 review checks over the fake game: the one-fight test pick, Vessa's cap and her early exit.
 import type { Tests } from "longshot/testing";
-import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, REBEL_EASE, visit, respawnIn, dueStake, minionCap, underground, attackers, ringPush, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
+import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, REBEL_EASE, rebelDue, visit, respawnIn, dueStake, minionCap, underground, attackers, ringPush, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
 
 const nem = (game: { logs: { text: string }[] }) => game.logs.map((l) => l.text).filter((t) => t.startsWith("nemesis:"));
 
@@ -80,13 +80,16 @@ export default {
     assert.equal(dueStake(null, 1, true, 217, 0), null);
   },
 
-  "0.11.7: the rebel captain is the child's last nemesis: Market, 3 stones, before the Door of Time, until beaten": (_g, assert) => {
+  "0.11.8: the rebel captain is the child's last nemesis: at the Temple of Time, 3 stones, before the Door of Time, until beaten": (_g, assert) => {
     const s = fromStoredStory(undefined), kid = { temples: [], light: false, requiem: false, adult: false, stones: 3 };
-    assert.deepEqual(storyMeeting("Market_Child", false, kid, s)?.kinds.map((k) => k.id), ["Captain"]);
-    assert.equal(storyMeeting("Market_Child", false, kid, s)?.id, "rebel");
-    assert.equal(storyMeeting("Market_Child", false, { ...kid, stones: 2 }, s), null, "not before the third stone");
-    assert.equal(storyMeeting("Market_Child", false, { ...kid, door: true }, s), null, "not once the Door of Time is open");
-    assert.equal(storyMeeting("Market_Child", false, kid, storyWon(s, "rebel")), null, "beaten: once a save");
+    assert.ok(rebelDue("Market_Child", false, kid, s, 118, -34), "inside, at the Door of Time");
+    assert.ok(rebelDue("Market_Child", false, kid, s, 60, -34) && rebelDue("Market_Child", false, kid, s, 39, -8), "the steps, the gossip stones' garden");
+    assert.ok(!rebelDue("Market_Child", false, kid, s, 0, 58) && !rebelDue("Market_Child", false, kid, s, -20, 10), "not in the Market square or at its entrance");
+    assert.equal(storyMeeting("Market_Child", false, kid, s), null, "no map-entry meeting any more");
+    assert.ok(!rebelDue("Market_Child", false, { ...kid, stones: 2 }, s, 118, -34), "not before the third stone");
+    assert.ok(!rebelDue("Market_Child", false, { ...kid, door: true }, s, 118, -34), "not once the Door of Time is open");
+    assert.ok(!rebelDue("Market_Child", true, kid, s, 118, -34) && !rebelDue("Market_Adult", false, kid, s, 118, -34), "the child only");
+    assert.ok(!rebelDue("Market_Child", false, kid, storyWon(s, "rebel"), 118, -34), "beaten: once a save");
     assert.ok(storyWon(s, "rebel").rebel && fromStoredStory({ rebel: true }).rebel && !s.rebel, "kept in the save");
     assert.ok(REBEL_EASE.taken > 1 && REBEL_EASE.dealt < 1, "child-sized");
   },

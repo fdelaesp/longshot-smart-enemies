@@ -174,9 +174,7 @@ export const storyMeeting = (map: string, adult: boolean, p: Progress, s: Story)
     return !s.gang ? { id: "gang", kinds: LEADERS.map(kind) } : adult && !s.shadowCastle && shadowOk(p) ? { id: "shadow", kinds: [kind("Shadow")] } : null;
   // 0.9.1: the three spiritual stones held, Rhasgar ambushes the child in Hyrule Field with his minions, until beaten
   if (map === "HyruleField_Child" && !adult && (p.stones ?? 0) >= 3 && !s.ambush) return { id: "ambush", kinds: [kind("Rhasgar")] };
-  // 0.11.7: the user's rule: the rebel captain, Varek, is the last nemesis before Link first grows up: the child with the
-  // three stones meets him in the Market (the way to the Temple of Time) before the Door of Time opens, every entry until beaten
-  if (map === "Market_Child" && !adult && (p.stones ?? 0) >= 3 && !p.door && !s.rebel) return { id: "rebel", kinds: [kind("Captain")] };
+  // 0.11.8: the rebel captain is no map-entry meeting: see rebelDue (Link at the Temple of Time)
   // 0.10: the first time in a lieutenant's region, Rhasgar's gang terrorizes it (every entry there until beaten)
   const r = regionOf(map);
   // 0.11: Varek beaten in the Hylian lands, after the Water Temple: Shadow Link, a mini-boss fight there (until beaten)
@@ -364,6 +362,14 @@ export const TRIAL_ROOMS: Record<string, [number, number][]> = {
   Light: [[-40.5, -21], [-48, -21], [-56.4, -21], [-100, -21], [-115.2, -21]],
   Spirit: [[-22.3, 18.6], [-41.4, 28.6], [-34.6, 45.5], [-42.2, 58.5]],
 };
+/** 0.11.8: the Temple of Time grounds inside Market_Child (dump Banc/Market/Market_Child_Static: the gossip stones'
+ *  garden at x 39, the building x 81..138 along z -34, the Door of Time at x 118): the garden, the steps and inside.
+ *  ponytail: a box from the dump, not the game's own area; widen it if Link stands at the temple and nothing comes. */
+export const atTemple = (x: number, z: number): boolean => x >= 32 && x <= 150 && z >= -80 && z <= 10;
+/** 0.11.8: the user's rule: the rebel captain, Varek, is the last nemesis before Link first grows up: the child with the
+ *  three stones meets him AT the Temple of Time (in front of Link) before the Door of Time opens, every entry until beaten. */
+export const rebelDue = (map: string, adult: boolean, p: Progress, s: Story, x: number, z: number): boolean =>
+  map === "Market_Child" && !adult && (p.stones ?? 0) >= 3 && !p.door && !s.rebel && atTemple(x, z);
 /** Which trial room Link is in (null: the central hall, the entrance, the tower above, or too far from any). */
 export const roomAt = (x: number, y: number, z: number): string | null => {
   if (y > 120 || Math.hypot(x, z) < 16) return null;
