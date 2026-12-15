@@ -1,6 +1,6 @@
 // Nemesis 0.11.3 review checks over the fake game: the one-fight test pick, Vessa's cap and her early exit.
 import type { Tests } from "longshot/testing";
-import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, TEMPLE_GANG, keptLife, TEAM_GAP, areaBoss, soloOrDual, DUAL, heardOnce, nextLore, LORE, movesAlone, varekDue, awakenDue, awakenHolds, quiet, fieldCap, linkHitScale, roomLeft, roamBlocked, fullHearts, actorsFor, KINDS, TEMPLE_TOUGH, MINION_HIT, restored, stake, rebelDue, atTemple, rebelHitCap, visit, respawnIn, dueStake, minionCap, underground, attackers, engaged, holdTurn, stepToward, ringPush, closeIn, yawTo, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
+import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, TEMPLE_GANG, kind, keptLife, TEAM_GAP, areaBoss, soloOrDual, DUAL, heardOnce, nextLore, LORE, movesAlone, varekDue, awakenDue, awakenHolds, quiet, fieldCap, linkHitScale, roomLeft, roamBlocked, fullHearts, actorsFor, KINDS, TEMPLE_TOUGH, MINION_HIT, restored, stake, rebelDue, atTemple, rebelHitCap, visit, respawnIn, dueStake, minionCap, underground, attackers, engaged, holdTurn, stepToward, ringPush, closeIn, yawTo, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
 
 const nem = (game: { logs: { text: string }[] }) => game.logs.map((l) => l.text).filter((t) => t.startsWith("nemesis:"));
 
@@ -75,6 +75,8 @@ export default {
     assert.ok(DUAL <= 0.15 && soloOrDual(["Gorrak", "Bones"], 0.5).length === 1 && soloOrDual(["Gorrak", "Bones"], 0.05).length === 2 && soloOrDual(["Gorrak"], 0).length === 1, "a dual raid rarer: 12 %");
     assert.ok(TEAM_GAP >= 3 && 2 * TEAM_GAP * Math.sin(Math.PI / 4) >= 3, "0.11.22: team members at least 3 m apart (a team of 4: neighbours at 90 degrees)");
     assert.ok(keptLife(4, 16) === 4 && keptLife(20, 16) === 16 && keptLife(undefined, 16) === null && keptLife(0, 16) === null && keptLife(4, null) === 4, "0.11.23: a re-made member keeps its life");
+    assert.equal(kind("Gorrak").base, "Enemy_Wolfos_White", "0.11.24: no Moblin nemesis"); assert.equal(kind("Grumm").base, "Enemy_MiddleBoss_FlareDancer");
+    assert.ok(new Set(KINDS.map((k) => k.base)).size === KINDS.length && !KINDS.some((k) => k.base.includes("Moblin")), "every nemesis its own body, none a Moblin");
     assert.equal(fieldCap(false), 3); assert.equal(fieldCap(true), 4);
     assert.equal(fullHearts(5, 12), 12, "0.11.14: full hearts before the fight"); assert.equal(fullHearts(12, 12), null, "already full"); assert.equal(fullHearts(null, 12), null, "not read: untouched"); assert.equal(fullHearts(5, 0), null);
     assert.equal(actorsFor(KINDS, fieldCap(false)).length, 3, "a child's team: 3 at most");

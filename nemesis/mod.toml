@@ -1,12 +1,12 @@
 #:schema https://longshot.magicbean.dev/schemas/mod.schema.json
 id = "fdelaesp/nemesis"
 name = "Smart Enemies: Nemesis"
-version = "0.11.23"
+version = "0.11.24"
 api = "0.1"
 runtime = "js"
 entry = "src/main.ts"
 content = "src/content.ts"
-description = "Nemeses with a story: the Bone Brothers (two Stalfos) after the Forest Medallion, Rhasgar the Scaled (a Lizalfos) and Gorrak the Club (a club Moblin) after three, Vessa, Ganon's Blade (a Gerudo thief) at the Spirit Temple, all of them after the sixth medallion and once more in Ganon's Castle. Each grows stronger each time you beat it and weaker each time it beats you."
+description = "Nemeses with a story: the Bone Brothers (two Stalfos) after the Forest Medallion, Rhasgar the Scaled (a Lizalfos) and Gorrak the White Fang (a White Wolfos) after three, Vessa, Ganon's Blade (a Gerudo thief) at the Spirit Temple, all of them after the sixth medallion and once more in Ganon's Castle. Each grows stronger each time you beat it and weaker each time it beats you."
 license = "MIT"
 # Spawning is not available in a Longshot co-op room yet: the host plays it alone. With Squadala, run it in one game only.
 multiplayer = "host"

@@ -75,12 +75,13 @@ export const loss = (n: Nemesis, map: string): Nemesis =>
 export type Kind = { id: string; name: string; base: string; count: number; taken: number; dealt: number; roams: boolean; region?: string; boss?: boolean; leader?: boolean };
 export const KINDS: Kind[] = [
   { id: "Rhasgar", name: "Rhasgar the Scaled", base: "Enemy_Lizalfos", count: 1, taken: 1, dealt: 1, roams: true },
-  { id: "Gorrak", name: "Gorrak the Club", base: "Enemy_Moblin_Club", count: 1, taken: 0.8, dealt: 1.25, roams: true },
+  // 0.11.24: "a moblin is not very good as a nemesis": Gorrak is a White Wolfos (a forest alpha), Grumm a Flare Dancer
+  { id: "Gorrak", name: "Gorrak the White Fang", base: "Enemy_Wolfos_White", count: 1, taken: 1, dealt: 1.15, roams: true },
   { id: "Bones", name: "the Bone Brothers", base: "Enemy_Stalfos", count: 2, taken: 1, dealt: 1, roams: true },
   { id: "Vessa", name: "Vessa, Ganon's Blade", base: "Enemy_MiddleBoss_GerudoThief", count: 1, taken: 0.7, dealt: 1.5, roams: false },
   // 0.10: regional lieutenants, each Rhasgar's in its region (never alone, never in the castle team)
   { id: "Zorlak", name: "Zorlak the Drowned", base: "Enemy_Dinolfos", count: 1, taken: 0.9, dealt: 1.2, roams: false, region: "zora" },
-  { id: "Grumm", name: "Grumm the Stone Fist", base: "Enemy_Moblin", count: 1, taken: 0.8, dealt: 1.25, roams: false, region: "goron" },
+  { id: "Grumm", name: "Grumm the Cinder Dancer", base: "Enemy_MiddleBoss_FlareDancer", count: 1, taken: 0.9, dealt: 1.2, roams: false, region: "goron" },
   // 0.11: the final boss the mercenaries summon (Ganon's Castle, and Castle Town after the six medallions)
   // 0.11: the gang's true leader, a captain of the Hylian Guard turned to Ganondorf (an Iron Knuckle in Hyrule's colours)
   { id: "Captain", name: "Captain Varek of the Hylian Guard", base: "Enemy_IronKnuckle_Silver", count: 1, taken: 0.6, dealt: 1.4, roams: false, leader: true },
@@ -95,7 +96,7 @@ export const REGIONS: { id: string; maps: RegExp; lt: string; waves: readonly (r
   { id: "zora", maps: /^(ZoraRiver|ZoraDomain|ZoraFountain|LakeHylia)/, lt: "Zorlak", waves: [["Enemy_Octorok", "Enemy_Tektite_Blue"], ["Enemy_Tektite_Blue", "Enemy_Tektite_Blue"]],
     line: "Zorlak the Drowned, Rhasgar's lieutenant, is terrorizing the Zoras!" },
   { id: "goron", maps: /^(DeathMountain|GoronCity)/, lt: "Grumm", waves: [["Enemy_Keese_Fire", "Enemy_Keese_Fire"], ["Enemy_Keese_Fire", "Enemy_Keese_Fire"]],
-    line: "Grumm the Stone Fist, Rhasgar's lieutenant, is terrorizing the Gorons!" },
+    line: "Grumm the Cinder Dancer, Rhasgar's lieutenant, is terrorizing the Gorons!" },
   // 0.11: the Hylian lands (adult Castle Town and Kakariko): Captain Varek himself leads the raid
   { id: "hylian", maps: /^(Market_Adult|KakarikoVillage_Adult)/, lt: "Captain", waves: [["Enemy_Stalchild", "Enemy_Stalchild"], ["Enemy_ReDead"]],
     line: "Captain Varek of the Hylian Guard rides in! The Hylians cower." },
@@ -328,13 +329,13 @@ export const dueStake = (s: Stake | null, slot: number | null, playing: boolean,
 /** Team talk: what one says when it comes (`first`: its first time), or when they come together. */
 export const LINES: Record<string, { first: string; again: string }> = {
   Rhasgar: { first: "Rhasgar: \"So you are the one the others whisper about.\"", again: "Rhasgar: \"Gorrak said you were slow. He lied.\"" },
-  Gorrak: { first: "Gorrak: \"Gorrak smash small green one!\"", again: "Gorrak: \"Rhasgar owes me rupees. You pay!\"" },
+  Gorrak: { first: "Gorrak howls. The pack falls silent.", again: "Gorrak circles you, white fur bristling." },
   Bones: { first: "The Bone Brothers: \"Two of us. One of you. Clack clack.\"", again: "The Bone Brothers: \"We told the others where you sleep.\"" },
   Vessa: { first: "Vessa: \"Lord Ganondorf sends his regards.\"", again: "Vessa: \"The fools could not finish you. I will.\"" },
   Zorlak: { first: "Zorlak: \"The river is ours now, little hero.\"", again: "Zorlak: \"The water remembers you. So do I.\"" },
   Captain: { first: "Captain Varek: \"I swore an oath to Hyrule once. Ganondorf pays better.\"", again: "Captain Varek: \"Kneel, boy.\"" },
   Shadow: { first: "Shadow Link: \"...\"", again: "Shadow Link: \"...\"" },
-  Grumm: { first: "Grumm: \"Grumm crush rock. Grumm crush you.\"", again: "Grumm: \"Mountain angry. Grumm angrier.\"" },
+  Grumm: { first: "Grumm: \"The mountain's fire dances for me, boy.\"", again: "Grumm: \"Back again? Then burn again.\"" },
 };
 export const TEAM_LINE = "\"Together, then!\" The nemeses have joined forces.";
 
@@ -459,8 +460,9 @@ export const LORE: readonly { id: string; maps: readonly string[]; lines: readon
     "\"Rhasgar lunges, then guards. Strike him right after his lunge, while his shield is down.\"",
     "\"They say Rhasgar was a gate guard once, until Ganondorf's gold bought his blade.\""] },
   { id: "Gorrak", maps: ["Market_", "KokiriForest_", "LostWood_"], lines: [
-    "\"A Moblin with a great club, Gorrak, stalks the woods' edge. The ground shakes when he swings.\"",
-    "\"Gorrak's club is slow. Roll past it and hit him from behind.\""] },
+    "\"A white wolf leads the forest's Wolfos now. Gorrak, the hunters call him. He runs with Rhasgar's gang.\"",
+    "\"Gorrak blocks with his claws. Wait for him to leap, then strike. Fire burns his white coat badly.\"",
+    "\"They say Gorrak came down from the frozen peaks the winter the Deku Tree fell ill.\""] },
   { id: "Bones", maps: ["Graveyard_", "KakarikoVillage_"], lines: [
     "\"Two skeleton swordsmen rise from the graves at night. The Bone Brothers, Dampe calls them.\"",
     "\"Bombs break old bones. The Bone Brothers hate them.\"",
@@ -469,8 +471,9 @@ export const LORE: readonly { id: string; maps: readonly string[]; lines: readon
     "\"Zorlak the Drowned fouls our river. He serves the lizard warrior.\"",
     "\"Zorlak is strongest in the water. Fight him on dry stone.\""] },
   { id: "Grumm", maps: ["GoronCity_", "DeathMountainTrail_"], lines: [
-    "\"Grumm the Stone Fist took the mountain path, brother! He hits like a rockslide.\"",
-    "\"Grumm is slow after a punch. That is when you strike, brother.\""] },
+    "\"A dancer made of fire took the mountain path, brother! Grumm, he calls himself. Rhasgar's man.\"",
+    "\"Grumm's flames fall away when he stops to spin. Hook him or strike his core then, brother.\"",
+    "\"Grumm crawled out of the crater the day Volvagia woke. The fire obeys him, brother.\""] },
   { id: "Vessa", maps: ["GerudoFortress_", "GerudoValley_", "DesertColossus_"], lines: [
     "\"Vessa was one of us, until she swore her blades to Ganondorf alone.\"",
     "\"Vessa's twin blades are fast. Keep your shield up and wait for her to tire.\""] },
