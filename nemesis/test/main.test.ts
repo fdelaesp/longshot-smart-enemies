@@ -1,6 +1,6 @@
 // Nemesis 0.11.3 review checks over the fake game: the one-fight test pick, Vessa's cap and her early exit.
 import type { Tests } from "longshot/testing";
-import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, visit, respawnIn, minionCap, underground, attackers, ringPush, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
+import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, visit, respawnIn, dueStake, minionCap, underground, attackers, ringPush, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
 
 const nem = (game: { logs: { text: string }[] }) => game.logs.map((l) => l.text).filter((t) => t.startsWith("nemesis:"));
 
@@ -68,6 +68,16 @@ export default {
     assert.ok((ringPush({ x: 1, z: 0 }, L)?.x ?? 0) > 0, "too close: pushed out");
     assert.ok((ringPush({ x: 20, z: 0 }, L)?.x ?? 0) < 0, "too far: pulled to Link");
     assert.equal(ringPush({ x: 6, z: 0 }, L), null, "on the ring: its own");
+  },
+
+  "0.11.6: a beaten Link's stake waits for play, then takes the wallet first (217, 150 owed: 67 left, no debt)": (_g, assert) => {
+    const s = { slot: 1, amount: 150, by: "Rhasgar" };
+    assert.equal(dueStake(s, 1, false, 0, 0), null, "game over: the wallet reads 0 and is not written: wait");
+    assert.equal(dueStake(s, 1, true, null, 0), null, "wallet not readable: wait");
+    assert.deepEqual(dueStake(s, 1, true, 217, 0), { rupees: 67, debt: 0 }, "play back: 217 - 150");
+    assert.deepEqual(dueStake(s, 1, true, 100, 20), { rupees: 0, debt: 70 }, "short: the rest owed, on the old debt");
+    assert.equal(dueStake(s, 2, true, 217, 0), null, "another save slot: not this one's");
+    assert.equal(dueStake(null, 1, true, 217, 0), null);
   },
 
   "test pick: no story meeting and no roll besides it, on any map": async (game, assert) => {

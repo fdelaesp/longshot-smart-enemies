@@ -24,12 +24,13 @@ import type { Rule } from "longshot";
 import {
   COOLDOWN_S, type Kind, KINDS, LINES, type Meeting, type Pack, type Progress, type Story, TEAM_LINE, TEMPLE_MEDALS, actorsFor,
   CHANCE, AMBUSH_LINE, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
-  storyMeeting, storyWon, visit, respawnIn, minionCap, underground, attackers, ringPush, FOLLOW, GERUDO, capFor, gerudoOut, take, toughness, unlocked, win,
+  storyMeeting, storyWon, visit, respawnIn, dueStake, type Stake, minionCap, underground, attackers, ringPush, FOLLOW, GERUDO, capFor, gerudoOut, take, toughness, unlocked, win,
 } from "./logic.ts";
 
 const KEY = "nemesis.v1";          // 0.5: Rhasgar's record alone (read once, to carry his level over)
 const KEY2 = "nemesis.v2";         // 0.6+: every kind's record
 const KEY3 = "nemesis.story";      // 0.7: the story's steps
+const STAKE_KEY = "nemesis.stake";  // 0.11.6: profile store (not the save's): a beaten Link's stake until play is back
 const AWAY = 40;                   // metres: Link this far for LEAVE_AFTER seconds and a roaming one leaves
 const LEAVE_AFTER = 180;
 const BUFF_SECONDS = 300;
@@ -370,13 +371,13 @@ const linkFell = (): void => {   // a roaming one wins (down a level, never agai
   fellAt = -1;
   if (!fight) return;
   const ids = [...new Set(fight.members.map((m) => m.id))];
-  const st = player.state();
-  const t = take(st?.rupees ?? 0, story.debt, stake(Math.max(...ids.map((id) => pack[id].level)), sizeOf(fight.meeting, ids.length)));
-  const lost = (st?.rupees ?? 0) - t.rupees + (t.debt - story.debt);
-  story = { ...story, debt: t.debt };
-  try { player.set({ rupees: t.rupees }); lastRupees = t.rupees; } catch { /* the wallet could not be written now */ }
-  ui.notify(`${ids.length > 1 ? "The nemeses take" : `${kind(ids[0]).name} takes`} ${lost} rupees${t.debt ? `. You owe them ${t.debt}` : ""}`, { seconds: 6 });
-  log.info(`nemesis: Link beaten by ${ids.join("+")}: took ${lost}, debt ${t.debt}`);
+  const amount = stake(Math.max(...ids.map((id) => pack[id].level)), sizeOf(fight.meeting, ids.length));
+  const slot = storage.save.slot();   // 0.11.6: taken when play is back (dueStake), kept in the profile store: a continue keeps it
+  if (slot !== null && !testPick()) try {
+    const was = storage.profile.get(STAKE_KEY) as Stake | null;   // one not taken yet (a second fall first): both
+    storage.profile.set(STAKE_KEY, { slot, amount: amount + (was?.slot === slot ? was.amount : 0), by: ids.join("+") });
+  } catch { /* fail open */ }
+  log.info(`nemesis: Link beaten by ${ids.join("+")}: ${amount} rupees owed, taken when play is back`);
   story = unhunt(story, ids);   // it won: the hunt is over
   if (!fight.meeting) for (const id of new Set(fight.members.map((m) => m.id))) pack = { ...pack, [id]: loss(pack[id], map) };
   else for (const id of new Set(fight.members.map((m) => m.id))) pack = { ...pack, [id]: { ...pack[id], level: Math.max(0, pack[id].level - 1) } };
@@ -511,7 +512,21 @@ update.on((f) => {
       try { player.set({ rupees: g.rupees }); story = { ...story, debt: g.debt }; save(); log.info(`nemesis: ${now - g.rupees} rupees to the debt, ${g.debt} left`); } catch { /* next second */ }
       lastRupees = g.rupees;
     } else if (now != null) lastRupees = now;
-  } else if (frame % 60 === 0) lastRupees = player.state()?.rupees ?? lastRupees;
+  } else if (frame % 60 === 0 && game.state().mode === "play" && !game.state().loading) lastRupees = player.state()?.rupees ?? lastRupees;   // 0.11.6: the game over's wallet reads 0
+  if (frame % 30 === 10 && fellAt < 0) {   // 0.11.6: a beaten Link's stake, once play is back: the wallet first, the rest owed
+    const gs = game.state();
+    let s: Stake | null = null;
+    try { s = storage.profile.get(STAKE_KEY) as Stake | null; } catch { /* none */ }
+    const t = s ? dueStake(s, storage.save.slot(), gs.mode === "play" && !gs.loading, player.state()?.rupees, story.debt) : null;
+    if (s && t) try {
+      const had = player.state()?.rupees ?? 0;
+      player.set({ rupees: t.rupees }); lastRupees = t.rupees;
+      story = { ...story, debt: t.debt }; save(); storage.profile.remove(STAKE_KEY);
+      const names = s.by.split("+");
+      ui.notify(`${names.length > 1 ? "The nemeses take" : `${kind(names[0]).name} takes`} ${had - t.rupees} rupees${t.debt ? `. You owe them ${t.debt}` : ""}`, { seconds: 6 });
+      log.info(`nemesis: stake paid to ${s.by}: ${had} -> ${t.rupees} rupees, debt ${t.debt}`);
+    } catch { /* not now: next half second */ }
+  }
   if (frame % 60 === 0 && opt("on")) {
     const first = fight?.members.find((m) => !m.down);
     const him = first ? actors.list({ key: first.key, limit: 1 })[0] : undefined;

@@ -264,6 +264,12 @@ export const gain = (rupees: number, debt: number, amount: number, wallet: numbe
 export const take = (rupees: number, debt: number, amount: number): { rupees: number; debt: number } =>
   ({ rupees: Math.max(0, rupees - amount), debt: debt + Math.max(0, amount - rupees) });
 
+/** 0.11.6: a beaten Link's stake, waiting for play: at the game over the wallet reads 0 and cannot be written, and
+ *  the continue reloads the save's data (the debt with it). Taken once play is back, from that save slot only. */
+export type Stake = { slot: number; amount: number; by: string };
+export const dueStake = (s: Stake | null, slot: number | null, playing: boolean, rupees: number | null | undefined, debt: number): { rupees: number; debt: number } | null =>
+  s && playing && rupees != null && slot === s.slot ? take(rupees, debt, s.amount) : null;
+
 /** Team talk: what one says when it comes (`first`: its first time), or when they come together. */
 export const LINES: Record<string, { first: string; again: string }> = {
   Rhasgar: { first: "Rhasgar: \"So you are the one the others whisper about.\"", again: "Rhasgar: \"Gorrak said you were slow. He lied.\"" },
