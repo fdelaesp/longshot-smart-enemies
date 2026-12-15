@@ -390,6 +390,8 @@ export const areaBoss = (map: string, adult: boolean, p: Progress): string =>
   : "Rhasgar";
 /** 0.11.21: two nemeses at once (a dual raid): rarer than a single one: 12 % of the rolls that brought two or more. */
 export const DUAL = 0.12;
+/** 0.11.22: a team's members spawn this far from the first (round it, each at its own angle). */
+export const TEAM_GAP = 3.2;
 export const soloOrDual = (ids: readonly string[], roll: number): string[] => ids.slice(0, ids.length > 1 && roll < DUAL ? 2 : 1);
 /** Which hunters come into `map` (never a boss room; a locked one waits). */
 export const pursuers = (s: Story, p: Progress, map: string): Kind[] =>

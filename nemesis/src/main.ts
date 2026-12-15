@@ -24,7 +24,7 @@ import type { Rule } from "longshot";
 import { checkPlaced, placeNear } from "./place.ts";
 import {
   COOLDOWN_S, type Kind, KINDS, LINES, type Meeting, type Pack, type Progress, type Story, TEAM_LINE, TEMPLE_MEDALS, actorsFor,
-  CHANCE, AMBUSH_LINE, REBEL_LINE, REBEL_TALK, TEMPLE_GANG, fieldCap, linkHitScale, roomLeft, roamBlocked, fullHearts, TEMPLE_TOUGH, MINION_HIT, RESTORE_KEY, restored, rebelDue, areaBoss, soloOrDual, DUAL, heardOnce, nextLore, movesAlone, atTemple, awakenDue, awakenHolds, TEMPLE_FLOOR, rebelHitCap, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
+  CHANCE, AMBUSH_LINE, REBEL_LINE, REBEL_TALK, TEMPLE_GANG, fieldCap, linkHitScale, roomLeft, roamBlocked, fullHearts, TEMPLE_TOUGH, MINION_HIT, RESTORE_KEY, restored, rebelDue, TEAM_GAP, areaBoss, soloOrDual, DUAL, heardOnce, nextLore, movesAlone, atTemple, awakenDue, awakenHolds, TEMPLE_FLOOR, rebelHitCap, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
   storyMeeting, storyWon, visit, respawnIn, dueStake, type Stake, minionCap, underground, attackers, engaged, holdTurn, stepToward, TURN_REACH, FAR, FAR_F, ringPush, closeIn, yawTo, GERUDO, capFor, gerudoOut, take, toughness, unlocked, win,
 } from "./logic.ts";
 
@@ -209,10 +209,10 @@ const spawnAll = async (pos: { x: number; y: number; z: number }, w: { meeting: 
   // on Link (from anyone) takes over a quarter of his life, after every mod's scale (Smart Enemies' too)
   live.push(rules.damageTaken.add({ max: rebelHitCap(player.state()?.maxLife ?? 0), last: true, where: { sourceKind: "other" } }));
   const members: Member[] = [];
-  for (let i = 0; i < ids.length; i++) {   // round the place, 1.6 m apart
+  for (let i = 0; i < ids.length; i++) {   // round the place, TEAM_GAP apart (0.11.22: was 1.6 m: the Bone Brothers overlapped)
     const a = (i * 2 * Math.PI) / ids.length;
     try {
-      const at = i === 0 ? pos : (await placeNear(pos, 1.6, a, false)).at;   // 0.11.7: the team's others through place.ts too
+      const at = i === 0 ? pos : (await placeNear(pos, TEAM_GAP, a, false)).at;   // 0.11.7: the team's others through place.ts too
       const key = await actors.spawn({ type: `fdelaesp/nemesis:${ids[i]}`, position: at });
       if (key) {
         members.push({ id: ids[i], key, down: false }); watchSpawn(key);
@@ -621,7 +621,7 @@ update.on((f) => {
         const own = movesAlone(g.a.type), turn = engaged(turns, g.key, frame), v = own ? null : turn ? closeIn(g.p, c) : ringPush(g.p, c);   // 0.11.17: Shadow Link moves alone
         if (v) actors.setVelocity(g.a.actor, v);
         // its own AI overrides the velocity (the Bone Brothers held 8..20 m on their turn): a step by position too
-        const step = own ? 0 : stepToward(g.dist, turn);
+        const step = 0;   // 0.11.22: no position steps for anyone ("the brothers look glitch"); far ones: the 12 m / 3 s put-by-Link
         if (step > 0) actors.setPosition(g.a.actor, { x: g.p.x + ((c.x - g.p.x) / g.dist) * step, y: g.p.y, z: g.p.z + ((c.z - g.p.z) / g.dist) * step });
         // the turn's clock waits until he is there, one turn's length at most (0.11.12: by when it was given)
         if (turn) turns[g.key] = holdTurn(turns[g.key], began[g.key] ?? turns[g.key], frame, g.dist > TURN_REACH);
@@ -632,7 +632,7 @@ update.on((f) => {
           const key = g.key, actor = g.a.actor, d = g.dist;
           placeNear(c, 3, Math.random() * 6.28, false).then((pl) => { if (actors.setPosition(actor, pl.at)) log.info(`nemesis: ${key} ${d.toFixed(1)} m off for 3 s: put by Link (${pl.how})`); }).catch(() => { /* fail open */ });
         }
-        if (!turn && !own) actors.setRotation(g.a.actor, { yaw: yawTo(g.p, c), pitch: 0, roll: 0 });
+        if (!turn && !own && frame % 30 === 0) actors.setRotation(g.a.actor, { yaw: yawTo(g.p, c), pitch: 0, roll: 0 });
       }
       if (frame % 300 === 0) log.info(`nemesis: turns: ${gang.filter((g) => engaged(turns, g.key, frame)).length} engaged of ${gang.length} (${gang.map((g) => `${g.key} ${g.dist.toFixed(1)} m${engaged(turns, g.key, frame) ? " swinging" : ""}`).join(", ")})`);
       if (frame % 120 === 0) for (const g of gang) checkPlaced(g.key, false).then((r) => { if (r.startsWith("moved")) log.info(`nemesis: ${g.key} put back by Link: ${r}`); }).catch(() => { /* fail open */ });
