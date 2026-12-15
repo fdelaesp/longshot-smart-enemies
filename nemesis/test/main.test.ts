@@ -1,6 +1,6 @@
 // Nemesis 0.11.3 review checks over the fake game: the one-fight test pick, Vessa's cap and her early exit.
 import type { Tests } from "longshot/testing";
-import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, visit, respawnIn, dueStake, minionCap, underground, attackers, ringPush, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
+import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, REBEL_EASE, visit, respawnIn, dueStake, minionCap, underground, attackers, ringPush, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
 
 const nem = (game: { logs: { text: string }[] }) => game.logs.map((l) => l.text).filter((t) => t.startsWith("nemesis:"));
 
@@ -78,6 +78,23 @@ export default {
     assert.deepEqual(dueStake(s, 1, true, 100, 20), { rupees: 0, debt: 70 }, "short: the rest owed, on the old debt");
     assert.equal(dueStake(s, 2, true, 217, 0), null, "another save slot: not this one's");
     assert.equal(dueStake(null, 1, true, 217, 0), null);
+  },
+
+  "0.11.7: the rebel captain is the child's last nemesis: Market, 3 stones, before the Door of Time, until beaten": (_g, assert) => {
+    const s = fromStoredStory(undefined), kid = { temples: [], light: false, requiem: false, adult: false, stones: 3 };
+    assert.deepEqual(storyMeeting("Market_Child", false, kid, s)?.kinds.map((k) => k.id), ["Captain"]);
+    assert.equal(storyMeeting("Market_Child", false, kid, s)?.id, "rebel");
+    assert.equal(storyMeeting("Market_Child", false, { ...kid, stones: 2 }, s), null, "not before the third stone");
+    assert.equal(storyMeeting("Market_Child", false, { ...kid, door: true }, s), null, "not once the Door of Time is open");
+    assert.equal(storyMeeting("Market_Child", false, kid, storyWon(s, "rebel")), null, "beaten: once a save");
+    assert.ok(storyWon(s, "rebel").rebel && fromStoredStory({ rebel: true }).rebel && !s.rebel, "kept in the save");
+    assert.ok(REBEL_EASE.taken > 1 && REBEL_EASE.dealt < 1, "child-sized");
+  },
+
+  "0.11.7: no Nemesis Shadow Link while Link is a child, on any map, at any progress": (_g, assert) => {
+    const all = { ...fromStoredStory(undefined), gang: true, boss: true, regions: ["zora", "goron", "hylian"], met: ["Bones", "Rhasgar", "Gorrak", "Vessa"], vessa: 2 };
+    const p = { temples: ["Forest", "Fire", "Water", "Shadow", "Spirit"], light: true, requiem: true, adult: false, stones: 3, door: true };
+    for (const m of ["Market_Child", "InsideGanonCastle", "KakarikoVillage_Child", "HyruleField_Child"]) assert.notEqual(storyMeeting(m, false, p, all)?.id, "shadow", m);
   },
 
   "test pick: no story meeting and no roll besides it, on any map": async (game, assert) => {

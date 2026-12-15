@@ -13,10 +13,13 @@ export type Placed = { at: V3; ground: number | null; how: "spot" | "near" | "li
 export const ring = (c: { x: number; z: number }, r: number, a0 = 0): { x: number; z: number }[] =>
   [0, 1, 2, 3, 4, 5].map((i) => { const a = a0 + (i * Math.PI) / 3; return { x: c.x + Math.sin(a) * r, z: c.z + Math.cos(a) * r }; });
 
+/** A ray hit that hides one thing from another: the world (ground, an object), not a character, Link or water
+ *  (in game, 12-14: the sight ray hit Shadow Link's own body and he was moved as "not seen"). Pure: tested. */
+export const blocks = (h: { hit: boolean; kind?: string | null } | null): boolean => !!h?.hit && h.kind !== "character" && h.kind !== "player" && h.kind !== "water";
 /** A spot is good: ground under it, 1.8 m of room over that ground (not inside a wall, a roof, a rock), and, when
  *  asked, nothing between Link's eyes and it. Pure: tested. */
-export const fits = (ground: { hit: boolean; kind?: string | null } | null, room: { hit: boolean } | null, sight: { hit: boolean; distance: number } | null, far: number): boolean =>
-  !!ground?.hit && ground.kind === "ground" && !room?.hit && !(sight?.hit && sight.distance < far - 0.5);
+export const fits = (ground: { hit: boolean; kind?: string | null } | null, room: { hit: boolean; kind?: string | null } | null, sight: { hit: boolean; distance: number; kind?: string | null } | null, far: number): boolean =>
+  !!ground?.hit && ground.kind === "ground" && !blocks(room) && !(blocks(sight) && sight!.distance < far - 0.5);
 
 /** Under the ground (1 m+ of it over the feet), fallen out of the world (20 m under Link) or out of the fight
  *  (25 m off, or not seen from Link's eyes). Pure: tested. */
@@ -51,7 +54,7 @@ export const checkPlaced = async (key: string, look = true): Promise<"gone" | "o
   const over = await ray({ x: p.x, y: p.y + 4, z: p.z }, { x: p.x, y: p.y - 1, z: p.z });   // 4 m: not a roof over him
   const sight = look ? await ray({ x: c.x, y: c.y + 1.2, z: c.z }, { x: p.x, y: p.y + 1, z: p.z }) : null;
   const dist = Math.hypot(p.x - c.x, p.z - c.z);
-  const seen = !(sight?.hit && sight.distance < Math.hypot(dist, p.y + 1 - c.y - 1.2) - 0.5);
+  const seen = !(blocks(sight) && sight!.distance < Math.hypot(dist, p.y + 1 - c.y - 1.2) - 0.5);
   if (!misplaced(p.y, over?.hit && over.kind === "ground" ? over.position.y : null, c.y, dist, seen)) return "ok";
   const to = await placeNear(c, 4, Math.random() * 6.28);
   try { return actors.setPosition(a.actor, to.at) ? "moved" : "ok"; } catch { return "ok"; }

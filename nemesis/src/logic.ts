@@ -100,6 +100,11 @@ export const REGIONS: { id: string; maps: RegExp; lt: string; waves: readonly (r
   { id: "hylian", maps: /^(Market_Adult|KakarikoVillage_Adult)/, lt: "Captain", waves: [["Enemy_Stalchild", "Enemy_Stalchild"], ["Enemy_ReDead"]],
     line: "Captain Varek of the Hylian Guard rides in! The Hylians cower." },
 ];
+/** 0.11.7: the rebel captain meets the child (an Iron Knuckle against a Kokiri sword: Link's hits on him x2.5, his on
+ *  Link x0.5). */
+export const REBEL_EASE = { taken: 2.5, dealt: 0.5 };
+export const REBEL_LINE = "Captain Varek, the rebel captain of the Hylian Guard, bars the road to the Temple of Time!";
+export const REBEL_TALK = ["Varek: \"The Temple of Time? Ganondorf wants what lies past its door, boy.\"", "Varek: \"Hand over those stones, or the Guard takes them from you.\""];
 /** 0.11: Shadow Link only after Link has fought him in the Water Temple (its medallion held). */
 /** 0.11.1: now and then (20%) one of the three leaders joins a regional raid: a child meets only Rhasgar. */
 export const COMPANION = 0.2;
@@ -125,17 +130,17 @@ export const fromStoredPack = (v: unknown, old: unknown): Pack => {
 export type Story = { vessa: number; knuckle: boolean; boss: boolean; gang: boolean; met: string[]; debt: number;
   /** 0.8: maps seen as a child and as an adult (a first visit brings one), and whether tracking has begun (a save
    *  from before starts it at its next map, which counts as seen: no flood of "first" visits). */
-  child: string[]; adult: string[]; tracking: boolean; zora: boolean; zora2: boolean; ambush: boolean; refunded: boolean; hunting: string[]; back93: boolean; regions: string[]; shadowCastle: boolean; shadowTown: boolean; shadowHylian: boolean; trials: string[]; clawed: boolean; fresh: boolean };
+  child: string[]; adult: string[]; tracking: boolean; zora: boolean; zora2: boolean; ambush: boolean; refunded: boolean; hunting: string[]; back93: boolean; regions: string[]; shadowCastle: boolean; shadowTown: boolean; shadowHylian: boolean; trials: string[]; clawed: boolean; fresh: boolean; rebel: boolean };
 export const fromStoredStory = (v: unknown): Story => {
   const o = v && typeof v === "object" ? v as Record<string, unknown> : {};
   return { vessa: int(o.vessa, 2), knuckle: o.knuckle === true, boss: o.boss === true, gang: o.gang === true,
     met: strings(o.met).filter((id) => KINDS.some((k) => k.id === id)), debt: int(o.debt, 99999),
-    child: maps(o.child), adult: maps(o.adult), tracking: o.tracking === true, zora: o.zora === true, zora2: o.zora2 === true, ambush: o.ambush === true, refunded: o.refunded === true, back93: o.back93 === true, regions: strings(o.regions).filter((id) => REGIONS.some((r) => r.id === id)), shadowCastle: o.shadowCastle === true, shadowTown: o.shadowTown === true, shadowHylian: o.shadowHylian === true, trials: strings(o.trials).filter((r) => r in TRIAL_ROOMS), clawed: o.clawed === true, fresh: o.fresh === true || !(v && typeof v === "object"),
+    child: maps(o.child), adult: maps(o.adult), tracking: o.tracking === true, zora: o.zora === true, zora2: o.zora2 === true, ambush: o.ambush === true, refunded: o.refunded === true, back93: o.back93 === true, regions: strings(o.regions).filter((id) => REGIONS.some((r) => r.id === id)), shadowCastle: o.shadowCastle === true, shadowTown: o.shadowTown === true, shadowHylian: o.shadowHylian === true, trials: strings(o.trials).filter((r) => r in TRIAL_ROOMS), clawed: o.clawed === true, rebel: o.rebel === true, fresh: o.fresh === true || !(v && typeof v === "object"),
     hunting: strings(o.hunting).filter((id) => KINDS.some((k) => k.id === id && k.roams)) };
 };
 
 /** What Link has: the temple medallions held (Forest, Fire, Water, Shadow, Spirit), the Light one, the Requiem. */
-export type Progress = { temples: string[]; light: boolean; requiem: boolean; adult?: boolean; stones?: number };
+export type Progress = { temples: string[]; light: boolean; requiem: boolean; adult?: boolean; stones?: number; door?: boolean };   // door: the Door of Time opened
 export const TEMPLE_MEDALS = ["Forest", "Fire", "Water", "Shadow", "Spirit"];
 export const allSix = (p: Progress): boolean => p.light && p.temples.length === 5;
 /** 0.9: Rhasgar, the main nemesis, from the start (child and adult); the others only meet the adult; Vessa never roams. */
@@ -156,7 +161,7 @@ export const pickKind = (pack: Pack, map: string, p: Progress, has: (base: strin
 };
 
 /** A story meeting due on entering `map`, or null. */
-export type Meeting = { id: "vessa1" | "vessa2" | "boss" | "gang" | "intro" | "ambush" | "terror" | "shadow" | "trial"; kinds: Kind[] };
+export type Meeting = { id: "vessa1" | "vessa2" | "boss" | "gang" | "intro" | "ambush" | "terror" | "shadow" | "trial" | "rebel"; kinds: Kind[] };
 /** A team fight needs every roaming member met alone first: until then the first one not met comes alone
  *  ("intro"). Vessa only ever shows herself at the Spirit Temple: never met there, she joins the team with no intro. */
 const team = (id: "boss" | "gang", s: Story): Meeting => {
@@ -166,19 +171,22 @@ const team = (id: "boss" | "gang", s: Story): Meeting => {
 export const storyMeeting = (map: string, adult: boolean, p: Progress, s: Story): Meeting | null => {
   // 0.11: in Ganon's Castle the three mercenaries bar the way; beaten, they summon Shadow Link
   if (map.startsWith("InsideGanonCastle"))
-    return !s.gang ? { id: "gang", kinds: LEADERS.map(kind) } : !s.shadowCastle && shadowOk(p) ? { id: "shadow", kinds: [kind("Shadow")] } : null;
+    return !s.gang ? { id: "gang", kinds: LEADERS.map(kind) } : adult && !s.shadowCastle && shadowOk(p) ? { id: "shadow", kinds: [kind("Shadow")] } : null;
   // 0.9.1: the three spiritual stones held, Rhasgar ambushes the child in Hyrule Field with his minions, until beaten
   if (map === "HyruleField_Child" && !adult && (p.stones ?? 0) >= 3 && !s.ambush) return { id: "ambush", kinds: [kind("Rhasgar")] };
+  // 0.11.7: the user's rule: the rebel captain, Varek, is the last nemesis before Link first grows up: the child with the
+  // three stones meets him in the Market (the way to the Temple of Time) before the Door of Time opens, every entry until beaten
+  if (map === "Market_Child" && !adult && (p.stones ?? 0) >= 3 && !p.door && !s.rebel) return { id: "rebel", kinds: [kind("Captain")] };
   // 0.10: the first time in a lieutenant's region, Rhasgar's gang terrorizes it (every entry there until beaten)
   const r = regionOf(map);
   // 0.11: Varek beaten in the Hylian lands, after the Water Temple: Shadow Link, a mini-boss fight there (until beaten)
-  if (r?.id === "hylian" && s.regions.includes("hylian") && shadowOk(p) && !s.shadowHylian && !quiet(map) && !(allSix(p) && /^Market/.test(map))) return { id: "shadow", kinds: [kind("Shadow")] };
-  if (r && adult && !s.regions.includes(r.id) && !quiet(map)) return { id: "terror", kinds: [kind(r.lt)] };   // 0.11.1: the lieutenant alone (Rhasgar along every time was too much)
+  if (adult && r?.id === "hylian" && !/^Market/.test(map) && s.regions.includes("hylian") && shadowOk(p) && !s.shadowHylian && !quiet(map)) return { id: "shadow", kinds: [kind("Shadow")] };
+  if (r && adult && !(r.id === "hylian" && /^Market/.test(map)) && !s.regions.includes(r.id) && !quiet(map)) return { id: "terror", kinds: [kind(r.lt)] };   // 0.11.1: the lieutenant alone (Rhasgar along every time was too much)
   if (map.startsWith("DesertColossus") && !adult && p.requiem && s.vessa === 0) return { id: "vessa1", kinds: [kind("Vessa")] };
   if (map.startsWith("SpiritTemple") && adult && (s.knuckle || p.temples.includes("Spirit")) && s.vessa < 2)
     return { id: "vessa2", kinds: [kind("Vessa")] };
   // 0.11: after the six medallions, the whole gang in Castle Town, then Shadow Link there
-  if (allSix(p) && /^Market/.test(map)) return !s.boss ? team("boss", s) : !s.shadowTown && shadowOk(p) ? { id: "shadow", kinds: [kind("Shadow")] } : null;
+  if (allSix(p) && /^Market/.test(map)) return !s.boss ? team("boss", s) : adult && !s.shadowTown && shadowOk(p) ? { id: "shadow", kinds: [kind("Shadow")] } : null;
   return null;
 };
 
@@ -188,7 +196,7 @@ export const actorsFor = (kinds: Kind[]): string[] => kinds.flatMap((k) => Array
 /** A story meeting beaten: what changes. */
 export const storyWon = (s: Story, id: Meeting["id"]): Story =>
   id === "vessa1" ? { ...s, vessa: Math.max(s.vessa, 1) } : id === "vessa2" ? { ...s, vessa: 2 } :
-  id === "boss" ? { ...s, boss: true } : id === "gang" ? { ...s, gang: true } : id === "ambush" ? { ...s, ambush: true } : s;
+  id === "boss" ? { ...s, boss: true } : id === "gang" ? { ...s, gang: true } : id === "ambush" ? { ...s, ambush: true } : id === "rebel" ? { ...s, rebel: true } : s;
 /** 0.11: Shadow Link beaten: in the castle or in Castle Town. */
 export const shadowWon = (s: Story, map: string): Story => (map.startsWith("InsideGanonCastle") ? { ...s, shadowCastle: true }
   : /^Market/.test(map) && s.boss ? { ...s, shadowTown: true, shadowHylian: s.shadowHylian || regionOf(map)?.id === "hylian" }

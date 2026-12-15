@@ -16,8 +16,8 @@ import { burstLife, cooldown, levelScale, pickUse } from "../src/items.ts";
 import { FROZEN_MS, type Seen, STUCK_MS, hitch, limiter, mayPrint, stuck } from "../src/journal.ts";
 import { stopSay } from "../src/say.ts";
 import { stopShadow } from "../src/shadow.ts";
-import { fieldDue, rhasgarLine } from "../src/shadow.ts";
-import { fits, misplaced, ring } from "../src/place.ts";
+import { MEETINGS, fieldDue, rhasgarLine } from "../src/shadow.ts";
+import { blocks, fits, misplaced, ring } from "../src/place.ts";
 import { ARMS, type Chain, type Move, choose, contextOf, newBandit, observe, predict, reward, vectors } from "../src/live.ts";
 
 // Seeded random numbers (mulberry32), so a failing tournament seed can be replayed.
@@ -415,6 +415,11 @@ export default {
     assert.ok(!fits({ hit: true, kind: "water" }, null, null, 5) && !fits({ hit: false }, null, null, 5), "water or nothing under it");
     assert.ok(!fits(G, { hit: true }, null, 5), "inside a wall or under a roof: no room");
     assert.ok(!fits(G, null, { hit: true, distance: 2 }, 5) && fits(G, null, { hit: true, distance: 4.8 }, 5), "a wall between; the spot's own ground at the end is fine");
+    assert.ok(fits(G, null, { hit: true, distance: 2, kind: "character" }, 5) && !blocks({ hit: true, kind: "player" }) && blocks({ hit: true, kind: "object" }), "a character in the way (or his own body) hides nothing");
+  },
+  "0.7.20: no Shadow Link meeting for the child; the first one in Market_Adult (the Temple of Time's way out)": (_g, assert) => {
+    assert.ok(!MEETINGS.some((m) => m.map.endsWith("_Child")), "no child map");
+    assert.equal(MEETINGS[0].id, "adult"); assert.equal(MEETINGS[0].map, "Market_Adult");
   },
   "0.7.20 place.ts: put back when in the ground, out of the world, 25 m off or not seen": (_g, assert) => {
     assert.ok(misplaced(10, 11.5, 10, 3, true), "in the ground");

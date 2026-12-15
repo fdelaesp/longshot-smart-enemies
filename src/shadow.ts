@@ -31,8 +31,9 @@ export const fieldDue = (epona: boolean, sages: readonly boolean[]): boolean =>
 
 /** The meetings: where, when, how hard (his hits on Link), and what he says. Pure data. */
 export const MEETINGS = [
-  { id: "stones", map: "Market_Child", when: () => STONES.every(done) && !done("DoorOfTime_IsCompleted_Exp"), hits: 1.25,
-    say: "shadow.stones", beaten: "shadow.stones_beaten" },
+  // 0.7.20, the user's rule: no Shadow Link while Link is a child (the "stones" meeting in Market_Child is gone: the
+  // rebel captain, Nemesis' Varek, is the child's last fight). The first: as Link first walks out of the Temple of Time
+  // an adult (it is in Market_Adult: no map of its own), once a save, again each entry until beaten.
   { id: "adult", map: "Market_Adult", when: () => true, hits: 1.5,
     say: "shadow.adult", beaten: "shadow.adult_beaten" },
   { id: "field", map: "HyruleField_Adult", when: () => fieldDue(done("Get_Epona_IsCompleted_Exp"), SAGES.map(done)), hits: 1.75,
@@ -98,10 +99,10 @@ export const shadowTick = (frame: number, test = false): void => {   // test (de
   }
   if (again && meeting) { again = false; const p = player.state()?.position; if (p) spawnHim(meeting, st.map, p); return; }   // 0.7.20: made again
   if (frame < readyAt) return;
-  if (st.map.startsWith("LonLonRanch") && !seen.field && (test || MEETINGS[2].when()))   // Lon Lon: where the field meeting is hinted
+  if (st.map.startsWith("LonLonRanch") && !seen.field && (test || MEETINGS.find((x) => x.id === "field")!.when()))   // Lon Lon: where the field meeting is hinted
     navi("shadow-field", st.map, "navi.shadow_field");
   const m = MEETINGS.find((x) => x.map === st.map && !seen[x.id] && (x.id !== "adult" || st.age === "adult") &&
-    (x.id !== "stones" || st.age === "child") && (test || x.when()));
+    st.age === "adult" && (test || x.when()));
   if (!m || coopOn(() => settings.get("coop"))) return;   // co-op: no meeting (a spawn the other player would not see)
   const p = player.state();
   if (!p?.position) return;

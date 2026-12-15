@@ -24,7 +24,7 @@ import type { Rule } from "longshot";
 import { checkPlaced, placeNear } from "./place.ts";
 import {
   COOLDOWN_S, type Kind, KINDS, LINES, type Meeting, type Pack, type Progress, type Story, TEAM_LINE, TEMPLE_MEDALS, actorsFor,
-  CHANCE, AMBUSH_LINE, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
+  CHANCE, AMBUSH_LINE, REBEL_LINE, REBEL_TALK, REBEL_EASE, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
   storyMeeting, storyWon, visit, respawnIn, dueStake, type Stake, minionCap, underground, attackers, ringPush, FOLLOW, GERUDO, capFor, gerudoOut, take, toughness, unlocked, win,
 } from "./logic.ts";
 
@@ -94,7 +94,8 @@ const held = (item: string): boolean => { try { return (items.held(item) ?? 0) >
 const progress = (): Progress => opt("force")
   ? { temples: TEMPLE_MEDALS, light: false, requiem: true, adult: true }   // the test toggle: every roaming kind, no boss fight
   : { temples: TEMPLE_MEDALS.filter((m) => held(`Item_Medal_${m}`)), light: held("Item_Medal_Light"), requiem: held("Item_Melody_SpiritRequiem"),
-      adult: game.state().age === "adult", stones: opt("testAmbush") ? 3 : ["Forest", "Fire", "Water"].filter((s) => held(`Item_Stone_${s}`)).length };
+      adult: game.state().age === "adult", stones: opt("testAmbush") ? 3 : ["Forest", "Fire", "Water"].filter((s) => held(`Item_Stone_${s}`)).length,
+      door: (() => { try { return game.flags.evaluate("DoorOfTime_IsCompleted_Exp") === true; } catch { return false; } })() };
 
 // The bar (bottom right): the nemesis' level out of 10, and while a fight is on, the life left in it.
 let barCanvas: ReturnType<typeof ui.createCanvas> | null = null, barShown = "";
@@ -183,8 +184,9 @@ const spawnAll = async (pos: { x: number; y: number; z: number }, w: { meeting: 
   const ids = actorsFor(w.kinds);
   for (const k of w.kinds) {
     const t = toughness(pack[k.id].level);
-    live.push(rules.damageDealt.add({ scale: t.taken * k.taken, ...(capFor(k.base, mapThieves) !== undefined ? { max: capFor(k.base, mapThieves) } : {}), where: { target: k.base, sourceKind: "player" } }),
-      rules.damageTaken.add({ scale: t.dealt * k.dealt, where: { source: { owner: k.base } } }));
+    const kid = w.meeting?.id === "rebel" ? REBEL_EASE : { taken: 1, dealt: 1 };   // 0.11.7: the child meets Varek: child-sized
+    live.push(rules.damageDealt.add({ scale: t.taken * k.taken * kid.taken, ...(capFor(k.base, mapThieves) !== undefined ? { max: capFor(k.base, mapThieves) } : {}), where: { target: k.base, sourceKind: "player" } }),
+      rules.damageTaken.add({ scale: t.dealt * k.dealt * kid.dealt, where: { source: { owner: k.base } } }));
   }
   const members: Member[] = [];
   for (let i = 0; i < ids.length; i++) {   // round the place, 1.6 m apart
@@ -215,6 +217,7 @@ const spawnAll = async (pos: { x: number; y: number; z: number }, w: { meeting: 
     say = `${first ? LINES[shown.id].first : LINES[shown.id].again} (level ${pack[shown.id].level + 1})`;
     if (first) { story = { ...story, met: [...story.met, shown.id] }; save(); }   // met alone: it can join a team now
   }
+  if (w.meeting?.id === "rebel") { say = REBEL_LINE; talk(REBEL_TALK); }
   if (w.meeting?.id === "ambush") { say = AMBUSH_LINE; minions = { keys: [], wave: 0, at: frame + 120, waves: MINION_WAVES }; }   // the first wave 2 s in
   const reg = w.meeting?.id === "terror" ? regionHere() : undefined;
   if (w.meeting?.id === "shadow") { talk(SCRIPT.shadow); say = SHADOW_LINE; minions = { keys: [], wave: 0, at: frame + 240, waves: PHANTOM_WAVES, phantom: true }; }   // 0.11: his phantoms, 4 s in
@@ -252,7 +255,7 @@ const entered = (next: string): void => {
   const buddy = m0?.id === "terror" ? companion(m0.kinds[0].id, adult, Math.random(), Math.random()) : null;
   const m = m0 && buddy ? { ...m0, kinds: [kind(buddy), ...m0.kinds] } : m0;
   if (m?.id === "shadow" && !SHADOW_SAFE) { /* 0.11: off, see SHADOW_SAFE */ }
-  else if (m && (m.id === "gang" || m.id === "ambush" || m.id === "terror" || m.id === "shadow" || newPlace)) { story = visit(story, next, adult); save(); want = { meeting: m, kinds: m.kinds }; spawnAt = frame + 600; log.info(`nemesis: ${next}: story meeting ${m.id}`); return; }
+  else if (m && (m.id === "gang" || m.id === "ambush" || m.id === "rebel" || m.id === "terror" || m.id === "shadow" || newPlace)) { story = visit(story, next, adult); save(); want = { meeting: m, kinds: m.kinds }; spawnAt = frame + 600; log.info(`nemesis: ${next}: story meeting ${m.id}`); return; }
   if (false && next === "ZoraRiver_Child" && !story.zora2 && !opt("force")) {   // 0.11.2: off, Rhasgar only by chance now   // asked for: Rhasgar at Zora's River (0.9.1: again, the 0.9.0 one cut short)
     story = { ...story, zora: true, zora2: true, refunded: story.refunded || !story.zora, met: story.met.filter((id) => id !== "Rhasgar") }; save();
     want = { meeting: null, kinds: [kind("Rhasgar")] }; spawnAt = frame + 600; log.info(`nemesis: ${next}: Rhasgar comes (asked for here)`); return;
