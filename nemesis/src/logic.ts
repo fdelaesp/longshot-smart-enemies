@@ -133,6 +133,10 @@ export const MAX_ACTORS = 5;
 /** 0.11.13: the user: "too many enemies fix that": at most 3 on the field at once against the child, 4 against the
  *  adult, every Nemesis and minion counted. */
 export const fieldCap = (adult: boolean): number => (adult ? 4 : 3);
+/** 0.11.16: room left for minions: the cap, less the members up, the minions up and any Shadow Link not of this fight. */
+export const roomLeft = (adult: boolean, members: number, minions: number, shadows: number): number => Math.max(0, fieldCap(adult) - members - minions - shadows);
+/** 0.11.16: a roaming nemesis (no story meeting) waits out a Shadow Link already on the map: one boss at a time. */
+export const roamBlocked = (meeting: string | null | undefined, shadows: number): boolean => !meeting && shadows > 0;
 /** 0.11.14: Link's life at a fight's start: his max (null: already full, or not read). */
 export const fullHearts = (life: number | null | undefined, max: number | null | undefined): number | null =>
   life != null && max != null && max > 0 && life < max ? max : null;

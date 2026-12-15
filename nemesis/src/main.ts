@@ -24,7 +24,7 @@ import type { Rule } from "longshot";
 import { checkPlaced, placeNear } from "./place.ts";
 import {
   COOLDOWN_S, type Kind, KINDS, LINES, type Meeting, type Pack, type Progress, type Story, TEAM_LINE, TEMPLE_MEDALS, actorsFor,
-  CHANCE, AMBUSH_LINE, REBEL_LINE, REBEL_TALK, TEMPLE_GANG, fieldCap, fullHearts, TEMPLE_TOUGH, MINION_HIT, RESTORE_KEY, restored, rebelDue, atTemple, rebelHitCap, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
+  CHANCE, AMBUSH_LINE, REBEL_LINE, REBEL_TALK, TEMPLE_GANG, fieldCap, roomLeft, roamBlocked, fullHearts, TEMPLE_TOUGH, MINION_HIT, RESTORE_KEY, restored, rebelDue, atTemple, rebelHitCap, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
   storyMeeting, storyWon, visit, respawnIn, dueStake, type Stake, minionCap, underground, attackers, engaged, holdTurn, stepToward, TURN_REACH, FAR, FAR_F, ringPush, closeIn, yawTo, GERUDO, capFor, gerudoOut, take, toughness, unlocked, win,
 } from "./logic.ts";
 
@@ -51,6 +51,8 @@ let corpses: { key: string; at: number }[] = [];
 let want: { meeting: Meeting | null; kinds: Kind[]; allow?: string[] } | null = null;   // what to spawn once a place is found
 let place: { x: number; y: number; z: number } | null = null;
 let spawnAt = -1;
+/** 0.11.16: Shadow Links up on this map (SE's meeting or the game's); 0 if the list fails (fail open). */
+const shadowsUp = (): number => { try { return actors.list({ type: "Enemy_MiddleBoss_DarkLink", limit: 4 }).length; } catch { return 0; } };
 let spawnTries = 0;
 let live: Rule[] = [];
 let buff: Rule | null = null;
@@ -288,7 +290,7 @@ const entered = (next: string): void => {
   }
   const hunters = opt("force") ? [] : pursuers(story, p, next);
   if (hunters.length) {   // 0.9.2: every entry, no roll, no cooldown (the 10 s delay stays)
-    want = { meeting: null, kinds: hunters }; spawnAt = frame + 600;
+    want = { meeting: null, kinds: hunters }; spawnAt = frame + 720;
     story = onEnter(story, next, adult, p, {}, {}, false).story; save();   // the visit still counts as seen
     log.info(`nemesis: ${next}: ${hunters.map((k) => k.id).join("+")} pursues Link`); return;
   }
@@ -308,7 +310,7 @@ const entered = (next: string): void => {
     go = shouldAppear(pack.Rhasgar, next, Math.random(), opt("force"));
   }
   log.info(`nemesis: ${next}: ${go ? "one may come" : "not now"} (temple medallions ${p.temples.length}, ${lastAt < 0 ? "none yet this session" : `${Math.round((frame - lastAt) / 60)} s since the last`}${why}${allow ? `, rolled ${allow.join("/") || "none"}` : ""})`);
-  if (go) { want = { meeting: null, kinds: opt("force") ? KINDS : [], allow }; spawnAt = frame + 600; }   // the test toggle: the whole gang   // 10 s in: an arrival event can hold play
+  if (go) { want = { meeting: null, kinds: opt("force") ? KINDS : [], allow }; spawnAt = frame + 720; }   // 0.11.16: 12 s (was 10): SE's Shadow Link, if due here, is up by then   // the test toggle: the whole gang   // 10 s in: an arrival event can hold play
 };
 
 const won = (): void => {   // every member down
@@ -419,7 +421,7 @@ const callWave = async (): Promise<void> => {
   const c = player.state()?.position;
   if (!c) { mw.at = frame + 60; return; }   // 0.11.13: Link's place not read: the wave waits a second (it was skipped)
   const wave = mw.waves[mw.wave++];
-  const room = fieldCap(game.state().age === "adult") - f.members.filter((m) => !m.down).length - mw.keys.length;   // 0.11.13: 3 / 4 on the field, all counted
+  const room = roomLeft(game.state().age === "adult", f.members.filter((m) => !m.down).length, mw.keys.length, f.meeting === "shadow" ? 0 : shadowsUp());   // 0.11.16: SE's Shadow Link counts too   // 0.11.13: 3 / 4 on the field, all counted
   log.info(`nemesis: wave ${mw.wave} of ${mw.waves.length}: ${wave.join(", ")} (room ${room}, Link ${c ? "here" : "unknown"})`);
   if (!c) return;
   const already = new Set(wave.filter((t) => has(t)));   // the map's own: no cap on them (the rule is by type)
@@ -536,6 +538,7 @@ update.on((f) => {
   if (spawnAt >= 0 && frame >= spawnAt) {
     if (game.state().mode !== "play") { spawnAt = frame + 60; return; }   // a menu or an event: try again in 1 s
     spawnAt = -1;
+    if (!fight && want && roamBlocked(want.meeting?.id, shadowsUp())) { log.info("nemesis: Shadow Link is here (Smart Enemies): no roaming nemesis on this map"); want = null; return; }   // 0.11.16: one boss at a time
     if (!fight && want) findPlace().catch((e) => { want = null; log.warn(`nemesis: no place: ${e instanceof Error ? e.message : String(e)}`); });
   }
   if (frame % 60 === 0 && story.debt > 0 && game.state().mode === "play") {   // the debt: taken from rupees as they come in
