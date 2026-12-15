@@ -34,7 +34,10 @@ export const cooldown = (tier: number, r: number): number => Math.round((6 + (4 
 export const levelScale = (level: number): number => 1 + 0.15 * Math.max(0, Math.min(10, level));
 let rhasgarLevel = 0;   // fail open: no Nemesis, or no word from it yet, is level 0 (Lv 1)
 try { mods.event<number>("fdelaesp/nemesis:level").on((v) => { if (typeof v === "number") rhasgarLevel = v; }); } catch { /* no events: level 0 */ }
-export const burstLife = (life: number, hurt: number): number => life <= 4 ? life : Math.max(4, life - hurt);
+// 0.7.21: one burst takes at most a quarter of Link's max life (it is a life write: no damage rule, Nemesis' cap
+// included, sees it; in game a level-2 Rhasgar's burst took 12 -> 4), and never leaves him under a heart.
+export const burstLife = (life: number, hurt: number, maxLife = 0): number =>
+  life <= 4 ? life : Math.max(4, life - (maxLife > 0 ? Math.min(hurt, Math.max(1, Math.floor(maxLife / 4))) : hurt));
 
 type User = { key: string; name: "shadow" | "rhasgar"; use: Use; next: number; fireAt: number; left: number };
 let user: User | null = null;
@@ -93,7 +96,7 @@ export const itemFrame = (frame: number, tier: number, test = false): void => {
   u.fireAt = -1; u.left--; u.next = frame + cooldown(tier, Math.random());
   try {
     if (u.use === "burst" || coopOn(() => settings.get("coop"))) {   // co-op: a burst, not a bomb (spawns are not shared)
-      if (d <= BURST_RANGE && p.life != null) player.set({ life: burstLife(p.life, Math.min(NORMAL_MAX, Math.round(BURST_HURT * scaleNow() * (u.name === "rhasgar" ? levelScale(rhasgarLevel) : 1)))) });
+      if (d <= BURST_RANGE && p.life != null) player.set({ life: burstLife(p.life, Math.min(NORMAL_MAX, Math.round(BURST_HURT * scaleNow() * (u.name === "rhasgar" ? levelScale(rhasgarLevel) : 1))), p.maxLife ?? 0) });
       input.rumble({ strength: 0.7, seconds: 0.4 });
       log.info(`smartenemies: ${u.name} fire burst (${d <= BURST_RANGE ? "hit" : "missed"}, ${d.toFixed(1)} m${u.name === "rhasgar" ? `, his level ${rhasgarLevel}` : ""})`);
       return;

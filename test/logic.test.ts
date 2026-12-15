@@ -390,6 +390,7 @@ export default {
     assert(pickUse({ item: 0.5, ranged: 0.2 }) === "bomb" && pickUse({ item: 0.1, ranged: 0.4 }) === "bomb" && pickUse({ sword: 1 }) === "burst", "items: an item or ranged player gets bombs back, a swordsman the burst");
     assert(cooldown(0, 0) === 360 && cooldown(0, 1) === 600 && cooldown(2, 1) === 480, "items: every 6..10 s, 6..8 at tier 2");
     assert(burstLife(32, 4) === 28 && burstLife(6, 4) === 4 && burstLife(4, 4) === 4 && burstLife(3, 4) === 3, "a burst never takes the last heart, never heals");
+  assert(burstLife(12, 8, 12) === 9 && burstLife(40, 24, 40) === 30 && burstLife(12, 2, 12) === 10, "0.7.21: a burst takes at most a quarter of max life (in game: 12 -> 4 from one burst)");
     assert(fieldDue(true, [true, true, true, false, true]) && !fieldDue(false, [true, true, true, false, true]), "field: Epona and one sage left");
     assert(rhasgarLine(0) === "rhasgar.meet_1" && rhasgarLine(1) === "rhasgar.meet_2" && rhasgarLine(2) === "rhasgar.meet_3" && rhasgarLine(3) === "rhasgar.meet_2", "Rhasgar: first line once, then the other two in turn");
     assert(JSON.stringify(flowWords("I am [r]Rhasgar[/r]. Remember")) === JSON.stringify([["I", false, true], ["am", false, true], ["Rhasgar", true, false], [".", false, true], ["Remember", false, false]]), "words flow across red runs; punctuation stays glued");

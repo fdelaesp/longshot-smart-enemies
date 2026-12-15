@@ -236,6 +236,11 @@ export const attackers = (fs: readonly { key: string; dist: number }[], held: Re
 /** 0.11.9: a member swings now (its turn began under TURN_F frames ago). */
 export const engaged = (turns: Readonly<Record<string, number>>, key: string, frame: number): boolean => key in turns && frame - turns[key] < TURN_F;
 /** A velocity for one without a turn: out of the ring when too close, after Link when too far; null: its own. */
+/** 0.11.9 (in game: members marked swinging sat 13..20 m off, their AI beating the velocity): the position step
+ *  toward Link each 2 frames: 0.4 m beyond 6 m (any member), 0.12 m on a turn beyond NEAR, else none. A turn's
+ *  clock waits until its member is within TURN_REACH; one beyond FAR for FAR_F frames is put by Link (place.ts). */
+export const TURN_REACH = 4, FAR = 12, FAR_F = 180;
+export const stepToward = (dist: number, turn: boolean): number => (dist > 6 ? 0.4 : turn && dist > NEAR ? 0.12 : 0);
 /** 0.11.9: the yaw (degrees, 0 = +z, 90 = +x) from m that faces l. */
 export const yawTo = (m: { x: number; z: number }, l: { x: number; z: number }): number => (Math.atan2(l.x - m.x, l.z - m.z) * 180) / Math.PI;
 /** 0.11.9: one with a turn: pulled in until CLOSE (his own swing does the rest), never held off. */

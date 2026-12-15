@@ -1,6 +1,6 @@
 // Nemesis 0.11.3 review checks over the fake game: the one-fight test pick, Vessa's cap and her early exit.
 import type { Tests } from "longshot/testing";
-import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, TEMPLE_GANG, rebelDue, atTemple, rebelHitCap, visit, respawnIn, dueStake, minionCap, underground, attackers, engaged, ringPush, closeIn, yawTo, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
+import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, TEMPLE_GANG, rebelDue, atTemple, rebelHitCap, visit, respawnIn, dueStake, minionCap, underground, attackers, engaged, stepToward, ringPush, closeIn, yawTo, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
 
 const nem = (game: { logs: { text: string }[] }) => game.logs.map((l) => l.text).filter((t) => t.startsWith("nemesis:"));
 
@@ -78,6 +78,7 @@ export default {
     assert.equal(ringPush({ x: 6, z: 0 }, L), null, "on the ring: its own");
     assert.ok((ringPush({ x: 10, z: 0 }, L)?.x ?? 0) < 0, "0.11.9: 10 m off is pulled in too (waiting ones held 3.5..8 m)");
     assert.ok((closeIn({ x: 6, z: 0 }, L)?.x ?? 0) < 0 && closeIn({ x: 2, z: 0 }, L) === null, "0.11.9: one with a turn closes to 2.5 m");
+    assert.ok(stepToward(20, false) > stepToward(5, true) && stepToward(5, true) > 0 && stepToward(5, false) === 0 && stepToward(3, true) === 0, "0.11.9: far ones stepped in hard, one on a turn gently, the rest left to their AI");
     assert.ok(Math.abs(yawTo({ x: 0, z: 0 }, { x: 0, z: 5 })) < 1e-9 && Math.abs(yawTo({ x: 0, z: 0 }, { x: 5, z: 0 }) - 90) < 1e-9, "0.11.9: faces Link (0 = +z, 90 = +x)");
   },
 

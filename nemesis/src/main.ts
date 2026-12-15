@@ -25,7 +25,7 @@ import { checkPlaced, placeNear } from "./place.ts";
 import {
   COOLDOWN_S, type Kind, KINDS, LINES, type Meeting, type Pack, type Progress, type Story, TEAM_LINE, TEMPLE_MEDALS, actorsFor,
   CHANCE, AMBUSH_LINE, REBEL_LINE, REBEL_TALK, TEMPLE_GANG, rebelDue, atTemple, rebelHitCap, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
-  storyMeeting, storyWon, visit, respawnIn, dueStake, type Stake, minionCap, underground, attackers, engaged, NEAR, ringPush, closeIn, yawTo, GERUDO, capFor, gerudoOut, take, toughness, unlocked, win,
+  storyMeeting, storyWon, visit, respawnIn, dueStake, type Stake, minionCap, underground, attackers, engaged, stepToward, TURN_REACH, FAR, FAR_F, ringPush, closeIn, yawTo, GERUDO, capFor, gerudoOut, take, toughness, unlocked, win,
 } from "./logic.ts";
 
 const KEY = "nemesis.v1";          // 0.5: Rhasgar's record alone (read once, to carry his level over)
@@ -126,8 +126,9 @@ const load = (): void => { pack = fromStoredPack(storage.save.get(KEY2), storage
 /** The size a fight counts as, for its reward, its ammo and its stake alike: the ambush and Shadow Link (with his phantoms) as a team. */
 const sizeOf = (meeting: string | null, members: number): number => (meeting === "ambush" || meeting === "shadow" ? AMBUSH_TEAM : members);
 const save = (): void => { if (storage.save.slot() !== null && !opt("testFights") && !opt("force") && !opt("testAmbush") && !testPick()) { storage.save.set(KEY2, pack); storage.save.set(KEY3, story); } };   // a test toggle never writes the save
-const clearRules = (): void => { for (const r of live) r.remove(); live = []; capped.clear(); turns = {}; };
+const clearRules = (): void => { for (const r of live) r.remove(); live = []; capped.clear(); turns = {}; farSince = {}; };
 const capped = new Set<string>();   // 0.11.6: minion types whose hits from Link are held this fight
+let farSince: Record<string, number> = {};   // 0.11.9: key -> frame it went beyond FAR
 let turns: Record<string, number> = {};   // 0.11.6: attack turns, key -> frame it began
 
 const dropMinions = (): void => { for (const k of minions?.keys ?? []) try { actors.remove(k); } catch { /* gone */ } minions = null; };
@@ -563,8 +564,17 @@ update.on((f) => {
       for (const g of gang) {
         const turn = engaged(turns, g.key, frame), v = turn ? closeIn(g.p, c) : ringPush(g.p, c);
         if (v) actors.setVelocity(g.a.actor, v);
-        // its own AI overrides the velocity (the Bone Brothers held 8 m on their turn): a small step by position too
-        if (turn && g.dist > NEAR) actors.setPosition(g.a.actor, { x: g.p.x + ((c.x - g.p.x) / g.dist) * 0.12, y: g.p.y, z: g.p.z + ((c.z - g.p.z) / g.dist) * 0.12 });
+        // its own AI overrides the velocity (the Bone Brothers held 8..20 m on their turn): a step by position too
+        const step = stepToward(g.dist, turn);
+        if (step > 0) actors.setPosition(g.a.actor, { x: g.p.x + ((c.x - g.p.x) / g.dist) * step, y: g.p.y, z: g.p.z + ((c.z - g.p.z) / g.dist) * step });
+        if (turn && g.dist > TURN_REACH) turns[g.key] = frame;   // the turn's clock waits until he is there
+        if (g.dist <= FAR) delete farSince[g.key];
+        else if (!(g.key in farSince)) farSince[g.key] = frame;
+        else if (frame - farSince[g.key] >= FAR_F) {   // 3 s beyond 12 m: put by Link through the safe placement
+          delete farSince[g.key];
+          const key = g.key, actor = g.a.actor, d = g.dist;
+          placeNear(c, 3, Math.random() * 6.28, false).then((pl) => { if (actors.setPosition(actor, pl.at)) log.info(`nemesis: ${key} ${d.toFixed(1)} m off for 3 s: put by Link (${pl.how})`); }).catch(() => { /* fail open */ });
+        }
         if (!turn) actors.setRotation(g.a.actor, { yaw: yawTo(g.p, c), pitch: 0, roll: 0 });
       }
       if (frame % 300 === 0) log.info(`nemesis: turns: ${gang.filter((g) => engaged(turns, g.key, frame)).length} engaged of ${gang.length} (${gang.map((g) => `${g.key} ${g.dist.toFixed(1)} m${engaged(turns, g.key, frame) ? " swinging" : ""}`).join(", ")})`);
