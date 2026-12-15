@@ -24,7 +24,7 @@ import type { Rule } from "longshot";
 import { checkPlaced, placeNear } from "./place.ts";
 import {
   COOLDOWN_S, type Kind, KINDS, LINES, type Meeting, type Pack, type Progress, type Story, TEAM_LINE, TEMPLE_MEDALS, actorsFor,
-  CHANCE, AMBUSH_LINE, REBEL_LINE, REBEL_TALK, REBEL_EASE, rebelDue, atTemple, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
+  CHANCE, AMBUSH_LINE, REBEL_LINE, REBEL_TALK, REBEL_EASE, rebelDue, atTemple, rebelHitCap, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
   storyMeeting, storyWon, visit, respawnIn, dueStake, type Stake, minionCap, underground, attackers, ringPush, FOLLOW, GERUDO, capFor, gerudoOut, take, toughness, unlocked, win,
 } from "./logic.ts";
 
@@ -185,19 +185,34 @@ const has = (base: string): boolean => { try { return actors.list({ type: base, 
 const spawnAll = async (pos: { x: number; y: number; z: number }, w: { meeting: Meeting | null; kinds: Kind[] }): Promise<void> => {
   const mapThieves = has(GERUDO);   // read before our own spawn: the cap must not reach the map's own thieves
   const ids = actorsFor(w.kinds);
-  for (const k of w.kinds) {
+  const rebel = w.meeting?.id === "rebel";
+  const ruled = new Set<string>();
+  // 0.11.9: a kind's rules, keyed on a type: its base first, then the type the game reports for the spawned copy (the
+  // Captain's base Enemy_IronKnuckle_Silver is reported as Enemy_IronKnuckle: his rules never matched, so the child
+  // took his full hits, one-shot every time). Child Varek's hits are also held to a quarter of Link's life, as a last
+  // rule (after every mod's scale, Smart Enemies' x2.17 too): 4 hits at least.
+  const addRules = (k: Kind, type: string): void => {
+    if (ruled.has(type)) return;
+    ruled.add(type);
     const t = toughness(pack[k.id].level);
-    const kid = w.meeting?.id === "rebel" ? REBEL_EASE : { taken: 1, dealt: 1 };   // 0.11.7: the child meets Varek: child-sized
-    live.push(rules.damageDealt.add({ scale: t.taken * k.taken * kid.taken, ...(capFor(k.base, mapThieves) !== undefined ? { max: capFor(k.base, mapThieves) } : {}), where: { target: k.base, sourceKind: "player" } }),
-      rules.damageTaken.add({ scale: t.dealt * k.dealt * kid.dealt, where: { source: { owner: k.base } } }));
-  }
+    const kid = rebel ? REBEL_EASE : { taken: 1, dealt: 1 };   // 0.11.7: the child meets Varek: child-sized
+    live.push(rules.damageDealt.add({ scale: t.taken * k.taken * kid.taken, ...(capFor(k.base, mapThieves) !== undefined ? { max: capFor(k.base, mapThieves) } : {}), where: { target: type, sourceKind: "player" } }),
+      rules.damageTaken.add({ scale: t.dealt * k.dealt * kid.dealt, where: { source: { owner: type } } }));
+    const most = rebel ? rebelHitCap(player.state()?.maxLife ?? 0) : null;
+    if (most !== null) live.push(rules.damageTaken.add({ max: most, last: true, where: { source: { owner: type } } }));
+  };
+  for (const k of w.kinds) addRules(k, k.base);
   const members: Member[] = [];
   for (let i = 0; i < ids.length; i++) {   // round the place, 1.6 m apart
     const a = (i * 2 * Math.PI) / ids.length;
     try {
       const at = i === 0 ? pos : (await placeNear(pos, 1.6, a, false)).at;   // 0.11.7: the team's others through place.ts too
       const key = await actors.spawn({ type: `fdelaesp/nemesis:${ids[i]}`, position: at });
-      if (key) { members.push({ id: ids[i], key, down: false }); watchSpawn(key); }
+      if (key) {
+        members.push({ id: ids[i], key, down: false }); watchSpawn(key);
+        const type = actors.list({ key, limit: 1 })[0]?.type, k = w.kinds.find((x) => x.id === ids[i]);
+        if (type && k && type !== k.base) { addRules(k, type); log.info(`nemesis: ${ids[i]} is a ${type} to the game: its rules on that too`); }
+      }
       else log.info(`nemesis: ${ids[i]} could not be made in ${map}`);
     } catch (e) { log.warn(`nemesis: ${ids[i]} spawn refused: ${e instanceof Error ? e.message : String(e)}`); }   // fail open
   }

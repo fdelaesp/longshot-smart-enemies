@@ -1,6 +1,6 @@
 // Nemesis 0.11.3 review checks over the fake game: the one-fight test pick, Vessa's cap and her early exit.
 import type { Tests } from "longshot/testing";
-import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, REBEL_EASE, rebelDue, atTemple, visit, respawnIn, dueStake, minionCap, underground, attackers, ringPush, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
+import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, REBEL_EASE, rebelDue, atTemple, rebelHitCap, visit, respawnIn, dueStake, minionCap, underground, attackers, ringPush, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
 
 const nem = (game: { logs: { text: string }[] }) => game.logs.map((l) => l.text).filter((t) => t.startsWith("nemesis:"));
 
@@ -97,6 +97,10 @@ export default {
     assert.ok(!rebelDue("Market_Child", false, kid, storyWon(s, "rebel"), 118, -34), "beaten: once a save");
     assert.ok(storyWon(s, "rebel").rebel && fromStoredStory({ rebel: true }).rebel && !s.rebel, "kept in the save");
     assert.ok(REBEL_EASE.taken > 1 && REBEL_EASE.dealt < 1, "child-sized");
+    // 0.11.9: the live bug: Link at 24 life (6 hearts) fell to one 24 swing; held to a quarter, he takes 4 at least
+    assert.equal(rebelHitCap(24), 6);
+    for (const life of [12, 24, 40, 80]) assert.ok(rebelHitCap(life) * 3 < life, `${life}: 3 hits never kill`);
+    assert.equal(rebelHitCap(0), 4, "no life read: one heart");
   },
 
   "0.11.7: no Nemesis Shadow Link while Link is a child, on any map, at any progress": (_g, assert) => {

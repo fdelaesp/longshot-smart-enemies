@@ -103,6 +103,8 @@ export const REGIONS: { id: string; maps: RegExp; lt: string; waves: readonly (r
 /** 0.11.7: the rebel captain meets the child (an Iron Knuckle against a Kokiri sword: Link's hits on him x2.5, his on
  *  Link x0.5). */
 export const REBEL_EASE = { taken: 2.5, dealt: 0.5 };
+/** 0.11.9: one hit of child Varek takes at most a quarter of Link's life (at least 4 to fall); no life read: 1 heart. */
+export const rebelHitCap = (maxLife: number): number => (maxLife > 0 ? Math.max(1, Math.floor(maxLife / 4)) : 4);
 export const REBEL_LINE = "Captain Varek, the rebel captain of the Hylian Guard, bars the road to the Temple of Time!";
 export const REBEL_TALK = ["Varek: \"The Temple of Time? Ganondorf wants what lies past its door, boy.\"", "Varek: \"Hand over those stones, or the Guard takes them from you.\""];
 /** 0.11: Shadow Link only after Link has fought him in the Water Temple (its medallion held). */
