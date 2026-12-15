@@ -11,6 +11,7 @@ import actors from "longshot/actors";
 import settings from "longshot/settings";
 import player from "longshot/player";
 import input from "longshot/input";
+import { placeNear } from "./place.ts";
 import log from "longshot/log";
 import { say } from "./say.ts";
 import mods from "longshot/mods";
@@ -98,9 +99,10 @@ export const itemFrame = (frame: number, tier: number, test = false): void => {
       return;
     }
     const k = d > 0 ? 0.7 / d : 0;   // just behind Link, away from him (his own blast took him: run-220714)
-    const at = { x: p.position.x + dx * k, y: p.position.y + 0.3, z: p.position.z + dz * k };
+    const behind = { x: p.position.x + dx * k, y: p.position.y, z: p.position.z + dz * k };
     const type = BOMBS[bombAt];
-    actors.spawn({ type, position: at }).then((key) => {
+    // 0.7.20: through place.ts like every spawn: on the ground 0.7 m behind Link (no view asked), else at his feet
+    placeNear(behind, 0.01, 0, false).then((pl) => actors.spawn({ type, position: pl.at })).then((key) => {
       const a = key ? actors.list({ key, limit: 1 })[0] : undefined;
       if (!a) { nextBomb(u, "could not be made"); return; }
       pending = { what: `${u.name} ${type} at Link, ${d.toFixed(1)} m, life ${p.life}`, until: frame + 30, light: () => actors.light(a.actor) };

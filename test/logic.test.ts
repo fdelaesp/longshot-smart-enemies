@@ -16,7 +16,8 @@ import { burstLife, cooldown, levelScale, pickUse } from "../src/items.ts";
 import { FROZEN_MS, type Seen, STUCK_MS, hitch, limiter, mayPrint, stuck } from "../src/journal.ts";
 import { stopSay } from "../src/say.ts";
 import { stopShadow } from "../src/shadow.ts";
-import { fieldDue, misplaced, rhasgarLine, spots } from "../src/shadow.ts";
+import { fieldDue, rhasgarLine } from "../src/shadow.ts";
+import { fits, misplaced, ring } from "../src/place.ts";
 import { ARMS, type Chain, type Move, choose, contextOf, newBandit, observe, predict, reward, vectors } from "../src/live.ts";
 
 // Seeded random numbers (mulberry32), so a failing tournament seed can be replayed.
@@ -403,13 +404,22 @@ export default {
     assert.ok(!game.logs.some((l) => l.text.includes("failed")), "no guarded failure");
   },
 
-  "0.7.20: Shadow Link comes in on spots round Link, ahead first (degrees), and is put back from the ground or far off": (_g, assert) => {
-    const s = spots(0, 0, 90);
+  "0.7.20 place.ts: six spots round Link, ahead first; a spot needs ground, room over it and Link's view": (_g, assert) => {
+    const s = ring({ x: 0, z: 0 }, 5, Math.PI / 2);
     assert.equal(s.length, 6);
-    assert.ok(Math.abs(s[0].x - 5) < 1e-9 && Math.abs(s[0].z) < 1e-9, "yaw 90 degrees: 5 m along +x");
+    assert.ok(Math.abs(s[0].x - 5) < 1e-9 && Math.abs(s[0].z) < 1e-9, "a0 90 degrees: 5 m along +x first");
     assert.ok(s.every((p) => Math.abs(Math.hypot(p.x, p.z) - 5) < 1e-9), "all 5 m off");
-    assert.ok(Math.abs(s[5].x + 5) < 1e-9, "behind him last");
-    assert.ok(misplaced(10, 11.5, 3) && misplaced(10, null, 30), "inside the ground; far off");
-    assert.ok(!misplaced(10, 10.4, 3) && !misplaced(10, null, 6), "on the ground, near: left alone");
+    const G = { hit: true, kind: "ground" };
+    assert.ok(fits(G, { hit: false }, { hit: false, distance: 0 }, 5), "ground, room, seen");
+    assert.ok(fits(G, null, null, 5), "no room or view ray: taken");
+    assert.ok(!fits({ hit: true, kind: "water" }, null, null, 5) && !fits({ hit: false }, null, null, 5), "water or nothing under it");
+    assert.ok(!fits(G, { hit: true }, null, 5), "inside a wall or under a roof: no room");
+    assert.ok(!fits(G, null, { hit: true, distance: 2 }, 5) && fits(G, null, { hit: true, distance: 4.8 }, 5), "a wall between; the spot's own ground at the end is fine");
+  },
+  "0.7.20 place.ts: put back when in the ground, out of the world, 25 m off or not seen": (_g, assert) => {
+    assert.ok(misplaced(10, 11.5, 10, 3, true), "in the ground");
+    assert.ok(misplaced(-15, null, 10, 3, true), "fallen out of the world");
+    assert.ok(misplaced(10, null, 10, 30, true) && misplaced(10, null, 10, 5, false), "far off; not seen");
+    assert.ok(!misplaced(10, 10.4, 10, 5, true), "on the ground, near, seen: left alone");
   },
 } satisfies Tests;

@@ -9,7 +9,7 @@ import rules from "longshot/rules";
 import settings from "longshot/settings";
 import { navi, say } from "./say.ts";
 import log from "longshot/log";
-import world from "longshot/world";
+import { checkPlaced, placeNear, type V3 } from "./place.ts";
 import type { Rule } from "longshot";
 import { NORMAL_MAX, coopOn } from "./caps.ts";
 import { jGlitch } from "./journal.ts";
@@ -56,55 +56,47 @@ const clear = (): void => {
   key = null; meeting = null;
 };
 
-type V3 = { x: number; y: number; z: number };
-/** 0.7.20: six spots r m round Link, ahead of him first (yaw in degrees). Pure: tested. */
-export const spots = (x: number, z: number, yawDeg: number, r = 5): { x: number; z: number }[] =>
-  [0, 60, -60, 120, -120, 180].map((t) => { const a = ((yawDeg + t) * Math.PI) / 180; return { x: x + Math.sin(a) * r, z: z + Math.cos(a) * r }; });
-/** 0.7.20: he needs putting back: ground over 1 m above his feet (inside it), or over 25 m from Link (out of the
- *  fight: in a wall's far side, fallen off). Pure: tested. */
-export const misplaced = (y: number, groundAbove: number | null, dist: number): boolean =>
-  (groundAbove !== null && groundAbove - y > 1) || dist > 25;
+let checks = 0, tries = 0, again = false, firstCheck = false;
+const TRIES = 3;   // 0.7.20: spawns a visit (one the game took right away is made again, up to this)
 
-/** The first spot with ground under it and nothing between it and Link's eyes; none: 1.5 m beside Link. */
-const place = async (p: V3, yaw: number): Promise<V3> => {
-  for (const s of spots(p.x, p.z, yaw)) {
-    try {
-      const g = await world.ray({ x: s.x, y: p.y + 4, z: s.z }, { x: s.x, y: p.y - 8, z: s.z });
-      if (!g?.hit || g.kind !== "ground") continue;   // not water, not a rock or a stall
-      const seen = await world.ray({ x: p.x, y: p.y + 1.2, z: p.z }, { x: s.x, y: g.position.y + 1, z: s.z });
-      if (seen?.hit && seen.distance < 4.5) continue;   // a wall between them
-      return { x: s.x, y: g.position.y + 0.3, z: s.z };
-    } catch { /* next */ }
-  }
-  for (const s of spots(p.x, p.z, yaw, 2)) {   // none in view: 2 m off, ground under it, not looked through
-    try {
-      const g = await world.ray({ x: s.x, y: p.y + 3, z: s.z }, { x: s.x, y: p.y - 4, z: s.z });
-      if (g?.hit && g.kind === "ground") return { x: s.x, y: g.position.y + 0.3, z: s.z };
-    } catch { /* next */ }
-  }
-  return { x: p.x, y: p.y + 0.3, z: p.z };   // last: where Link stands (ground for sure); the game pushes them apart
+/** 0.7.20: every spawn goes through place.ts (on the ground, room over it, in Link's view, else beside him); the
+ *  first check (1 s on) also moves one Link cannot see, the later ones (every 2 s) only one in the ground or lost. */
+const recheck = async (look: boolean): Promise<void> => {
+  if (!key) return;
+  const r = await checkPlaced(key, look);
+  if (r === "moved") log.info(`smartenemies: shadow link put back by Link (${look ? "not seen 1 s after coming" : "in the ground or lost"})`);
 };
 
-let checks = 0;
-/** 0.7.20: in the ground or lost far off: back near Link. The ray from 4 m over him (not higher: a stall's roof
- *  would read as ground over him). */
-const recheck = async (): Promise<void> => {
-  const a = key ? actors.list({ key, limit: 1 })[0] : undefined, p = player.state()?.position;
-  if (!a?.position || !p) return;
-  const g = await world.ray({ x: a.position.x, y: a.position.y + 4, z: a.position.z }, { x: a.position.x, y: a.position.y - 1, z: a.position.z });
-  const above = g?.hit && g.kind === "ground" ? g.position.y : null;
-  if (!misplaced(a.position.y, above, Math.hypot(a.position.x - p.x, a.position.z - p.z))) return;
+const spawnHim = (m: (typeof MEETINGS)[number], map: string, p: V3): void => {
   const me = actors.list({ type: "Player", limit: 1 })[0];
-  const to = await place(p, me?.rotation?.yaw ?? 0);
-  if (actors.setPosition(a.actor, to)) log.info(`smartenemies: shadow link put back by Link (was at y ${a.position.y.toFixed(1)}, ground ${above?.toFixed(1) ?? "-"})`);
+  const yaw = ((me?.rotation?.yaw ?? 0) * Math.PI) / 180;   // degrees (0.7.19 took it as radians)
+  // ponytail: off by default (run-030842 had him stuck still in InterruptDrown for 2/3 of the samples)
+  const smart = settings.get("smart") !== false && settings.get("smart_shadow") === true;
+  tries++;
+  placeNear(p, 5, yaw).then((pl) => {
+    log.info(`smartenemies: shadow link spot (${pl.how}): ${pl.at.x.toFixed(1)}, ${pl.at.y.toFixed(1)}, ${pl.at.z.toFixed(1)}; ground ${pl.ground?.toFixed(1) ?? "-"}; Link at ${p.y.toFixed(1)}`);
+    const make = (type: string) => actors.spawn({ type, position: pl.at });
+    // the smart copy (content.ts) first; the game's own if the copy is missing (fail open)
+    return smart ? make(SMART).then((k) => k ?? make(TYPE), () => make(TYPE)) : make(TYPE);
+  }).then((k) => {
+    if (!k) { log.warn(`smartenemies: shadow link (${m.id}) could not be made (try ${tries} of ${TRIES})`); jGlitch("spawn-failed", { who: "shadow", meeting: m.id }); again = tries < TRIES; if (!again) clear(); return; }
+    key = k; firstCheck = true;
+    if (tries === 1) say(m.say, { speaker: "speaker.shadow", seconds: 8 });
+    log.info(`smartenemies: shadow link appears (${m.id}) in ${map}, his hits x${m.hits}`);
+  }, (e) => { log.warn(`smartenemies: shadow link spawn: ${e instanceof Error ? e.message : String(e)}`); again = tries < TRIES; if (!again) clear(); });
 };
 
 /** Called once a second from main's update with the current map; spawns him when a meeting is due. */
 export const shadowTick = (frame: number, test = false): void => {   // test (debug): story checks skipped
   const st = game.state();
   if (st.mode !== "play" || !st.map) return;
-  if (st.map !== mapNow) { mapNow = st.map; readyAt = frame + 300; if (key) clear(); return; }   // 5 s after arriving
-  if (key) { if (++checks % 2 === 0) recheck().catch(() => { /* fail open */ }); return; }   // 0.7.20: every 2 s
+  if (st.map !== mapNow) { mapNow = st.map; readyAt = frame + 300; again = false; tries = 0; if (key || meeting) clear(); return; }   // 5 s after arriving
+  if (key) {
+    if (firstCheck) { firstCheck = false; recheck(true).catch(() => { /* fail open */ }); }
+    else if (++checks % 2 === 0) recheck(false).catch(() => { /* fail open */ });
+    return;
+  }
+  if (again && meeting) { again = false; const p = player.state()?.position; if (p) spawnHim(meeting, st.map, p); return; }   // 0.7.20: made again
   if (frame < readyAt) return;
   if (st.map.startsWith("LonLonRanch") && !seen.field && (test || MEETINGS[2].when()))   // Lon Lon: where the field meeting is hinted
     navi("shadow-field", st.map, "navi.shadow_field");
@@ -113,26 +105,12 @@ export const shadowTick = (frame: number, test = false): void => {   // test (de
   if (!m || coopOn(() => settings.get("coop"))) return;   // co-op: no meeting (a spawn the other player would not see)
   const p = player.state();
   if (!p?.position) return;
-  readyAt = frame + 1e9;   // one try a visit
-  const me = actors.list({ type: "Player", limit: 1 })[0];
-  const yaw = me?.rotation?.yaw ?? 0;   // degrees (0.7.19 took it as radians)
-  const at = p.position;
+  readyAt = frame + 1e9;   // one meeting a visit (its spawn tried up to TRIES times)
   // The smart copy's hits carry the game's type as their owner (runs 025405/030132: "Link hit by
   // Enemy_MiddleBoss_DarkLink", capped at 12), so one rule covers the copy and the game's own.
   rule = rules.damageTaken.add({ scale: m.hits, max: NORMAL_MAX, where: { source: { owner: TYPE } } });
   meeting = m;
-  // ponytail: off by default (run-030842 had him stuck still in InterruptDrown for 2/3 of the samples)
-  const smart = settings.get("smart") !== false && settings.get("smart_shadow") === true;
-  // 0.7.20: on the ground, in Link's view (0.7.19: Link's height + 0.5 m, blind: inside a wall or the ground in Market_Child)
-  place(at, yaw).then((pos) => {
-  const make = (type: string) => actors.spawn({ type, position: pos });
-  // the smart copy (content.ts) first; the game's own if the copy is missing (fail open)
-  return (smart ? make(SMART).then((k) => k ?? make(TYPE), () => make(TYPE)) : make(TYPE)); }).then((k) => {
-    if (!k) { log.warn(`smartenemies: shadow link (${m.id}) could not be made`); jGlitch("spawn-failed", { who: "shadow", meeting: m.id }); clear(); return; }
-    key = k;
-    say(m.say, { speaker: "speaker.shadow", seconds: 8 });
-    log.info(`smartenemies: shadow link appears (${m.id}) in ${st.map}, his hits x${m.hits}`);
-  }, (e) => { log.warn(`smartenemies: shadow link spawn: ${e instanceof Error ? e.message : String(e)}`); clear(); });
+  spawnHim(m, st.map, p.position);
 };
 
 /** Dungeons done, 0..8: the 3 stones and 5 medallions (Light's comes with the Temple of Time), in any order. */
@@ -155,7 +133,11 @@ export const startShadow = (): void => {
     log.info(`smartenemies: shadow link beaten (${meeting.id})`);
     clear();
   });
-  actors.removed.on((e) => { if (key && e.key === key) clear(); });   // a map load takes him: he comes back next visit
+  actors.removed.on((e) => {   // a map load takes him: he comes back next visit; 0.7.20: the game taking him in play: made again (TRIES)
+    if (!key || e.key !== key) return;
+    if (!game.state().loading && tries < TRIES && meeting) { key = null; again = true; log.info(`smartenemies: shadow link removed by the game: made again (try ${tries + 1} of ${TRIES})`); return; }
+    clear();
+  });
 };
 
 // Rhasgar (the separate Nemesis mod's Lizalfos): when he shows up near Link, he speaks in the game's text box, and

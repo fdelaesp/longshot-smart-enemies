@@ -21,6 +21,7 @@ import settings from "longshot/settings";
 import ui from "longshot/ui";
 import log from "longshot/log";
 import type { Rule } from "longshot";
+import { checkPlaced, placeNear } from "./place.ts";
 import {
   COOLDOWN_S, type Kind, KINDS, LINES, type Meeting, type Pack, type Progress, type Story, TEAM_LINE, TEMPLE_MEDALS, actorsFor,
   CHANCE, AMBUSH_LINE, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
@@ -112,8 +113,8 @@ const drawBar = (life: number | null): void => {
     d.rect({ x: 0, y: 14, w: 300, h: 14, radius: 6, fill: "#0a0a14d9" });
     d.rect({ x: 2, y: 16, w: 296 * Math.min(1, n.level / 10), h: 10, radius: 3, fill: "#8040c0" });
     if (life != null) d.rect({ x: 2, y: 24, w: 296 * life, h: 2, fill: "#e03030" });
-    const label = (many ? "The nemeses  ·  together" : `${shown.name} Lv ${n.level + 1}${life != null ? "  ·  hunting you" : ""}`) +
-      (story.debt > 0 ? `  ·  Debt: ${story.debt}` : "");
+    const label = (many ? "The nemeses  Â·  together" : `${shown.name} Lv ${n.level + 1}${life != null ? "  Â·  hunting you" : ""}`) +
+      (story.debt > 0 ? `  Â·  Debt: ${story.debt}` : "");
     d.text(label, { x: 298, y: 0, align: "end", size: 20, font: "game", color: "#ffffff", shadow: "#000000" });
   });
 };
@@ -143,47 +144,34 @@ const findPlace = async (): Promise<void> => {
   const p = player.state();
   const link = actors.list({ type: "Player", limit: 1 })[0];
   if (!p?.position || !link) { want = null; return; }
-  const yaw = ((link.rotation?.yaw ?? 0) * Math.PI) / 180;
-  const seenKinds: string[] = [];
-  for (const turn of [0, 45, -45, 90, -90, 135, -135, 180]) {   // ahead of Link first, then round to behind
-    const a = yaw + (turn * Math.PI) / 180;
-    const x = p.position.x + Math.sin(a) * 7, z = p.position.z + Math.cos(a) * 7;
-    const ground = await world.ray({ x, y: p.position.y + 4, z }, { x, y: p.position.y - 8, z });
-    seenKinds.push(String(ground?.kind ?? "none"));
-    if (!ground?.hit || ground.kind !== "ground") continue;   // not water (they drown), not a rock or a crate
-    const eye = { x: p.position.x, y: p.position.y + 1.2, z: p.position.z };
-    const seen = await world.ray(eye, { x, y: ground.position.y + 1, z });
-    if (seen?.hit && seen.distance < 6.5) continue;   // a wall or a rock between them
-    place = { x, y: ground.position.y + 0.3, z };   // spawned from update, not from this ray's callback
+  const pl = await placeNear(p.position, 7, ((link.rotation?.yaw ?? 0) * Math.PI) / 180);   // 0.11.7: place.ts, ahead of Link first
+  if (pl.how !== "link") {
+    place = pl.at;   // spawned from update, not from this ray's callback
+    log.info(`nemesis: spot (${pl.how}) ${pl.at.x.toFixed(1)}, ${pl.at.y.toFixed(1)}, ${pl.at.z.toFixed(1)}; ground ${pl.ground?.toFixed(1)}; Link at ${p.position.y.toFixed(1)}`);
     return;
   }
   const again = respawnIn(spawnTries++);   // 0.11.5: Link may walk onto open ground: the same 3 tries a map as an empty spawn
   if (again === null) want = null; else spawnAt = frame + again;
-  log.info(`nemesis: no open ground near Link in ${map} (${seenKinds.join(",")}): ${again === null ? "not this time" : `trying again in ${again / 60} s`}`);
+  log.info(`nemesis: no open ground near Link in ${map}: ${again === null ? "not this time" : `trying again in ${again / 60} s`}`);
 };
 
-// 0.11.6: a spot on the ground r m from Link (six tries round him, from angle a0); none: beside him, where he stands.
-// Before, a return and the minions were put at Link's height + 0.5 blind: on a slope that is inside the hill.
-type V3 = { x: number; y: number; z: number };
-const groundNear = async (c: V3, r: number, a0 = 0): Promise<V3> => {
-  for (let i = 0; i < 6; i++) {
-    const a = a0 + (i * Math.PI) / 3, x = c.x + Math.sin(a) * r, z = c.z + Math.cos(a) * r;
-    try {
-      const g = await world.ray({ x, y: c.y + 6, z }, { x, y: c.y - 10, z });
-      if (g?.hit && g.kind === "ground") return { x, y: g.position.y + 0.3, z };
-    } catch { /* next */ }
+// 0.11.7: every spawn is looked at 1 s on (checkPlaced: in the ground, out of the world, 25 m off or not seen: put back
+// by Link); a minion the game took right away is made again (3 tries). `minion`: its type, to make it again.
+const watch: { key: string; at: number; tries: number; minion?: string }[] = [];
+const watchSpawn = (key: string, tries = 0, minion?: string): void => { watch.push({ key, at: frame + 60, tries, minion }); };
+const runWatch = (): void => {
+  for (const w of watch.filter((x) => frame >= x.at)) {
+    watch.splice(watch.indexOf(w), 1);
+    checkPlaced(w.key, true).then(async (r) => {
+      if (r === "moved") log.info(`nemesis: ${w.minion ?? "nemesis"} ${w.key} put back by Link (1 s after coming)`);
+      if (r !== "gone" || !w.minion || w.tries >= 2 || !minions || !fight) return;
+      const c = player.state()?.position;
+      if (!c) return;
+      const mw = minions;
+      const key = await actors.spawn({ type: w.minion, position: (await placeNear(c, 5, Math.random() * 6.28)).at });
+      if (key && minions === mw) { mw.keys.push(key); watchSpawn(key, w.tries + 1, w.minion); log.info(`nemesis: minion ${w.minion} gone at once: made again (${w.tries + 2} of 3)`); }
+    }).catch(() => { /* fail open */ });
   }
-  return { x: c.x + 1.5, y: c.y + 0.3, z: c.z };   // ponytail: beside Link, a wall may be there; the game resolves it
-};
-
-// 0.11.6: one of ours under the ground (a field only: a cave's ceiling would read as ground over it) goes back up by Link.
-const unstick = async (key: string): Promise<void> => {
-  const a = actors.list({ key, limit: 1 })[0], c = player.state()?.position;
-  if (!a?.position || !c || !isField(map)) return;
-  const g = await world.ray({ x: a.position.x, y: a.position.y + 40, z: a.position.z }, { x: a.position.x, y: a.position.y - 1, z: a.position.z });
-  if (!g?.hit || g.kind !== "ground" || !underground(a.position.y, g.position.y)) return;
-  const to = await groundNear(c, 4, Math.random() * 6.28);
-  try { if (actors.setPosition(a.actor, to)) log.info(`nemesis: ${key} was under the ground (${a.position.y.toFixed(1)} under ${g.position.y.toFixed(1)}): put back by Link`); } catch { /* fail open */ }
 };
 
 // ponytail: "does the map have this enemy already" is read from the live actor list, not the map's placements: 10 s
@@ -201,10 +189,10 @@ const spawnAll = async (pos: { x: number; y: number; z: number }, w: { meeting: 
   const members: Member[] = [];
   for (let i = 0; i < ids.length; i++) {   // round the place, 1.6 m apart
     const a = (i * 2 * Math.PI) / ids.length;
-    const at = i === 0 ? pos : { x: pos.x + Math.sin(a) * 1.6, y: pos.y, z: pos.z + Math.cos(a) * 1.6 };
     try {
+      const at = i === 0 ? pos : (await placeNear(pos, 1.6, a, false)).at;   // 0.11.7: the team's others through place.ts too
       const key = await actors.spawn({ type: `fdelaesp/nemesis:${ids[i]}`, position: at });
-      if (key) members.push({ id: ids[i], key, down: false });
+      if (key) { members.push({ id: ids[i], key, down: false }); watchSpawn(key); }
       else log.info(`nemesis: ${ids[i]} could not be made in ${map}`);
     } catch (e) { log.warn(`nemesis: ${ids[i]} spawn refused: ${e instanceof Error ? e.message : String(e)}`); }   // fail open
   }
@@ -405,9 +393,9 @@ const callWave = async (): Promise<void> => {
   for (let i = 0; i < Math.min(room, wave.length); i++) {
     const a = (i * 2 * Math.PI) / wave.length + mw.wave;
     try {
-      const key = await actors.spawn({ type: wave[i], position: await groundNear(c, 5, a) });   // 0.11.6: on the ground, round Link
+      const key = await actors.spawn({ type: wave[i], position: (await placeNear(c, 5, a)).at });   // 0.11.7: place.ts, round Link
       if (key && minions === mw) {
-        mw.keys.push(key);
+        mw.keys.push(key); watchSpawn(key, 0, wave[i]);
         const t = wave[i], me = actors.list({ key, limit: 1 })[0];
         if (!already.has(t) && !capped.has(t) && me?.maxLife) {   // 0.11.6: never a one-shot
           capped.add(t);
@@ -422,6 +410,7 @@ const callWave = async (): Promise<void> => {
 
 update.on((f) => {
   frame = f.frame;
+  if (watch.length && game.state().mode === "play") runWatch();   // 0.11.7: each spawn looked at 1 s on
   if (frame % 60 === 20 && !fight && !want && map.startsWith("InsideGanonCastle") && opt("on") && opt("story") && game.state().mode === "play") {   // 0.11: trial rooms
     const c = player.state()?.position, room = c ? roomAt(c.x, c.y, c.z) : null;
     if (room && !story.trials.includes(room) && !has(kind(TRIAL_BOSS[room]).base)) {
@@ -461,8 +450,8 @@ update.on((f) => {
     const c = player.state()?.position;
     for (const m of f.members.filter((x) => !x.down && !x.key)) {
       if (!c) { m.down = true; continue; }
-      groundNear(c, 4, Math.random() * 6.28).then((at) => actors.spawn({ type: `fdelaesp/nemesis:${m.id}`, position: at }))   // 0.11.6: on the ground, not in the hill
-        .then((key) => { if (key && fight === f) { m.key = key; log.info(`nemesis: ${m.id} back (${key})`); } else m.down = true; })
+      placeNear(c, 4, Math.random() * 6.28).then((pl) => actors.spawn({ type: `fdelaesp/nemesis:${m.id}`, position: pl.at }))   // 0.11.7: place.ts, not in the hill
+        .then((key) => { if (key && fight === f) { m.key = key; watchSpawn(key); log.info(`nemesis: ${m.id} back (${key})`); } else m.down = true; })
         .catch((e) => { m.down = true; log.warn(`nemesis: ${m.id} could not come back: ${e instanceof Error ? e.message : String(e)}`); });
     }
   }
@@ -542,7 +531,7 @@ update.on((f) => {
         const v = ringPush(g.p, c);   // one with a turn is only pulled after Link, never held off
         if (v && (!(g.key in turns) || g.dist > FOLLOW)) actors.setVelocity(g.a.actor, v);
       }
-      if (frame % 120 === 0) for (const g of gang) unstick(g.key).catch(() => { /* fail open */ });
+      if (frame % 120 === 0) for (const g of gang) checkPlaced(g.key, false).then((r) => { if (r === "moved") log.info(`nemesis: ${g.key} was in the ground or lost: put back by Link`); }).catch(() => { /* fail open */ });
     } catch (e) { if (frame % 600 === 0) log.warn(`nemesis: turns: ${e instanceof Error ? e.message : String(e)}`); }
   }
   if (!fight || frame % 60 !== 0 || fight.backAt != null || fight.members.some((m) => !m.down && !m.key)) return;   // one coming back
