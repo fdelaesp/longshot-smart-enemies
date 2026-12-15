@@ -55,7 +55,9 @@ export const checkPlaced = async (key: string, look = true): Promise<string> => 
   const sight = look ? await ray({ x: c.x, y: c.y + 1.2, z: c.z }, { x: p.x, y: p.y + 1, z: p.z }) : null;
   const dist = Math.hypot(p.x - c.x, p.z - c.z);
   const seen = !(blocks(sight) && sight!.distance < Math.hypot(dist, p.y + 1 - c.y - 1.2) - 0.5);
-  const g = over?.hit && over.kind === "ground" ? over.position.y : null;
+  // 0.7.23: ground under his feet (from 1 m up) wins over the 4 m ray, which found roofs and awnings
+  const feet = await ray({ x: p.x, y: p.y + 1, z: p.z }, { x: p.x, y: p.y - 1, z: p.z });
+  const g = feet?.hit && feet.kind === "ground" ? feet.position.y : over?.hit && over.kind === "ground" ? over.position.y : null;
   if (!misplaced(p.y, g, c.y, dist, seen, look ? 25 : 40)) return "ok";   // later checks: 40 m (in game, a team chasing a walking Link 27 m back was moved every 2 s)
   const why = `at y ${p.y.toFixed(1)} (ground over ${g?.toFixed(1) ?? "-"}, Link ${c.y.toFixed(1)}), ${dist.toFixed(1)} m off${seen ? "" : ", not seen"}`;
   const to = await placeNear(c, 4, Math.random() * 6.28);
