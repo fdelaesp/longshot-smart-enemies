@@ -133,6 +133,9 @@ export const MAX_ACTORS = 5;
 /** 0.11.13: the user: "too many enemies fix that": at most 3 on the field at once against the child, 4 against the
  *  adult, every Nemesis and minion counted. */
 export const fieldCap = (adult: boolean): number => (adult ? 4 : 3);
+/** 0.11.14: Link's life at a fight's start: his max (null: already full, or not read). */
+export const fullHearts = (life: number | null | undefined, max: number | null | undefined): number | null =>
+  life != null && max != null && max > 0 && life < max ? max : null;
 
 /** All nemeses' records, by kind id. An older save's single record is Rhasgar's. */
 export type Pack = Record<string, Nemesis>;

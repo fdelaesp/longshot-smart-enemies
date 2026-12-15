@@ -24,7 +24,7 @@ import type { Rule } from "longshot";
 import { checkPlaced, placeNear } from "./place.ts";
 import {
   COOLDOWN_S, type Kind, KINDS, LINES, type Meeting, type Pack, type Progress, type Story, TEAM_LINE, TEMPLE_MEDALS, actorsFor,
-  CHANCE, AMBUSH_LINE, REBEL_LINE, REBEL_TALK, TEMPLE_GANG, fieldCap, TEMPLE_TOUGH, MINION_HIT, RESTORE_KEY, restored, rebelDue, atTemple, rebelHitCap, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
+  CHANCE, AMBUSH_LINE, REBEL_LINE, REBEL_TALK, TEMPLE_GANG, fieldCap, fullHearts, TEMPLE_TOUGH, MINION_HIT, RESTORE_KEY, restored, rebelDue, atTemple, rebelHitCap, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
   storyMeeting, storyWon, visit, respawnIn, dueStake, type Stake, minionCap, underground, attackers, engaged, holdTurn, stepToward, TURN_REACH, FAR, FAR_F, ringPush, closeIn, yawTo, GERUDO, capFor, gerudoOut, take, toughness, unlocked, win,
 } from "./logic.ts";
 
@@ -226,6 +226,10 @@ const spawnAll = async (pos: { x: number; y: number; z: number }, w: { meeting: 
   }
   spawnTries = 0;
   fight = { meeting: w.meeting?.id ?? null, members };
+  try {   // 0.11.14: the user: "before the fight give me full hearts"
+    const st = player.state(), to = fullHearts(st?.life, st?.maxLife);
+    if (to !== null && player.set({ life: to })) { ui.notify("Full hearts!", { seconds: 3 }); log.info(`nemesis: full hearts before the fight: ${st?.life} -> ${to}`); }
+  } catch { /* fail open */ }
   shown = kind(members[0].id);
   if (!w.meeting) { lastAt = frame; const id = members[0].id; pack = { ...pack, [id]: { ...pack[id], mapsSince: 0, killsSince: 0 } }; save(); }
   const kindsOut = [...new Set(members.map((m) => m.id))];
