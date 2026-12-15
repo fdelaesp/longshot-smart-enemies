@@ -76,7 +76,13 @@ const place = async (p: V3, yaw: number): Promise<V3> => {
       return { x: s.x, y: g.position.y + 0.3, z: s.z };
     } catch { /* next */ }
   }
-  return { x: p.x + 1.5, y: p.y + 0.3, z: p.z };   // ponytail: beside Link, where he stands; a wall there is the game's
+  for (const s of spots(p.x, p.z, yaw, 2)) {   // none in view: 2 m off, ground under it, not looked through
+    try {
+      const g = await world.ray({ x: s.x, y: p.y + 3, z: s.z }, { x: s.x, y: p.y - 4, z: s.z });
+      if (g?.hit && g.kind === "ground") return { x: s.x, y: g.position.y + 0.3, z: s.z };
+    } catch { /* next */ }
+  }
+  return { x: p.x, y: p.y + 0.3, z: p.z };   // last: where Link stands (ground for sure); the game pushes them apart
 };
 
 let checks = 0;
