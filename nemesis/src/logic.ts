@@ -415,10 +415,10 @@ export const TRIAL_ROOMS: Record<string, [number, number][]> = {
  *  garden at x 39, the building x 81..138 along z -34, the Door of Time at x 118): the garden, the steps and inside.
  *  ponytail: a box from the dump, not the game's own area; widen it if Link stands at the temple and nothing comes. */
 export const atTemple = (x: number, z: number): boolean => x >= 32 && x <= 150 && z >= -80 && z <= 10;
-/** 0.11.17: the user: "the iron knuckle nemesis should appear later when i have more items as a final nemesis":
- *  Captain Varek's Hylian raid (Kakariko, adult) only once all five temple medallions are held (Forest, Fire, Water,
- *  Shadow, Spirit): the last stretch before Ganon's Castle, where he leads the final gang and guards the Light trial. */
-export const varekDue = (p: Progress): boolean => TEMPLE_MEDALS.every((t) => p.temples.includes(t));
+/** 0.11.17: Captain Varek's Hylian (Kakariko) raid: "no he is before the shadow temple": once the Forest, Fire and
+ *  Water medallions are held (Kakariko is the Shadow Temple's village, so he comes before it); every entry until beaten,
+ *  even past the Shadow medallion. He also leads the final gang in Ganon's Castle and guards the Light trial. */
+export const varekDue = (p: Progress): boolean => ["Forest", "Fire", "Water"].every((t) => p.temples.includes(t));
 /** 0.11.17: "when I just become an adult only shadow link at the light temple that first time": the first adult
  *  fight is Shadow Link in the Temple of Time (Market_Adult, the temple box), every entry there until beaten. */
 export const awakenDue = (map: string, adult: boolean, s: Story, x: number, z: number): boolean =>

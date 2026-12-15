@@ -59,7 +59,7 @@ export default {
     const s0 = fromStoredStory({}), five = { temples: ["Forest", "Fire", "Water", "Shadow", "Spirit"], light: false, requiem: false } as never;
     assert.ok(awakenDue("Market_Adult", true, s0, 100, -34) && !awakenDue("Market_Adult", true, s0, 0, -34) && !awakenDue("Market_Child", false, s0, 100, -34), "0.11.17: first adult fight: Shadow Link in the temple");
     assert.ok(!awakenDue("Market_Adult", true, storyWon(s0, "awaken"), 100, -34) && awakenHolds(true, s0) && !awakenHolds(true, storyWon(s0, "awaken")) && !awakenHolds(false, s0), "beaten: never again; until then nothing else");
-    assert.ok(varekDue(five) && !varekDue({ temples: ["Forest", "Fire", "Water", "Shadow"], light: false, requiem: false } as never), "Varek only with all five temple medallions");
+    assert.ok(varekDue({ temples: ["Forest", "Fire", "Water"], light: false, requiem: false } as never) && !varekDue({ temples: ["Forest", "Fire"], light: false, requiem: false } as never) && varekDue(five), "Varek before the Shadow Temple: Forest, Fire, Water held (until beaten)");
     assert.equal(storyMeeting("KakarikoVillage_Adult", true, { temples: ["Forest"], light: false, requiem: false } as never, storyWon(s0, "awaken"))?.id ?? null, null, "no early Kakariko raid");
     assert.equal(storyMeeting("KakarikoVillage_Adult", true, five, storyWon(s0, "awaken"))?.id, "terror", "the late raid");
     assert.equal(fieldCap(false), 3); assert.equal(fieldCap(true), 4);
