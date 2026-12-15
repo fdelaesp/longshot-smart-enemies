@@ -202,6 +202,8 @@ const spawnAll = async (pos: { x: number; y: number; z: number }, w: { meeting: 
     if (most !== null) live.push(rules.damageTaken.add({ max: most, last: true, where: { source: { owner: type } } }));
   };
   for (const k of w.kinds) addRules(k, k.base);
+  // the fallback that needs no type read: in the child's Varek fight no hit on Link (from anyone) takes over a quarter
+  if (rebel) live.push(rules.damageTaken.add({ max: rebelHitCap(player.state()?.maxLife ?? 0), last: true, where: { sourceKind: "other" } }));
   const members: Member[] = [];
   for (let i = 0; i < ids.length; i++) {   // round the place, 1.6 m apart
     const a = (i * 2 * Math.PI) / ids.length;
