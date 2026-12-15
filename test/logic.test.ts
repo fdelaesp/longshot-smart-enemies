@@ -16,7 +16,7 @@ import { burstLife, cooldown, levelScale, pickUse } from "../src/items.ts";
 import { FROZEN_MS, type Seen, STUCK_MS, hitch, limiter, mayPrint, stuck } from "../src/journal.ts";
 import { stopSay } from "../src/say.ts";
 import { stopShadow } from "../src/shadow.ts";
-import { fieldDue, rhasgarLine } from "../src/shadow.ts";
+import { fieldDue, misplaced, rhasgarLine, spots } from "../src/shadow.ts";
 import { ARMS, type Chain, type Move, choose, contextOf, newBandit, observe, predict, reward, vectors } from "../src/live.ts";
 
 // Seeded random numbers (mulberry32), so a failing tournament seed can be replayed.
@@ -401,5 +401,15 @@ export default {
     await game.frames(30);
     assert.ok(game.logs.some((l) => l.text === "smartenemies: on"), JSON.stringify(game.logs.slice(0, 5)));
     assert.ok(!game.logs.some((l) => l.text.includes("failed")), "no guarded failure");
+  },
+
+  "0.7.20: Shadow Link comes in on spots round Link, ahead first (degrees), and is put back from the ground or far off": (_g, assert) => {
+    const s = spots(0, 0, 90);
+    assert.equal(s.length, 6);
+    assert.ok(Math.abs(s[0].x - 5) < 1e-9 && Math.abs(s[0].z) < 1e-9, "yaw 90 degrees: 5 m along +x");
+    assert.ok(s.every((p) => Math.abs(Math.hypot(p.x, p.z) - 5) < 1e-9), "all 5 m off");
+    assert.ok(Math.abs(s[5].x + 5) < 1e-9, "behind him last");
+    assert.ok(misplaced(10, 11.5, 3) && misplaced(10, null, 30), "inside the ground; far off");
+    assert.ok(!misplaced(10, 10.4, 3) && !misplaced(10, null, 6), "on the ground, near: left alone");
   },
 } satisfies Tests;
