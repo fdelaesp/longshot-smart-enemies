@@ -24,7 +24,7 @@ import type { Rule } from "longshot";
 import { checkPlaced, placeNear } from "./place.ts";
 import {
   COOLDOWN_S, type Kind, KINDS, LINES, type Meeting, type Pack, type Progress, type Story, TEAM_LINE, TEMPLE_MEDALS, actorsFor,
-  CHANCE, AMBUSH_LINE, REBEL_LINE, REBEL_TALK, TEMPLE_GANG, fieldCap, roomLeft, roamBlocked, fullHearts, TEMPLE_TOUGH, MINION_HIT, RESTORE_KEY, restored, rebelDue, atTemple, rebelHitCap, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
+  CHANCE, AMBUSH_LINE, REBEL_LINE, REBEL_TALK, TEMPLE_GANG, fieldCap, linkHitScale, roomLeft, roamBlocked, fullHearts, TEMPLE_TOUGH, MINION_HIT, RESTORE_KEY, restored, rebelDue, atTemple, rebelHitCap, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
   storyMeeting, storyWon, visit, respawnIn, dueStake, type Stake, minionCap, underground, attackers, engaged, holdTurn, stepToward, TURN_REACH, FAR, FAR_F, ringPush, closeIn, yawTo, GERUDO, capFor, gerudoOut, take, toughness, unlocked, win,
 } from "./logic.ts";
 
@@ -201,7 +201,7 @@ const spawnAll = async (pos: { x: number; y: number; z: number }, w: { meeting: 
     const tough = rebel && k.id === "Rhasgar" ? TEMPLE_TOUGH : { life: 1, damage: 1 };   // 0.11.11: a tougher Rhasgar at the Temple of Time
     // 0.11.15: min 1: Link's hits always hurt (at level 2 with the Temple's x1/1.5 the scale was 0.44 and a 1-point
     // sword hit rounded to 0: "i cannot harm rhazgar"); the toughness shows on bigger hits
-    live.push(rules.damageDealt.add({ scale: (t.taken * k.taken) / tough.life, min: 1, ...(capFor(k.base, mapThieves) !== undefined ? { max: capFor(k.base, mapThieves) } : {}), where: { target: type, sourceKind: "player" } }),
+    live.push(rules.damageDealt.add({ scale: linkHitScale(k.id), min: 1, ...(capFor(k.base, mapThieves) !== undefined ? { max: capFor(k.base, mapThieves) } : {}), where: { target: type, sourceKind: "player" } }),
       rules.damageTaken.add({ scale: t.dealt * k.dealt * tough.damage, where: { source: { owner: type } } }));
   };
   for (const k of w.kinds) addRules(k, k.base);
