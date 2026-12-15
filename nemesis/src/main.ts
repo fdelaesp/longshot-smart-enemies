@@ -24,7 +24,7 @@ import type { Rule } from "longshot";
 import { checkPlaced, placeNear } from "./place.ts";
 import {
   COOLDOWN_S, type Kind, KINDS, LINES, type Meeting, type Pack, type Progress, type Story, TEAM_LINE, TEMPLE_MEDALS, actorsFor,
-  CHANCE, AMBUSH_LINE, REBEL_LINE, REBEL_TALK, TEMPLE_GANG, fieldCap, linkHitScale, roomLeft, roamBlocked, fullHearts, TEMPLE_TOUGH, MINION_HIT, RESTORE_KEY, restored, rebelDue, movesAlone, atTemple, awakenDue, awakenHolds, TEMPLE_FLOOR, rebelHitCap, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
+  CHANCE, AMBUSH_LINE, REBEL_LINE, REBEL_TALK, TEMPLE_GANG, fieldCap, linkHitScale, roomLeft, roamBlocked, fullHearts, TEMPLE_TOUGH, MINION_HIT, RESTORE_KEY, restored, rebelDue, heardOnce, nextLore, movesAlone, atTemple, awakenDue, awakenHolds, TEMPLE_FLOOR, rebelHitCap, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
   storyMeeting, storyWon, visit, respawnIn, dueStake, type Stake, minionCap, underground, attackers, engaged, holdTurn, stepToward, TURN_REACH, FAR, FAR_F, ringPush, closeIn, yawTo, GERUDO, capFor, gerudoOut, take, toughness, unlocked, win,
 } from "./logic.ts";
 
@@ -65,7 +65,7 @@ const regionHere = () => regionOf(map) ?? (opt("testFights") && map.startsWith("
 const lines: string[] = [];
 let lineAt = 0;
 const talk = (ls: readonly string[] | undefined): void => { if (ls) lines.push(...ls); };
-let townSaid = false;
+let townSaid = false, loreAt = 0;
 let testGang = 0;
 // Shadow Link on. (A "movie" seen in test runs was the game's own Saria scene at the Kokiri bridge, not Dark Link.)
 const SHADOW_SAFE = true;
@@ -250,7 +250,7 @@ const spawnAll = async (pos: { x: number; y: number; z: number }, w: { meeting: 
   const reg = w.meeting?.id === "terror" ? regionHere() : undefined;
   if (w.meeting?.id === "awaken") { say = "Shadow Link bars the Temple of Time! There is no way out until he falls."; }   // 0.11.17
   if (w.meeting?.id === "shadow") { talk(SCRIPT.shadow); say = SHADOW_LINE; minions = { keys: [], wave: 0, at: frame + 240, waves: PHANTOM_WAVES, phantom: true }; }   // 0.11: his phantoms, 4 s in
-  if (reg) { talk(SCRIPT[`${reg.id}Fear`]); say = reg.line; minions = { keys: [], wave: 0, at: frame + 120, waves: reg.waves }; }   // 0.10: the gang terrorizes the region
+  if (reg) { const h = heardOnce(story, `${reg.id}Fear`); if (h) { story = h; save(); talk(SCRIPT[`${reg.id}Fear`]); } say = reg.line; minions = { keys: [], wave: 0, at: frame + 120, waves: reg.waves }; }   // 0.10: the gang terrorizes the region
   ui.notify(say, { seconds: 6 });
   if (members.some((m) => m.id === "Rhasgar")) try { mods.emit("level", pack.Rhasgar.level); } catch { /* none listens */ }   // Smart Enemies scales his items by it
   log.info(`nemesis: ${w.meeting?.id ?? "roaming"} in ${map}: ${members.map((m) => `${m.id}#${m.key}`).join(", ")} (of ${ids.length})`);
@@ -270,7 +270,7 @@ const entered = (next: string): void => {
   if (!opt("on")) return;
   const p = progress();
   const adult = game.state().age === "adult";
-  if (/^Market/.test(next) && !townSaid && story.met.includes("Rhasgar") && !story.gang) { townSaid = true; talk(SCRIPT.townFear); }   // rumours in town
+  if (/^Market/.test(next) && !townSaid && story.met.includes("Rhasgar") && !story.gang) { townSaid = true; const h = heardOnce(story, "townFear"); if (h) { story = h; save(); talk(SCRIPT.townFear); } }   // 0.11.19: once a save   // rumours in town
   if (opt("story") && !testPick() && awakenHolds(adult, story)) { log.info(`nemesis: ${next}: Shadow Link waits at the Temple of Time: no other nemesis until he is beaten`); return; }   // 0.11.17
   const tp = testPick();
   if (tp && tp !== "rebel" && next.startsWith("HyruleField") && !testWon) {   // 0.11.8: the rebel test pick comes at the Temple of Time, as in the story
@@ -480,6 +480,13 @@ update.on((f) => {
     if (me?.position && !atTemple(me.position.x, me.position.z) && actors.setPosition(me.actor, TEMPLE_FLOOR)) {
       ui.notify("Shadow Link blocks the way!", { seconds: 3 }); log.info(`nemesis: Link left the temple in the Shadow Link fight (${me.position.x.toFixed(1)}, ${me.position.z.toFixed(1)}): put back`);
     }
+  }
+  if (frame % 30 === 25 && !fight && opt("on") && frame >= loreAt && game.state().mode === "play" && storage.save.slot() !== null) {   // 0.11.19: the townspeople's lore, Link by one of them
+    const l = nextLore(map, story), c = l ? player.state()?.position : undefined;
+    if (l && c) try {
+      const npc = actors.list({ typePrefix: "Npc_", near: { position: c, within: 3 }, limit: 4 }).find((a) => !a.type.startsWith("Npc_Navi"));
+      if (npc) { story = { ...story, heard: [...story.heard, l.key] }; save(); ui.notify(l.text, { seconds: 8 }); loreAt = frame + 1200; log.info(`nemesis: ${npc.type} tells ${l.key} in ${map}`); }
+    } catch { /* fail open */ }
   }
   if (lines.length && frame >= lineAt && game.state().mode === "play") { ui.notify(lines.shift()!, { seconds: 5 }); lineAt = frame + 330; }
   if (frame % 60 === 45 && !story.back93 && game.state().mode === "play" && storage.save.slot() !== null && story.zora) {

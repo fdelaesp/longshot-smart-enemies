@@ -1,6 +1,6 @@
 // Nemesis 0.11.3 review checks over the fake game: the one-fight test pick, Vessa's cap and her early exit.
 import type { Tests } from "longshot/testing";
-import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, TEMPLE_GANG, movesAlone, varekDue, awakenDue, awakenHolds, quiet, fieldCap, linkHitScale, roomLeft, roamBlocked, fullHearts, actorsFor, KINDS, TEMPLE_TOUGH, MINION_HIT, restored, stake, rebelDue, atTemple, rebelHitCap, visit, respawnIn, dueStake, minionCap, underground, attackers, engaged, holdTurn, stepToward, ringPush, closeIn, yawTo, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
+import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, TEMPLE_GANG, heardOnce, nextLore, LORE, movesAlone, varekDue, awakenDue, awakenHolds, quiet, fieldCap, linkHitScale, roomLeft, roamBlocked, fullHearts, actorsFor, KINDS, TEMPLE_TOUGH, MINION_HIT, restored, stake, rebelDue, atTemple, rebelHitCap, visit, respawnIn, dueStake, minionCap, underground, attackers, engaged, holdTurn, stepToward, ringPush, closeIn, yawTo, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
 
 const nem = (game: { logs: { text: string }[] }) => game.logs.map((l) => l.text).filter((t) => t.startsWith("nemesis:"));
 
@@ -63,6 +63,11 @@ export default {
     assert.equal(storyMeeting("KakarikoVillage_Adult", true, { temples: ["Forest"], light: false, requiem: false } as never, storyWon(s0, "awaken"))?.id ?? null, null, "no early Kakariko raid");
     assert.equal(storyMeeting("KakarikoVillage_Adult", true, five, storyWon(s0, "awaken"))?.id, "terror", "the late raid");
     assert.ok(movesAlone("Enemy_MiddleBoss_DarkLink") && !movesAlone("Enemy_Lizalfos") && !movesAlone(undefined), "0.11.17: Shadow Link never stepped or pulled");
+    const h1 = heardOnce(fromStoredStory({}), "townFear"); assert.ok(h1 && heardOnce(h1, "townFear") === null, "0.11.19: the townsfolk line once a save");
+    assert.deepEqual(fromStoredStory(JSON.parse(JSON.stringify(h1))).heard, ["townFear"], "kept in the save");
+    for (const id of ["Rhasgar", "Gorrak", "Bones", "Zorlak", "Grumm", "Vessa", "Captain", "Shadow"]) assert.ok(LORE.some((l) => l.id === id && l.lines.length >= 2), `lore for ${id}`);
+    const l0 = nextLore("ZoraDomain_Adult", fromStoredStory({})); assert.equal(l0?.key, "lore.Zorlak.0");
+    assert.equal(nextLore("ZoraDomain_Adult", { ...fromStoredStory({}), heard: ["lore.Zorlak.0", "lore.Zorlak.1"] }), null, "each line once"); assert.equal(nextLore("HyruleField_Adult", fromStoredStory({})), null);
     assert.equal(fieldCap(false), 3); assert.equal(fieldCap(true), 4);
     assert.equal(fullHearts(5, 12), 12, "0.11.14: full hearts before the fight"); assert.equal(fullHearts(12, 12), null, "already full"); assert.equal(fullHearts(null, 12), null, "not read: untouched"); assert.equal(fullHearts(5, 0), null);
     assert.equal(actorsFor(KINDS, fieldCap(false)).length, 3, "a child's team: 3 at most");

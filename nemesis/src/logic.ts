@@ -157,12 +157,12 @@ export const fromStoredPack = (v: unknown, old: unknown): Pack => {
 export type Story = { vessa: number; knuckle: boolean; boss: boolean; gang: boolean; met: string[]; debt: number;
   /** 0.8: maps seen as a child and as an adult (a first visit brings one), and whether tracking has begun (a save
    *  from before starts it at its next map, which counts as seen: no flood of "first" visits). */
-  child: string[]; adult: string[]; tracking: boolean; zora: boolean; zora2: boolean; ambush: boolean; refunded: boolean; hunting: string[]; back93: boolean; regions: string[]; shadowCastle: boolean; shadowTown: boolean; shadowHylian: boolean; trials: string[]; clawed: boolean; fresh: boolean; rebel: boolean; awaken: boolean };
+  child: string[]; adult: string[]; tracking: boolean; zora: boolean; zora2: boolean; ambush: boolean; refunded: boolean; hunting: string[]; back93: boolean; regions: string[]; shadowCastle: boolean; shadowTown: boolean; shadowHylian: boolean; trials: string[]; clawed: boolean; fresh: boolean; rebel: boolean; awaken: boolean; heard: string[] };
 export const fromStoredStory = (v: unknown): Story => {
   const o = v && typeof v === "object" ? v as Record<string, unknown> : {};
   return { vessa: int(o.vessa, 2), knuckle: o.knuckle === true, boss: o.boss === true, gang: o.gang === true,
     met: strings(o.met).filter((id) => KINDS.some((k) => k.id === id)), debt: int(o.debt, 99999),
-    child: maps(o.child), adult: maps(o.adult), tracking: o.tracking === true, zora: o.zora === true, zora2: o.zora2 === true, ambush: o.ambush === true, refunded: o.refunded === true, back93: o.back93 === true, regions: strings(o.regions).filter((id) => REGIONS.some((r) => r.id === id)), shadowCastle: o.shadowCastle === true, shadowTown: o.shadowTown === true, shadowHylian: o.shadowHylian === true, trials: strings(o.trials).filter((r) => r in TRIAL_ROOMS), clawed: o.clawed === true, rebel: o.rebel === true, awaken: o.awaken === true, fresh: o.fresh === true || !(v && typeof v === "object"),
+    child: maps(o.child), adult: maps(o.adult), tracking: o.tracking === true, zora: o.zora === true, zora2: o.zora2 === true, ambush: o.ambush === true, refunded: o.refunded === true, back93: o.back93 === true, regions: strings(o.regions).filter((id) => REGIONS.some((r) => r.id === id)), shadowCastle: o.shadowCastle === true, shadowTown: o.shadowTown === true, shadowHylian: o.shadowHylian === true, trials: strings(o.trials).filter((r) => r in TRIAL_ROOMS), clawed: o.clawed === true, rebel: o.rebel === true, awaken: o.awaken === true, heard: strings(o.heard), fresh: o.fresh === true || !(v && typeof v === "object"),
     hunting: strings(o.hunting).filter((id) => KINDS.some((k) => k.id === id && k.roams)) };
 };
 
@@ -429,6 +429,46 @@ export const awakenHolds = (adult: boolean, s: Story): boolean => adult && !s.aw
 /** 0.11.17: Shadow Link (and his phantoms) is never stepped, pulled or turned: he mirrors Link and closes in himself;
  *  the steps and pulls lost him his footing in the temple (he fell through the floor again and again). */
 export const movesAlone = (type: string | undefined): boolean => type === "Enemy_MiddleBoss_DarkLink";
+/** 0.11.19: "the townsfolk message always appears": a rumour line once a save (by its key). */
+export const heardOnce = (s: Story, key: string): Story | null => (s.heard.includes(key) ? null : { ...s, heard: [...s.heard, key] });
+/** 0.11.19: "the messages to also appear as dialogue options from npcs ... for each one of the nemesis": the
+ *  townspeople's lore, told when Link stands by one of them (the game's own text hook, game.textShown, is a preview
+ *  not in this build). Each line once a save; where it is told: the map prefixes. */
+export const LORE: readonly { id: string; maps: readonly string[]; lines: readonly string[] }[] = [
+  { id: "Rhasgar", maps: ["Market_", "KakarikoVillage_"], lines: [
+    "\"A lizard man in a red sash leads the gang. Rhasgar, they call him. He robs travellers on the field.\"",
+    "\"Rhasgar lunges, then guards. Strike him right after his lunge, while his shield is down.\"",
+    "\"They say Rhasgar was a gate guard once, until Ganondorf's gold bought his blade.\""] },
+  { id: "Gorrak", maps: ["Market_", "KokiriForest_", "LostWood_"], lines: [
+    "\"A Moblin with a great club, Gorrak, stalks the woods' edge. The ground shakes when he swings.\"",
+    "\"Gorrak's club is slow. Roll past it and hit him from behind.\""] },
+  { id: "Bones", maps: ["Graveyard_", "KakarikoVillage_"], lines: [
+    "\"Two skeleton swordsmen rise from the graves at night. The Bone Brothers, Dampe calls them.\"",
+    "\"Bombs break old bones. The Bone Brothers hate them.\"",
+    "\"The brothers were Hylian soldiers, long dead. Someone woke them for a captain's war.\""] },
+  { id: "Zorlak", maps: ["ZoraDomain_", "ZoraFountain_", "ZoraRiver_"], lines: [
+    "\"Zorlak the Drowned fouls our river. He serves the lizard warrior.\"",
+    "\"Zorlak is strongest in the water. Fight him on dry stone.\""] },
+  { id: "Grumm", maps: ["GoronCity_", "DeathMountainTrail_"], lines: [
+    "\"Grumm the Stone Fist took the mountain path, brother! He hits like a rockslide.\"",
+    "\"Grumm is slow after a punch. That is when you strike, brother.\""] },
+  { id: "Vessa", maps: ["GerudoFortress_", "GerudoValley_", "DesertColossus_"], lines: [
+    "\"Vessa was one of us, until she swore her blades to Ganondorf alone.\"",
+    "\"Vessa's twin blades are fast. Keep your shield up and wait for her to tire.\""] },
+  { id: "Captain", maps: ["Market_", "KakarikoVillage_"], lines: [
+    "\"Captain Varek of the Hylian Guard left the night the castle fell. Now he hunts for Ganondorf.\"",
+    "\"Varek wears iron, heavy and slow. Make him swing, then strike his back.\"",
+    "\"Every raid, every burned barn: Varek gave the orders. Rhasgar only carries them out.\""] },
+  { id: "Shadow", maps: ["KakarikoVillage_", "Market_Adult"], lines: [
+    "\"A dark copy of a boy in green was seen in the Temple of Time. It moves as you move.\"",
+    "\"The shadow copies your moves. Change your rhythm and catch it off guard.\""] },
+];
+/** 0.11.19: the next lore line to tell on this map: the first not heard this save (key "lore.<id>.<n>"), or null. */
+export const nextLore = (map: string, s: Story): { key: string; text: string } | null => {
+  for (const l of LORE) if (l.maps.some((m) => map.startsWith(m)))
+    for (let i = 0; i < l.lines.length; i++) { const key = `lore.${l.id}.${i}`; if (!s.heard.includes(key)) return { key, text: l.lines[i] }; }
+  return null;
+};
 export const TEMPLE_FLOOR = { x: 100, y: 104.3, z: -34 } as const;
 /** 0.11.8: the user's rule: the rebel captain, Varek, is the last nemesis before Link first grows up: the child with the
  *  three stones meets him AT the Temple of Time (in front of Link) before the Door of Time opens, every entry until beaten. */
