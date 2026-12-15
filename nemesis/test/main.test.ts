@@ -1,6 +1,6 @@
 // Nemesis 0.11.3 review checks over the fake game: the one-fight test pick, Vessa's cap and her early exit.
 import type { Tests } from "longshot/testing";
-import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, TEMPLE_GANG, fieldCap, fullHearts, actorsFor, KINDS, TEMPLE_TOUGH, MINION_HIT, restored, stake, rebelDue, atTemple, rebelHitCap, visit, respawnIn, dueStake, minionCap, underground, attackers, engaged, holdTurn, stepToward, ringPush, closeIn, yawTo, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
+import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, TEMPLE_GANG, quiet, fieldCap, fullHearts, actorsFor, KINDS, TEMPLE_TOUGH, MINION_HIT, restored, stake, rebelDue, atTemple, rebelHitCap, visit, respawnIn, dueStake, minionCap, underground, attackers, engaged, holdTurn, stepToward, ringPush, closeIn, yawTo, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
 
 const nem = (game: { logs: { text: string }[] }) => game.logs.map((l) => l.text).filter((t) => t.startsWith("nemesis:"));
 
@@ -50,6 +50,8 @@ export default {
     assert.ok(minionCap(24, 9) < minionCap(24, 0), "a stronger Rhasgar: more hits");
     assert.deepEqual(MINION_WAVES.map((w) => w.length), [2, 1], "0.11.13: 2 Wolfos, then a Moblin alone (too many enemies)");
     assert.ok(MINION_WAVES.every((w) => w.length + 1 <= fieldCap(false)), "each wave fits beside Rhasgar in the child's 3");
+    for (const m of ["SageRoom", "LizalfosStage", "DarkLinkStage", "GanonStage", "BossRushIntervalRoom", "Demo_ShootingLocation_Tapestry_ED", "EnemyMuseum", "FinalBattleField", "CrumblingGanonCastle"]) assert.ok(quiet(m), `0.11.16: no nemesis in ${m}`);
+    for (const m of ["Market_Child", "HyruleField_Adult", "KakarikoVillage_Adult", "InsideGanonCastle", "ForestTemple"]) assert.ok(!quiet(m), `${m}: nemeses may come`);
     assert.equal(fieldCap(false), 3); assert.equal(fieldCap(true), 4);
     assert.equal(fullHearts(5, 12), 12, "0.11.14: full hearts before the fight"); assert.equal(fullHearts(12, 12), null, "already full"); assert.equal(fullHearts(null, 12), null, "not read: untouched"); assert.equal(fullHearts(5, 0), null);
     assert.equal(actorsFor(KINDS, fieldCap(false)).length, 3, "a child's team: 3 at most");

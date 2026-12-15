@@ -167,7 +167,10 @@ export const unlocked = (k: Kind, p: Progress): boolean =>
   k.id === "Rhasgar" ? true : k.id === "Vessa" || k.region || k.boss || k.leader ? false : p.adult === true;
 
 /** Maps a nemesis never roams into: boss rooms (their fight is the game's). */
-export const quiet = (map: string): boolean => /Boss/i.test(map);
+// 0.11.16: and the story's own rooms: the Chamber of Sages (SageRoom: a nemesis rolled there as Link first grew
+// up), the boss and mini-boss arenas (*Stage), cutscene maps (Demo_*), the Enemy Museum, the final battle and the
+// collapsing castle. Shops, houses and fairy fountains have no map of their own here (they are inside the towns).
+export const quiet = (map: string): boolean => /Boss|^SageRoom|Stage$|^Demo_|^EnemyMuseum|^FinalBattleField|^CrumblingGanonCastle/i.test(map);
 /** Seconds between roaming appearances: a doorway hop back and forth does not chain them. */
 export const COOLDOWN_S = 300;   // 0.11: was 90; Rhasgar came too often
 
