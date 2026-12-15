@@ -69,7 +69,7 @@ let testGang = 0;
 const SHADOW_SAFE = true;
 /** 0.11.3: the one-fight test pick (never saved): in Hyrule Field that fight at each entry until beaten; a roamer only
  *  the first time (left standing, his hunt brings him back). Index = the choice setting's option. */
-const TEST_MEETS = ["", "Rhasgar", "Gorrak", "Bones", "Zorlak", "Grumm", "Captain", "Vessa", "gang", "Shadow", "ambush", "trial", "town"];
+const TEST_MEETS = ["", "Rhasgar", "Gorrak", "Bones", "Zorlak", "Grumm", "Captain", "Vessa", "gang", "Shadow", "ambush", "trial", "town", "rebel"];
 const testPick = (): string => { try { return TEST_MEETS[Number(settings.get("testMeet"))] ?? ""; } catch { return ""; } };
 let testFired = false, testWon = false;
 const testMeeting = (id: string): Meeting | null =>
@@ -78,6 +78,7 @@ const testMeeting = (id: string): Meeting | null =>
   : id === "gang" ? { id: "gang", kinds: LEADERS.map(kind) }
   : id === "Shadow" ? { id: "shadow", kinds: [kind("Shadow")] }
   : id === "ambush" ? { id: "ambush", kinds: [kind("Rhasgar")] }
+  : id === "rebel" ? { id: "rebel", kinds: [kind("Captain")] }
   : id === "trial" ? { id: "trial", kinds: [kind(TRIAL_BOSS.Forest)] }
   : id === "town" ? { id: "boss", kinds: KINDS.filter((k) => k.roams) } : null;
 let trialRoom: string | null = null;   // 0.11: the trial room of the mini-boss fight on now   // the test toggle: the leaders first, Shadow Link at the next entry
@@ -164,7 +165,7 @@ const runWatch = (): void => {
   for (const w of watch.filter((x) => frame >= x.at)) {
     watch.splice(watch.indexOf(w), 1);
     checkPlaced(w.key, true).then(async (r) => {
-      if (r === "moved") log.info(`nemesis: ${w.minion ?? "nemesis"} ${w.key} put back by Link (1 s after coming)`);
+      if (r.startsWith("moved")) log.info(`nemesis: ${w.minion ?? "nemesis"} ${w.key} put back by Link (1 s after coming): ${r}`);
       if (r !== "gone" || !w.minion || w.tries >= 2 || !minions || !fight) return;
       const c = player.state()?.position;
       if (!c) return;
@@ -534,7 +535,7 @@ update.on((f) => {
         const v = ringPush(g.p, c);   // one with a turn is only pulled after Link, never held off
         if (v && (!(g.key in turns) || g.dist > FOLLOW)) actors.setVelocity(g.a.actor, v);
       }
-      if (frame % 120 === 0) for (const g of gang) checkPlaced(g.key, false).then((r) => { if (r === "moved") log.info(`nemesis: ${g.key} was in the ground or lost: put back by Link`); }).catch(() => { /* fail open */ });
+      if (frame % 120 === 0) for (const g of gang) checkPlaced(g.key, false).then((r) => { if (r.startsWith("moved")) log.info(`nemesis: ${g.key} put back by Link: ${r}`); }).catch(() => { /* fail open */ });
     } catch (e) { if (frame % 600 === 0) log.warn(`nemesis: turns: ${e instanceof Error ? e.message : String(e)}`); }
   }
   if (!fight || frame % 60 !== 0 || fight.backAt != null || fight.members.some((m) => !m.down && !m.key)) return;   // one coming back

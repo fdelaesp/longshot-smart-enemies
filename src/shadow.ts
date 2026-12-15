@@ -65,7 +65,7 @@ const TRIES = 3;   // 0.7.20: spawns a visit (one the game took right away is ma
 const recheck = async (look: boolean): Promise<void> => {
   if (!key) return;
   const r = await checkPlaced(key, look);
-  if (r === "moved") log.info(`smartenemies: shadow link put back by Link (${look ? "not seen 1 s after coming" : "in the ground or lost"})`);
+  if (r.startsWith("moved")) log.info(`smartenemies: shadow link put back by Link (${look ? "1 s after coming" : "later"}): ${r}`);
 };
 
 const spawnHim = (m: (typeof MEETINGS)[number], map: string, p: V3): void => {

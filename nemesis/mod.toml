@@ -1,4 +1,4 @@
-﻿#:schema https://longshot.magicbean.dev/schemas/mod.schema.json
+#:schema https://longshot.magicbean.dev/schemas/mod.schema.json
 id = "fdelaesp/nemesis"
 name = "Smart Enemies: Nemesis"
 version = "0.11.7"
@@ -75,7 +75,7 @@ id = "story"
 type = "toggle"
 label = "Story fights"
 default = true
-help = "The story: regional raids (Zorlak, Grumm, Captain Varek) until beaten, Rhasgar's ambush after the three stones, Vessa at the Spirit Temple, the Evil Triumvirate and the trial guardians in Ganon's Castle, Shadow Link after the Water Temple, the six-medallion fight in Castle Town."
+help = "The story: regional raids (Zorlak, Grumm, Captain Varek) until beaten, Rhasgar's ambush after the three stones, Vessa at the Spirit Temple, the Evil Triumvirate and the trial guardians in Ganon's Castle, the rebel captain Varek as the child's last fight (Market, three stones, before the Door of Time), Shadow Link for the adult only, the six-medallion fight in Castle Town."
 
 [[settings]]
 id = "testAmbush"
@@ -95,6 +95,6 @@ help = "For trying them out (never saved): Rhasgar's gang raid in Kokiri Forest;
 id = "testMeet"
 type = "choice"
 label = "One fight (test)"
-options = ["Off", "Rhasgar", "Gorrak", "Bone Brothers", "Zorlak (raid)", "Grumm (raid)", "Captain Varek (raid)", "Vessa", "Gang raid (three leaders)", "Shadow Link", "Hyrule Field ambush", "Trial room (Forest)", "Castle Town (six medallions)"]
+options = ["Off", "Rhasgar", "Gorrak", "Bone Brothers", "Zorlak (raid)", "Grumm (raid)", "Captain Varek (raid)", "Vessa", "Gang raid (three leaders)", "Shadow Link", "Hyrule Field ambush", "Trial room (Forest)", "Castle Town (six medallions)", "Captain Varek (child, rebel)"]
 default = 0
 help = "For trying one fight (never saved): it comes in Hyrule Field at each entry until beaten. A roamer comes once; left standing, he hunts Link."

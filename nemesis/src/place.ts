@@ -23,8 +23,8 @@ export const fits = (ground: { hit: boolean; kind?: string | null } | null, room
 
 /** Under the ground (1 m+ of it over the feet), fallen out of the world (20 m under Link) or out of the fight
  *  (25 m off, or not seen from Link's eyes). Pure: tested. */
-export const misplaced = (y: number, groundOver: number | null, linkY: number, dist: number, seen: boolean): boolean =>
-  (groundOver !== null && groundOver - y > 1) || y < linkY - 20 || dist > 25 || !seen;
+export const misplaced = (y: number, groundOver: number | null, linkY: number, dist: number, seen: boolean, far = 25): boolean =>
+  (groundOver !== null && groundOver - y > 1) || y < linkY - 20 || dist > far || !seen;
 
 const ray = async (a: V3, b: V3) => { try { return await world.ray(a, b); } catch { return null; } };
 
@@ -46,7 +46,7 @@ export const placeNear = async (c: V3, r: number, a0 = 0, sight = true): Promise
 
 /** About 1 s after a spawn (`look`: not seen from Link counts too) and every few s after (`look` false: one behind a
  *  tree is not moved): "gone" (the game took it), "ok", or "moved" (put back by Link). */
-export const checkPlaced = async (key: string, look = true): Promise<"gone" | "ok" | "moved"> => {
+export const checkPlaced = async (key: string, look = true): Promise<string> => {   // "gone", "ok", or "moved: why"
   const a = actors.list({ key, limit: 1 })[0], c = player.state()?.position;
   if (!a) return "gone";
   if (!a.position || !c) return "ok";
@@ -55,7 +55,9 @@ export const checkPlaced = async (key: string, look = true): Promise<"gone" | "o
   const sight = look ? await ray({ x: c.x, y: c.y + 1.2, z: c.z }, { x: p.x, y: p.y + 1, z: p.z }) : null;
   const dist = Math.hypot(p.x - c.x, p.z - c.z);
   const seen = !(blocks(sight) && sight!.distance < Math.hypot(dist, p.y + 1 - c.y - 1.2) - 0.5);
-  if (!misplaced(p.y, over?.hit && over.kind === "ground" ? over.position.y : null, c.y, dist, seen)) return "ok";
+  const g = over?.hit && over.kind === "ground" ? over.position.y : null;
+  if (!misplaced(p.y, g, c.y, dist, seen, look ? 25 : 40)) return "ok";   // later checks: 40 m (in game, a team chasing a walking Link 27 m back was moved every 2 s)
+  const why = `at y ${p.y.toFixed(1)} (ground over ${g?.toFixed(1) ?? "-"}, Link ${c.y.toFixed(1)}), ${dist.toFixed(1)} m off${seen ? "" : ", not seen"}`;
   const to = await placeNear(c, 4, Math.random() * 6.28);
-  try { return actors.setPosition(a.actor, to.at) ? "moved" : "ok"; } catch { return "ok"; }
+  try { return actors.setPosition(a.actor, to.at) ? `moved: ${why}` : "ok"; } catch { return "ok"; }
 };
