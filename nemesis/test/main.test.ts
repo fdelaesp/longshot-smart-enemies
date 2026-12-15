@@ -1,6 +1,6 @@
 // Nemesis 0.11.3 review checks over the fake game: the one-fight test pick, Vessa's cap and her early exit.
 import type { Tests } from "longshot/testing";
-import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, TEMPLE_GANG, TEMPLE_TOUGH, MINION_HIT, restored, stake, rebelDue, atTemple, rebelHitCap, visit, respawnIn, dueStake, minionCap, underground, attackers, engaged, stepToward, ringPush, closeIn, yawTo, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
+import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, TEMPLE_GANG, TEMPLE_TOUGH, MINION_HIT, restored, stake, rebelDue, atTemple, rebelHitCap, visit, respawnIn, dueStake, minionCap, underground, attackers, engaged, holdTurn, stepToward, ringPush, closeIn, yawTo, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
 
 const nem = (game: { logs: { text: string }[] }) => game.logs.map((l) => l.text).filter((t) => t.startsWith("nemesis:"));
 
@@ -78,6 +78,14 @@ export default {
     assert.equal(ringPush({ x: 6, z: 0 }, L), null, "on the ring: its own");
     assert.ok((ringPush({ x: 10, z: 0 }, L)?.x ?? 0) < 0, "0.11.9: 10 m off is pulled in too (waiting ones held 3.5..8 m)");
     assert.ok((closeIn({ x: 6, z: 0 }, L)?.x ?? 0) < 0 && closeIn({ x: 2, z: 0 }, L) === null, "0.11.9: one with a turn closes to 2.5 m");
+    {   // 0.11.12: the live bug: a pair hovering 4..5.7 m off held its turn 20 s+; now it ends by 2 turns' length at most
+      let t: Record<string, number> = { p: 0 }, f = 0, last = 0;
+      for (; f < 5 * TURN_F; f += 2) { const far = f % 60 < 30; t = { p: holdTurn(t.p, 0, f, far) }; if (engaged(t, "p", f)) last = f; }
+      assert.ok(last < 2 * TURN_F, `turn over by ${2 * TURN_F} frames whatever the distance (last swinging at ${last})`);
+      assert.equal(holdTurn(100, 100, 150, false), 100, "near: its clock runs");
+      assert.equal(holdTurn(100, 100, 150, true), 150, "far: held back");
+      assert.equal(holdTurn(100, 100, 100 + 3 * TURN_F, true), 100 + TURN_F, "held back one turn at most");
+    }
     assert.ok(stepToward(20, false) > stepToward(5, true) && stepToward(5, true) > 0 && stepToward(5, false) === 0 && stepToward(3, true) === 0, "0.11.9: far ones stepped in hard, one on a turn gently, the rest left to their AI");
     assert.ok(Math.abs(yawTo({ x: 0, z: 0 }, { x: 0, z: 5 })) < 1e-9 && Math.abs(yawTo({ x: 0, z: 0 }, { x: 5, z: 0 }) - 90) < 1e-9, "0.11.9: faces Link (0 = +z, 90 = +x)");
   },

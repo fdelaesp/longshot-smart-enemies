@@ -248,6 +248,10 @@ export const engaged = (turns: Readonly<Record<string, number>>, key: string, fr
  *  toward Link each 2 frames: 0.4 m beyond 6 m (any member), 0.12 m on a turn beyond NEAR, else none. A turn's
  *  clock waits until its member is within TURN_REACH; one beyond FAR for FAR_F frames is put by Link (place.ts). */
 export const TURN_REACH = 4, FAR = 12, FAR_F = 180;
+/** 0.11.12: a turn's clock start, held back while its member is still beyond TURN_REACH, but never later than one
+ *  turn after it was given (`began`): a turn lasts TURN_F, stretched at most TURN_F more (in game a pair 4..5.7 m
+ *  off held their turn 20 s+, the old wait restarting each time one dipped inside 4 m). Pure: tested. */
+export const holdTurn = (start: number, began: number, frame: number, far: boolean): number => (far ? Math.max(start, Math.min(frame, began + TURN_F)) : start);
 export const stepToward = (dist: number, turn: boolean): number => (dist > 6 ? 0.4 : turn && dist > NEAR ? 0.12 : 0);
 /** 0.11.9: the yaw (degrees, 0 = +z, 90 = +x) from m that faces l. */
 export const yawTo = (m: { x: number; z: number }, l: { x: number; z: number }): number => (Math.atan2(l.x - m.x, l.z - m.z) * 180) / Math.PI;
