@@ -24,7 +24,7 @@ import type { Rule } from "longshot";
 import { checkPlaced, placeNear } from "./place.ts";
 import {
   COOLDOWN_S, type Kind, KINDS, LINES, type Meeting, type Pack, type Progress, type Story, TEAM_LINE, TEMPLE_MEDALS, actorsFor,
-  CHANCE, AMBUSH_LINE, REBEL_LINE, REBEL_TALK, TEMPLE_GANG, TEMPLE_TOUGH, MINION_HIT, RESTORE_KEY, restored, rebelDue, atTemple, rebelHitCap, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
+  CHANCE, AMBUSH_LINE, REBEL_LINE, REBEL_TALK, TEMPLE_GANG, fieldCap, TEMPLE_TOUGH, MINION_HIT, RESTORE_KEY, restored, rebelDue, atTemple, rebelHitCap, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
   storyMeeting, storyWon, visit, respawnIn, dueStake, type Stake, minionCap, underground, attackers, engaged, holdTurn, stepToward, TURN_REACH, FAR, FAR_F, ringPush, closeIn, yawTo, GERUDO, capFor, gerudoOut, take, toughness, unlocked, win,
 } from "./logic.ts";
 
@@ -185,7 +185,7 @@ const has = (base: string): boolean => { try { return actors.list({ type: base, 
 
 const spawnAll = async (pos: { x: number; y: number; z: number }, w: { meeting: Meeting | null; kinds: Kind[] }): Promise<void> => {
   const mapThieves = has(GERUDO);   // read before our own spawn: the cap must not reach the map's own thieves
-  const ids = actorsFor(w.kinds);
+  const ids = actorsFor(w.kinds, fieldCap(game.state().age === "adult"));   // 0.11.13: 3 against the child, 4 the adult
   const rebel = w.meeting?.id === "rebel";
   const ruled = new Set<string>();
   // 0.11.9: a kind's rules, keyed on a type: its base first, then the type the game reports for the spawned copy (the
@@ -407,7 +407,7 @@ const callWave = async (): Promise<void> => {
   const mw = minions, f = fight;
   if (!mw || !f || mw.wave >= mw.waves.length) return;
   const wave = mw.waves[mw.wave++];
-  const room = MAX_ACTORS - f.members.filter((m) => !m.down).length;
+  const room = fieldCap(game.state().age === "adult") - f.members.filter((m) => !m.down).length - mw.keys.length;   // 0.11.13: 3 / 4 on the field, all counted
   const c = player.state()?.position;
   log.info(`nemesis: wave ${mw.wave} of ${mw.waves.length}: ${wave.join(", ")} (room ${room}, Link ${c ? "here" : "unknown"})`);
   if (!c) return;

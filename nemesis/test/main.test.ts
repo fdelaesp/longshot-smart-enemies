@@ -1,6 +1,6 @@
 // Nemesis 0.11.3 review checks over the fake game: the one-fight test pick, Vessa's cap and her early exit.
 import type { Tests } from "longshot/testing";
-import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, TEMPLE_GANG, TEMPLE_TOUGH, MINION_HIT, restored, stake, rebelDue, atTemple, rebelHitCap, visit, respawnIn, dueStake, minionCap, underground, attackers, engaged, holdTurn, stepToward, ringPush, closeIn, yawTo, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
+import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, TEMPLE_GANG, fieldCap, actorsFor, KINDS, TEMPLE_TOUGH, MINION_HIT, restored, stake, rebelDue, atTemple, rebelHitCap, visit, respawnIn, dueStake, minionCap, underground, attackers, engaged, holdTurn, stepToward, ringPush, closeIn, yawTo, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
 
 const nem = (game: { logs: { text: string }[] }) => game.logs.map((l) => l.text).filter((t) => t.startsWith("nemesis:"));
 
@@ -48,7 +48,10 @@ export default {
       assert.ok(cap >= 1 && Math.ceil(max / cap) >= 3, `max ${max} level ${lv}: cap ${cap}`);
     }
     assert.ok(minionCap(24, 9) < minionCap(24, 0), "a stronger Rhasgar: more hits");
-    assert.ok(MINION_WAVES.every((w) => w.length + 1 <= MAX_ACTORS) && MINION_WAVES.every((w) => w.length >= 3), "one more a wave, still beside him");
+    assert.deepEqual(MINION_WAVES.map((w) => w.length), [2, 1], "0.11.13: 2 Wolfos, then a Moblin alone (too many enemies)");
+    assert.ok(MINION_WAVES.every((w) => w.length + 1 <= fieldCap(false)), "each wave fits beside Rhasgar in the child's 3");
+    assert.equal(fieldCap(false), 3); assert.equal(fieldCap(true), 4);
+    assert.equal(actorsFor(KINDS, fieldCap(false)).length, 3, "a child's team: 3 at most");
   },
 
   "0.11.6: under the ground only with ground over 1 m above the feet": (_g, assert) => {

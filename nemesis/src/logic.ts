@@ -130,6 +130,9 @@ export const regionOf = (map: string): (typeof REGIONS)[number] | undefined => R
 export const kind = (id: string): Kind => KINDS.find((k) => k.id === id) ?? KINDS[0];
 /** Actors spawned at once, at most (a whole gang is 5). */
 export const MAX_ACTORS = 5;
+/** 0.11.13: the user: "too many enemies fix that": at most 3 on the field at once against the child, 4 against the
+ *  adult, every Nemesis and minion counted. */
+export const fieldCap = (adult: boolean): number => (adult ? 4 : 3);
 
 /** All nemeses' records, by kind id. An older save's single record is Rhasgar's. */
 export type Pack = Record<string, Nemesis>;
@@ -202,7 +205,7 @@ export const storyMeeting = (map: string, adult: boolean, p: Progress, s: Story)
 };
 
 /** The actors to spawn for some kinds: each kind's count, at most MAX_ACTORS in all (the first kinds first). */
-export const actorsFor = (kinds: Kind[]): string[] => kinds.flatMap((k) => Array<string>(k.count).fill(k.id)).slice(0, MAX_ACTORS);
+export const actorsFor = (kinds: Kind[], max = MAX_ACTORS): string[] => kinds.flatMap((k) => Array<string>(k.count).fill(k.id)).slice(0, max);
 
 /** A story meeting beaten: what changes. */
 export const storyWon = (s: Story, id: Meeting["id"]): Story =>
@@ -218,7 +221,7 @@ export const SHADOW_LINE = "Shadow Link rises from the shadows, as in the Water 
 
 /** 0.9.1: Rhasgar's minions in the ambush, wave by wave (the game's own enemies; not a Lizalfos: his rules match that type).
  *  With him, at most MAX_ACTORS at once. The fight counts as a team of 4 for the stakes. */
-export const MINION_WAVES: readonly (readonly string[])[] = [["Enemy_Wolfos", "Enemy_Wolfos", "Enemy_Wolfos"], ["Enemy_Moblin_Club", "Enemy_Wolfos", "Enemy_Wolfos", "Enemy_Wolfos"]];   // 0.11.6: one more a wave (the attack turns keep it fair)
+export const MINION_WAVES: readonly (readonly string[])[] = [["Enemy_Wolfos", "Enemy_Wolfos"], ["Enemy_Moblin_Club"]];   // 0.11.13: the child's fights (Temple of Time, the ambush): 2 Wolfos, then a Moblin alone (was 3, then 4: "too many enemies")
 
 /** 0.11.6: Link's hits on a minion are held to its max life / this many: never a one-shot (the Moblin died to one
  *  kid-sword hit), whatever the sword; more hits as Rhasgar grows. */
