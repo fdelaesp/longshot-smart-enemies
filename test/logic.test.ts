@@ -213,6 +213,13 @@ export default {
     assert.equal(at(0.38, 1), 0);
   },
 
+  "0.8.1: the learned label brings its counter even under every trait's line": (_g, assert) => {
+    const r = remaps({ ...fresh(), arch: "A", dodge: 0.2 });
+    assert.ok(r.some((x) => x.command === "StepJump" && x.to === "jump"), JSON.stringify(r));
+    assert.equal(remaps({ ...fresh(), arch: "A", dodge: 0.5 }).filter((x) => x.command === "StepJump").length, 1, "never twice");
+    assert.ok(!remaps({ ...fresh(), arch: "N" }).some((x) => x.command === "StepJump"), "Wanderer: nothing extra");
+  },
+
   "0.7.24: windows with no fight leave skill alone (walking about does not wear the tier down)": (_g, assert) => {
     const h = { ...fresh(), seconds: 900, kill: 0.6, hurt: 0.1, tier: 1 as const };
     let x: Habits = h;

@@ -267,6 +267,18 @@ export const remaps = (h: Habits): Remap[] => {
   // Circling becomes closing in on players who shoot from range; walking becomes running on players who strafe.
   if (h.ranged >= 0.35) out.push({ command: "Strafe", to: "run", why: "ranged" });
   if (h.strafe >= 0.4) out.push({ command: "Walk", to: "run", why: "strafe" });
+  // 0.8.1: the learned label always brings its own counter, even when no single trait crossed its line (a "Dodger"
+  // whose dodge stayed under 0.35 got no answer at all: the live log showed only the [always] rules).
+  const byArch: Partial<Record<Arch, Remap>> = {
+    A: { command: "StepJump", to: "jump", why: "dodger" },
+    T: { command: "BasicAttack", to: "jump", why: "turtle" },
+    M: { command: "WalkBackwards", to: "jump", why: "masher" }, S: { command: "WalkBackwards", to: "jump", why: "spinner" },
+    J: { command: "WalkBackwards", to: "jump", why: "jumper" },
+    R: { command: "Strafe", to: "run", why: "archer" }, B: { command: "Strafe", to: "run", why: "bomber" },
+    D: { command: "Walk", to: "run", why: "duelist" },
+  };
+  const a = byArch[h.arch];
+  if (a && !out.some((r) => r.command === a.command)) out.push(a);
   return out;
 };
 
