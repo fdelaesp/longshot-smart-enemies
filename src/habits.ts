@@ -112,9 +112,13 @@ export const learn = (h: Habits, w: Window): Habits => {
     jumpslash: squash(n(w.jumpslashes) / w.seconds, 0.1),
     strafe: Math.min(1, n(w.strafeSeconds) / w.seconds),
     close: Math.min(1, n(w.closeSeconds) / w.seconds),
-    hurt: squash(n(w.hurts) / w.seconds, 0.1),
-    kill: squash(n(w.kills) / w.seconds, 0.03),
   };
+  // 0.7.24: skill moves only in windows with a fight in them (a hit, a kill or a hurt): walking about between
+  // fights read as "no kills" and wore the tier down (the user's Dodger tier 1 fell back to 0 on its own).
+  if (n(w.hits) + n(w.kills) + n(w.hurts) > 0) {
+    seen.hurt = squash(n(w.hurts) / w.seconds, 0.1);
+    seen.kill = squash(n(w.kills) / w.seconds, 0.03);
+  }
   // Shares only move when there was something to share (no hits in a window says nothing about ranged play).
   if (w.presses > 0) seen.whiff = Math.min(1, w.whiffs / w.presses);
   if (n(w.hits) > 0) seen.ranged = Math.min(1, n(w.rangedHits) / n(w.hits));
@@ -216,18 +220,27 @@ export const stepArchetype = (h: Habits, engaged = true): Habits => {
   return streak >= 2 ? { ...h, arch: best, challenger: "", streak: 0 } : { ...h, challenger: best, streak };
 };
 
+/** 0.7.24: the habits to go on with after a load: the save's (it goes back with the game's on a reload or an
+ *  older autosave) or the playthrough's copy in the profile store (written at every learning step), whichever has
+ *  learned longer, so a death, a reload or an autosave rotation never loses what was learned. Pure: tested. */
+export const pickHabits = (fromSave: Habits, fromRun: Habits | null): Habits =>
+  fromRun && fromRun.seconds > fromSave.seconds ? fromRun : fromSave;
+/** The profile store's habits by playthrough, the newest `keep` only (by learned seconds). Pure: tested. */
+export const keepRuns = (all: Record<string, Habits>, keep = 16): Record<string, Habits> =>
+  Object.fromEntries(Object.entries(all).sort((a, b) => b[1].seconds - a[1].seconds).slice(0, keep));
+
 export const skill = (h: Habits): number => h.kill * (1 - h.hurt);
 const SKILL_FROM = 300;   // seconds of fighting before the tier moves at all
 
-/** Tier 1 from skill 0.50, tier 2 from 0.65; down only 0.05 below those. */
+/** Tier 1 from skill 0.50, tier 2 from 0.65; down only 0.10 below those (0.7.24: sticky, was 0.05). */
 export const stepTier = (h: Habits): Habits => {
   if (h.seconds < SKILL_FROM) return { ...h, tier: 0 };
   const s = skill(h);
   let t = h.tier;
   if (s >= 0.65) t = 2;
   else if (s >= 0.5) t = Math.max(t, 1) as 0 | 1 | 2;
-  if (t === 2 && s < 0.6) t = 1;
-  if (t >= 1 && s < 0.45) t = 0;
+  if (t === 2 && s < 0.55) t = 1;
+  if (t >= 1 && s < 0.4) t = 0;
   return { ...h, tier: t };
 };
 

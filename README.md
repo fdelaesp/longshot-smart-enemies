@@ -151,9 +151,12 @@ python tools/ui_textures.py <your dump>/romfs     # run it in the installed mod'
 | Smart Dinolfos / Wolfos / club Moblin / ReDead places (auto) | empty | Their placements seen so far. |
 | Smart Lizalfos places (auto) | empty | Lizalfos placements seen so far. Empty it to stop swapping them. |
 | Smart Dodongo's Cavern Lizalfos places (auto) | empty | The same for the miniboss Lizalfos. |
+| Smarter drops (0.8.0) | on | Enemies may leave what you need: a heart when you are low (at a third of your hearts or less), ammo you own and are short of, rupees; a rare fairy from tough ones (Iron Knuckles, Stalfos, Lizalfos...). Never from swarms (Keese, Skulltulas) or nemeses. Coming into a dungeon prepared (a potion, fairy or milk in a bottle, every pouch half full) makes these likelier there, and Navi says so; an empty-handed entry gets a potion-shop hint. On top of the game's own drops. |
 | Debug log | off | What the mod does, in the mod's log every 10 seconds. |
 
 ## Status and limits (honest)
+
+- 0.7.24 / 0.8.0 (NOT gametested yet, code only): the learned play style now keeps through reloads, deaths and the game's rotating autosaves (it is kept per playthrough in the profile store too, and the longer-learned copy wins on load); skill (the tier) only moves in windows with a fight in them, so walking about no longer wears a tier down, and it drops only 0.10 below where it rose; "style learned" is said on load. Smarter drops and the preparation bonus as above. Unit tests: 36 passed.
 
 - Tested in the real game (Longshot 4.1.0, unattended test runs, adult Link in Hyrule Field with spawned smart
   enemies, the HarderCombat and NoHandHolding mods on as well):

@@ -1,7 +1,7 @@
 #:schema https://longshot.magicbean.dev/schemas/mod.schema.json
 id = "fdelaesp/smartenemies"
 name = "Smart Enemies"
-version = "0.7.23"
+version = "0.8.0"
 api = "0.1"
 runtime = "js"
 entry = "src/main.ts"
@@ -19,6 +19,13 @@ requires = [
 
 [game]
 builds = ["*"]
+
+[[settings]]
+id = "drops"
+type = "toggle"
+label = "Smarter drops"
+default = true
+help = "Enemies may leave what you need: a heart when you are low, ammo you own and are short of, rupees; a rare fairy from tough ones. Coming into a dungeon prepared (a potion or fairy in a bottle, pouches half full) makes them likelier there."
 
 [[settings]]
 id = "smart"

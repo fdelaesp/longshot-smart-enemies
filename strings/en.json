@@ -88,7 +88,12 @@
       "vague": "This place smells of old bones... Link, something down here doesn't like the light."
     },
     "escape": "Phew, we made it out! We can't win that fight yet... let's find what it needs first.",
-    "shadow_field": "Hey! Malon says a dark rider was seen in Hyrule Field... someone who looks [r]just like you[/r]!"
+    "shadow_field": "Hey! Malon says a dark rider was seen in Hyrule Field... someone who looks [r]just like you[/r]!",
+    "prep": {
+      "ready": "Hey! Potions and full pouches... You came ready! The monsters here will leave more behind.",
+      "bottle": "Listen! A bottle with a potion or a fairy in it could save you in here. The potion shops in Kakariko and Castle Town sell them.",
+      "ammo": "Watch out! Your pouches are half empty. Monsters here leave more behind for those who come ready."
+    }
   },
   "rhasgar": {
     "meet_1": "So you're the one cutting down my brothers. I am [r]Rhasgar[/r]. Remember the name... you won't live long enough to forget it.",

@@ -5,7 +5,7 @@ import type { Tests } from "longshot/testing";
 import { coopOn } from "../src/caps.ts";
 import { type Arch, type Habits, type Remap, type Window, PER_MAP, TOTAL, addExtras, addTempleExtras, type Extra, addSpots, emptyWindow, extrasText, mapOfFile,
   parseExtras, planExtras, remaps, decodeStyle, encodeStyle, fresh, fromStored, learn, parseSpots, pickAttackButton,
-  spotsText, stepArchetype, stepTier, darkRemaps } from "../src/habits.ts";
+  spotsText, stepArchetype, stepTier, darkRemaps, keepRuns, pickHabits } from "../src/habits.ts";
 import { levelOf } from "../src/hud.ts";
 import { enqueue, flowWords, runs, sayPicture, talkFrame } from "../src/say.ts";
 import { ESCAPE_AFTER, escapeStep, openGates, pickMap, npcSpeaker, padStep, pickNpc } from "../src/gates.ts";
@@ -203,14 +203,33 @@ export default {
     assert.ok(expert >= 9 && novice >= 9, `expert ${expert} novice ${novice}`);
   },
 
-  "tier has hysteresis: it drops only 0.05 below where it rose": (_g, assert) => {
+  "tier has hysteresis: it drops only 0.10 below where it rose (0.7.24)": (_g, assert) => {
     const at = (kill: number, tier: 0 | 1 | 2) => stepTier({ ...fresh(), seconds: 400, kill, hurt: 0, tier }).tier;
     assert.equal(at(0.66, 0), 2);
-    assert.equal(at(0.62, 2), 2);
-    assert.equal(at(0.58, 2), 1);
-    assert.equal(at(0.47, 1), 1);
+    assert.equal(at(0.57, 2), 2);
+    assert.equal(at(0.53, 2), 1);
+    assert.equal(at(0.42, 1), 1);
     assert.equal(at(0.47, 0), 0);
-    assert.equal(at(0.4, 1), 0);
+    assert.equal(at(0.38, 1), 0);
+  },
+
+  "0.7.24: windows with no fight leave skill alone (walking about does not wear the tier down)": (_g, assert) => {
+    const h = { ...fresh(), seconds: 900, kill: 0.6, hurt: 0.1, tier: 1 as const };
+    let x: Habits = h;
+    for (let i = 0; i < 30; i++) x = stepTier(learn(x, { ...emptyWindow(), seconds: 30, presses: 2 }));
+    assert.equal(x.kill, 0.6); assert.equal(x.tier, 1);
+    const y = learn(h, { ...emptyWindow(), seconds: 30, presses: 2, hits: 1 });
+    assert.ok(y.kill < 0.6, "a fight with no kill does count");
+  },
+
+  "0.7.24: a reload keeps the longer-learned habits (save or the playthrough's profile copy)": (_g, assert) => {
+    const s = { ...fresh(), seconds: 100, arch: "N" as Arch }, r = { ...fresh(), seconds: 700, arch: "A" as Arch, tier: 1 as const };
+    assert.equal(pickHabits(s, r).arch, "A");
+    assert.equal(pickHabits(r, s).arch, "A");
+    assert.equal(pickHabits(s, null), s);
+    const many = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`r${i}`, { ...fresh(), seconds: i }]));
+    const kept = keepRuns(many);
+    assert.equal(Object.keys(kept).length, 16); assert.ok("r19" in kept && !("r0" in kept));
   },
 
   "the label needs a 0.10 lead two steps in a row": (_g, assert) => {

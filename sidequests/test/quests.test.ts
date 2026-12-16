@@ -1,0 +1,60 @@
+// `Longshot.exe mod test .` runs these headless.
+import type { Tests } from "longshot/testing";
+import { ITEMS, news, padStep, view } from "../src/quests.ts";
+
+export default {
+  "nothing held: no quest found": (_g, assert) => {
+    assert.equal(view(new Set(), {}).length, 0);
+    assert.equal(view(new Set(), { skulltulas: 0, heartPieces: null }).length, 0);
+  },
+  "a trade item given away still counts: chain fills the earlier steps": (_g, assert) => {
+    const [q] = view(new Set(["Item_OddMushroom"]), {});
+    assert.equal(q.id, "biggoron");
+    assert.deepEqual(q.steps.slice(0, 5).map((s) => s.done), [true, true, true, true, false]);
+    assert.ok(q.next?.startsWith("Odd Potion"));
+    assert.ok(!q.done);
+  },
+  "the broken sword alone (Medigoron's knife) finds no trade quest": (_g, assert) => {
+    assert.equal(view(new Set(["Item_Sword_BrokenGiant"]), {}).length, 0);
+  },
+  "counters: skulltulas found at 1, steps by count": (_g, assert) => {
+    const [q] = view(new Set(), { skulltulas: 23 });
+    assert.equal(q.id, "skulltulas");
+    assert.deepEqual(q.steps.map((s) => s.done), [true, true, false, false, false, false]);
+  },
+  "not a chain: a bigger bag implies the smaller step, not the others": (_g, assert) => {
+    const [q] = view(new Set(["Item_Quiver_Large"]), {});
+    assert.equal(q.id, "games");
+    assert.deepEqual(q.steps.map((s) => s.done), [false, false, true, true, false, false, false, false]);
+  },
+  "news: a new quest, then a step": (_g, assert) => {
+    const a = view(new Set(["Item_DinFire"]), {});
+    assert.deepEqual(news([], a), ["New side quest: The Great Fairies"]);
+    const b = view(new Set(["Item_DinFire", "Item_NayruLove"]), {});
+    assert.deepEqual(news(a, b), ["The Great Fairies: Nayru's Love ✔"]);
+    assert.deepEqual(news(b, b), []);
+  },
+  "every item name is one of the game's (Item_ prefix, no typo'd duplicates)": (_g, assert) => {
+    assert.ok(ITEMS.every((i) => /^Item_[A-Za-z_]+$/.test(i)));
+  },
+  "pad: wraps, one move per push, B closes once": (_g, assert) => {
+    let s = { sel: 0, lastY: 0, lastB: true };
+    let r = padStep(s, true, false, 0, false, 3); assert.equal(r.sel, 2); assert.ok(r.moved);
+    r = padStep(r, true, false, 0, false, 3); assert.equal(r.sel, 2); assert.ok(!r.moved);
+    r = padStep(r, false, false, 0, true, 3); assert.ok(r.close);
+    s = { sel: 0, lastY: 0, lastB: false };
+    assert.equal(padStep(s, false, true, 0, false, 0).sel, 0, "empty log: no move");
+  },
+  "all: found quests first, then every other one not started, its first step the hint": (_g, assert) => {
+    const v = view(new Set(["Item_DinFire"]), {}, true);
+    assert.equal(v[0].id, "fairies"); assert.ok(v[0].started);
+    assert.equal(v.length, new Set(v.map((q) => q.id)).size, "no quest twice");
+    const b = v.find((q) => q.id === "bottles");
+    assert.ok(b && !b.started && b.next === b.steps[0].label);
+    assert.equal(view(new Set(), {}, true).filter((q) => q.started).length, 0);
+  },
+  "a big poe sold is still seen: the poe quest stays, its manual step next": (_g, assert) => {
+    const q = view(new Set(["Item_Bottle_BigPoe"]), {}).find((x) => x.id === "poes");
+    assert.ok(q && q.next?.startsWith("Sell 10"));
+  },
+} satisfies Tests;

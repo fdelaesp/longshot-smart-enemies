@@ -19,7 +19,7 @@ import content from "longshot/content";
 import log from "longshot/log";
 import rules from "longshot/rules";
 import { drawEnemyBars, drawLevel, hideHud } from "./hud.ts";
-import { say, sayFrame, sayHold, stopSay } from "./say.ts";
+import { navi, say, sayFrame, sayHold, stopSay } from "./say.ts";
 import { t } from "longshot/i18n";
 import { dungeonsDone, rhasgarKey, shadowKey, rhasgarTick, shadowTick, startRhasgar, startShadow, stopShadow } from "./shadow.ts";
 import { CEILING, NORMAL_MAX, setDamage, stopDamage } from "./caps.ts";
@@ -29,7 +29,8 @@ import { gateBounce, gatesFrame, gatesTick, openGates, startGates } from "./gate
 import { enterFx, fxFrame, fxHurt, stopFx } from "./fx.ts";
 import { enterMini, miniFrame, onLinkGuard, onLinkHurt, startMini, stopMini } from "./mini.ts";
 import type { Rule } from "longshot";
-import { type Habits, KINDS, DUNGEON_FOES, DUNGEON_SPEED, DUNGEON_DAMAGE, addExtras, addTempleExtras, isDungeon, isOpenField, addSpots, emptyWindow, encodeStyle, extrasText, fresh, fromStored, decodeStyle, learn, parseExtras,
+import { dropFor, filledBottles, isPrepared, readNeed } from "./drops.ts";
+import { type Habits, keepRuns, pickHabits, KINDS, DUNGEON_FOES, DUNGEON_SPEED, DUNGEON_DAMAGE, addExtras, addTempleExtras, isDungeon, isOpenField, addSpots, emptyWindow, encodeStyle, extrasText, fresh, fromStored, decodeStyle, learn, parseExtras,
   parseSpots, pickAttackButton, skill, spotsText, stepArchetype, stepTier } from "./habits.ts";
 import { ARMS, type Chain, DAMAGE_BY_TIER, type Move, choose, contextOf, newBandit, observe, predict, reward, vectors } from "./live.ts";
 
@@ -51,6 +52,15 @@ const LIVE_EVERY = 600;       // frames between the live bandit's picks (10 s)
 const HARD = ["Enemy_IronKnuckle_Silver", "Enemy_IronKnuckle_Black", "Enemy_IronKnuckle_White", "Enemy_MiddleBoss_IronKnuckle_Nabooru"];
 const SMART_FILES = [...KINDS.map((k) => `Enemy_M0ff06b13_${k.copy}`), ...HARD];
 const SAVE_KEY = "habits.v1";
+// 0.7.24: the playthrough's id lives in the save (copied into every autosave of it); its habits also live in the
+// profile store under that id, written at each learning step, so reloads and autosave slots never drop them.
+const RUN_KEY = "run.id", RUNS_KEY = "habits.byRun";
+let runId = "";
+const runHabits = (): Record<string, Habits> => {
+  const v = storage.profile.get(RUNS_KEY);
+  if (!v || typeof v !== "object") return {};
+  return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, h]) => [k, fromStored(h)]));
+};
 
 let habits: Habits = fresh();
 let frame = 0;
@@ -98,6 +108,20 @@ const gatesOn = (): boolean => get("gates") !== false && get("gates") !== 0;
 let gateMap = "";
 const miniOn = (): boolean => get("mini") !== false && get("mini") !== 0;
 const hudOn = (): boolean => get("hud") !== false && get("hud") !== 0;
+const dropsOn = (): boolean => get("drops") !== false && get("drops") !== 0;
+// 0.8.0: preparation, judged once per dungeon visit: a filled bottle and owned ammo at half or more.
+let prepared = false, prepMap = "";
+const prepCheck = (map: string): void => {
+  if (map === prepMap) return;
+  prepMap = map;
+  if (!isDungeon(map)) { prepared = false; return; }
+  const filled = filledBottles(), need = readNeed();
+  prepared = isPrepared(filled, need);
+  log.info(`smartenemies: ${map}: ${prepared ? "came prepared" : "not prepared"} (filled bottles ${filled}, arrows ${need.arrows?.have ?? "-"}/${need.arrows?.max ?? "-"}, bombs ${need.bombs?.have ?? "-"}/${need.bombs?.max ?? "-"})`);
+  if (prepared) navi("prep-ready", map, "navi.prep.ready");
+  else if (filled === 0) navi("prep-bottle", map, "navi.prep.bottle");
+  else navi("prep-ammo", map, "navi.prep.ammo");
+};
 let lateAt = -1;
 const debug = (): boolean => get("debug") === true || get("debug") === 1;
 
@@ -151,12 +175,21 @@ const loadHabits = (): void => guard("load", () => {
   const stored = storage.save.get(SAVE_KEY);
   if (debug()) sayHold(30);   // test runs: messages stay up long enough for a screenshot
   // ponytail: debug only, so a test run starts at the style setting's tier (no save holds habits there).
-  habits = stored == null && debug() ? decodeStyle(get("style")) : fromStored(stored);
+  const id = storage.save.get(RUN_KEY);
+  runId = typeof id === "string" && id ? id : `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
+  if (id !== runId && game.state().mode !== "title") storage.save.set(RUN_KEY, runId);   // committed with the next save, then in every autosave
+  const fromRun = runHabits()[runId] ?? null;
+  habits = stored == null && fromRun == null && debug() ? decodeStyle(get("style")) : pickHabits(fromStored(stored), fromRun);
   if (debug()) log.info(`smartenemies: habits ${JSON.stringify(habits)}`);
+  if (habits.seconds > 0 && storage.save.slot() !== null) {
+    log.info(`smartenemies: style learned: ${habits.arch} (tier ${habits.tier}, ${Math.round(habits.seconds)} s of play, run ${runId}${fromRun && fromRun === habits ? ", from the profile" : ""})`);
+    show("msg.style", { style: t(`style.${habits.arch}`), tier: habits.tier });
+  }
 });
 
 const saveHabits = (): void => guard("save", () => {
   if (storage.save.slot() !== null) storage.save.set(SAVE_KEY, habits);
+  if (runId) storage.profile.set(RUNS_KEY, keepRuns({ ...runHabits(), [runId]: habits }));
   const style = encodeStyle(habits);
   if (get("style") !== style) settings.set("style", style);
 });
@@ -385,6 +418,8 @@ guard("start", () => {
     for (const k of ["a", "b", "x", "y"]) if (frame - pressedAt[k] <= 20) votes[k] = (votes[k] ?? 0) + 1;
   }));
 
+  actors.died.on((e) => guard("drops", () => { if (dropsOn() && e.type.startsWith("Enemy_")) dropFor(e.actor, e.key, e.type, prepared); }));
+
   game.mapLoaded.on((e) => guard("map", () => { jEvent("scene", { map: e.map, life: player.state()?.life, maxLife: player.state()?.maxLife }); enterMap(e.map); if (miniOn()) { enterMini(e.map); enterFx(e.map); } scanMap(e.map); }));
   if (miniOn()) startMini();
 
@@ -401,6 +436,7 @@ guard("start", () => {
       if (gatesOn()) gatesFrame(st.mode === "paused");
       if (st.mode !== "play") return;
       if (frame % 60 === 30) journalFrame();
+      if (frame % 60 === 50 && dropsOn() && st.map) prepCheck(st.map);
       if (frame % 60 === 0) { enterMap(st.map ?? ""); if (miniOn()) { enterMini(st.map ?? ""); enterFx(st.map ?? ""); } scanMap(st.map ?? ""); }
       if (frame % 300 === 5 && get("smart") !== false) {
         // ponytail: debug test runs see late game (8 dungeons) 60 s after debug is first seen on; the clock restarts if
