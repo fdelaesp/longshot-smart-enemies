@@ -75,13 +75,13 @@ export const loss = (n: Nemesis, map: string): Nemesis =>
 export type Kind = { id: string; name: string; base: string; count: number; taken: number; dealt: number; roams: boolean; region?: string; boss?: boolean; leader?: boolean };
 export const KINDS: Kind[] = [
   { id: "Rhasgar", name: "Rhasgar the Scaled", base: "Enemy_Lizalfos", count: 1, taken: 1, dealt: 1, roams: true },
-  // 0.11.24: "a moblin is not very good as a nemesis": Gorrak is a White Wolfos (a forest alpha), Grumm a Flare Dancer
+  // 0.11.24: "a moblin is not very good as a nemesis": Gorrak is a White Wolfos (a forest alpha), Grumm a Flare Dancer; 0.11.25: the Flare Dancer never fought outside its room (run-004517: life 42/42, Link untouched), so Grumm is a Black Iron Knuckle
   { id: "Gorrak", name: "Gorrak the White Fang", base: "Enemy_Wolfos_White", count: 1, taken: 1, dealt: 1.15, roams: true },
   { id: "Bones", name: "the Bone Brothers", base: "Enemy_Stalfos", count: 2, taken: 1, dealt: 1, roams: true },
   { id: "Vessa", name: "Vessa, Ganon's Blade", base: "Enemy_MiddleBoss_GerudoThief", count: 1, taken: 0.7, dealt: 1.5, roams: false },
   // 0.10: regional lieutenants, each Rhasgar's in its region (never alone, never in the castle team)
   { id: "Zorlak", name: "Zorlak the Drowned", base: "Enemy_Dinolfos", count: 1, taken: 0.9, dealt: 1.2, roams: false, region: "zora" },
-  { id: "Grumm", name: "Grumm the Cinder Dancer", base: "Enemy_MiddleBoss_FlareDancer", count: 1, taken: 0.9, dealt: 1.2, roams: false, region: "goron" },
+  { id: "Grumm", name: "Grumm the Cinder Knight", base: "Enemy_IronKnuckle_Black", count: 1, taken: 0.9, dealt: 1.2, roams: false, region: "goron" },
   // 0.11: the final boss the mercenaries summon (Ganon's Castle, and Castle Town after the six medallions)
   // 0.11: the gang's true leader, a captain of the Hylian Guard turned to Ganondorf (an Iron Knuckle in Hyrule's colours)
   { id: "Captain", name: "Captain Varek of the Hylian Guard", base: "Enemy_IronKnuckle_Silver", count: 1, taken: 0.6, dealt: 1.4, roams: false, leader: true },
@@ -96,7 +96,7 @@ export const REGIONS: { id: string; maps: RegExp; lt: string; waves: readonly (r
   { id: "zora", maps: /^(ZoraRiver|ZoraDomain|ZoraFountain|LakeHylia)/, lt: "Zorlak", waves: [["Enemy_Octorok", "Enemy_Tektite_Blue"], ["Enemy_Tektite_Blue", "Enemy_Tektite_Blue"]],
     line: "Zorlak the Drowned, Rhasgar's lieutenant, is terrorizing the Zoras!" },
   { id: "goron", maps: /^(DeathMountain|GoronCity)/, lt: "Grumm", waves: [["Enemy_Keese_Fire", "Enemy_Keese_Fire"], ["Enemy_Keese_Fire", "Enemy_Keese_Fire"]],
-    line: "Grumm the Cinder Dancer, Rhasgar's lieutenant, is terrorizing the Gorons!" },
+    line: "Grumm the Cinder Knight, Rhasgar's lieutenant, is terrorizing the Gorons!" },
   // 0.11: the Hylian lands (adult Castle Town and Kakariko): Captain Varek himself leads the raid
   { id: "hylian", maps: /^(Market_Adult|KakarikoVillage_Adult)/, lt: "Captain", waves: [["Enemy_Stalchild", "Enemy_Stalchild"], ["Enemy_ReDead"]],
     line: "Captain Varek of the Hylian Guard rides in! The Hylians cower." },
@@ -335,7 +335,7 @@ export const LINES: Record<string, { first: string; again: string }> = {
   Zorlak: { first: "Zorlak: \"The river is ours now, little hero.\"", again: "Zorlak: \"The water remembers you. So do I.\"" },
   Captain: { first: "Captain Varek: \"I swore an oath to Hyrule once. Ganondorf pays better.\"", again: "Captain Varek: \"Kneel, boy.\"" },
   Shadow: { first: "Shadow Link: \"...\"", again: "Shadow Link: \"...\"" },
-  Grumm: { first: "Grumm: \"The mountain's fire dances for me, boy.\"", again: "Grumm: \"Back again? Then burn again.\"" },
+  Grumm: { first: "Grumm: \"This armor was forged in the crater, boy. Your blade will not bite.\"", again: "Grumm: \"Back again? My axe remembers you.\"" },
 };
 export const TEAM_LINE = "\"Together, then!\" The nemeses have joined forces.";
 
@@ -471,9 +471,9 @@ export const LORE: readonly { id: string; maps: readonly string[]; lines: readon
     "\"Zorlak the Drowned fouls our river. He serves the lizard warrior.\"",
     "\"Zorlak is strongest in the water. Fight him on dry stone.\""] },
   { id: "Grumm", maps: ["GoronCity_", "DeathMountainTrail_"], lines: [
-    "\"A dancer made of fire took the mountain path, brother! Grumm, he calls himself. Rhasgar's man.\"",
-    "\"Grumm's flames fall away when he stops to spin. Hook him or strike his core then, brother.\"",
-    "\"Grumm crawled out of the crater the day Volvagia woke. The fire obeys him, brother.\""] },
+    "\"A knight in black armor took the mountain path, brother! Grumm, he calls himself. Rhasgar's man.\"",
+    "\"Grumm's axe is slow, brother. Dodge the big swing, then strike his back before he turns.\"",
+    "\"Grumm's armor was forged in the crater the day Volvagia woke. It cracks a little with every hit, brother.\""] },
   { id: "Vessa", maps: ["GerudoFortress_", "GerudoValley_", "DesertColossus_"], lines: [
     "\"Vessa was one of us, until she swore her blades to Ganondorf alone.\"",
     "\"Vessa's twin blades are fast. Keep your shield up and wait for her to tire.\""] },
