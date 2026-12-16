@@ -156,6 +156,9 @@ python tools/ui_textures.py <your dump>/romfs     # run it in the installed mod'
 
 ## Status and limits (honest)
 
+- 0.9.0: side-quest gates (the user's "all the quests", picked by a research tournament): King Dodongo needs any bottle, Barinade the Silver or Golden Scale, Volvagia a bigger quiver or bomb bag, Morpha Farore's Wind or Double Magic, Twinrova (Kotake, Koume and the fused form) Nayru's Love; Bongo Bongo (Ice Arrows) and the Nabooru Iron Knuckle (Biggoron's Sword) as before. The boss takes no damage until the item is had; any unreadable item name opens the gate; the "gates" setting turns all off; Navi's way out of a shut boss room for each. Ganondorf (Stone of Agony) is written but off until a way out of his tower is proven. Gametested with a test kit that spawns each boss, hits it, grants the item, hits again: Barinade, Volvagia, Morpha and Kotake took 0 then 4 (run-020504, run-021337). King Dodongo: the gate shuts, but a spawned King Dodongo takes no plain damage at all, so its opening could not be shown outside his room. With the Side Quest Log mod on, this mod leaves it the pause-menu button (the menu holds two mods' buttons) and its log names each gate's boss.
+- 0.8.1 proven in game: a Dodger style gives "StepJump->jump [dodger]" (run-014157); a drop spawned on a kill, "drop Obj_Heart from Enemy_Lizalfos: made" (run-015654).
+
 - 0.7.24 / 0.8.0 (NOT gametested yet, code only): the learned play style now keeps through reloads, deaths and the game's rotating autosaves (it is kept per playthrough in the profile store too, and the longer-learned copy wins on load); skill (the tier) only moves in windows with a fight in them, so walking about no longer wears a tier down, and it drops only 0.10 below where it rose; "style learned" is said on load. Smarter drops and the preparation bonus as above. Unit tests: 36 passed.
 
 - Tested in the real game (Longshot 4.1.0, unattended test runs, adult Link in Hyrule Field with spawned smart

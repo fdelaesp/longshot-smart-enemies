@@ -15,11 +15,21 @@ import log from "longshot/log";
 import files from "longshot/files";
 import input from "longshot/input";
 import world from "longshot/world";
+import mods from "longshot/mods";
 import { type Rule, has } from "longshot";
 
 const heldOk = (item: string): boolean | null => {
   try { const n = items.held(item); return n == null ? null : n > 0; } catch { return null; }
 };
+/** Any of these held (any tier, any bottle content): null if ANY read is null, so an unreadable name is no gate.
+ *  Pure over `read`: tested. */
+export const anyOf = (names: readonly string[], read: (n: string) => number | null): boolean | null => {
+  let ok = false;
+  for (const n of names) { let v: number | null; try { v = read(n); } catch { v = null; } if (v == null) return null; if (v > 0) ok = true; }
+  return ok;
+};
+const anyHeld = (...names: string[]) => (): boolean | null => anyOf(names, (n) => items.held(n));
+export const BOTTLES = ["Item_Bottle", "Item_Bottle_Empty", "Item_Bottle_Milk", "Item_Bottle_HalfMilk", "Item_Bottle_Letter", "Item_Bottle_Bug", "Item_Bottle_Fish", "Item_Bottle_Fairy", "Item_Bottle_Poe", "Item_Bottle_BigPoe", "Item_Bottle_BlueFire", "Item_Bottle_RedPotion", "Item_Bottle_GreenPotion", "Item_Bottle_BluePotion"];
 const sword = (): boolean | null => {
   try {
     const t = game.flags.text("PlayerStatus.EquipWeapon");
@@ -28,10 +38,20 @@ const sword = (): boolean | null => {
   } catch { return null; }
 };
 
+export const GANONDORF_GATE = false;   // ponytail: on once a gametest shows world.travel works from Ganondorf's tower
 /** Each gate: the boss it closes, the test that opens it, where it is told before the fight, and its hint. */
 export const GATES = [
-  { id: "bongo", target: "Enemy_DungeonBoss_BongoBongo", ok: () => heldOk("Item_Arrow_Ice"), item: "item.bongo" },
-  { id: "nabooru", target: "Enemy_MiddleBoss_IronKnuckle_Nabooru", ok: sword, item: "item.nabooru" },
+  { id: "bongo", targets: ["Enemy_DungeonBoss_BongoBongo"], ok: () => heldOk("Item_Arrow_Ice"), item: "item.bongo" },
+  { id: "nabooru", targets: ["Enemy_MiddleBoss_IronKnuckle_Nabooru"], ok: sword, item: "item.nabooru" },
+  // 0.9.0, the side-quest gates (sidequest-gate-plan-final.md: the user's "all the quests", picked by a tournament).
+  // Every actor and item name below is in the game's RomFS (Pack/Actor); each read fails open (null: no gate).
+  { id: "dodongo", targets: ["Enemy_DungeonBoss_Dodongo"], ok: anyHeld(...BOTTLES), item: "item.dodongo" },
+  { id: "barinade", targets: ["Enemy_DungeonBoss_Barinade"], ok: anyHeld("Item_Scale_Silver", "Item_Scale_Gold"), item: "item.barinade" },
+  { id: "volvagia", targets: ["Enemy_DungeonBoss_Volvagia"], ok: anyHeld("Item_Quiver_Medium", "Item_Quiver_Large", "Item_BombBag_Medium", "Item_BombBag_Large"), item: "item.volvagia" },
+  { id: "morpha", targets: ["Enemy_DungeonBoss_Morpha"], ok: anyHeld("Item_FaroreWind", "Item_FairyBless_MPDouble"), item: "item.morpha" },
+  { id: "twinrova", targets: ["Enemy_DungeonBoss_Kotake", "Enemy_DungeonBoss_Koume", "Enemy_DungeonBoss_Twinrova"], ok: anyHeld("Item_NayruLove"), item: "item.twinrova" },
+  // Ganondorf only, never Ganon (no clean way out of the collapse). Off until world.travel from the tower is proven.
+  ...(GANONDORF_GATE ? [{ id: "ganondorf", targets: ["Enemy_DungeonBoss_Ganondorf"], ok: anyHeld("Item_AgonyStone"), item: "item.ganondorf" }] : []),
 ] as const;
 
 /** Each warning: the towns where someone there tells it first (when Link walks up to them), the NPCs that may
@@ -41,6 +61,12 @@ export const WARNINGS = [
   { id: "nabooru", hint: "hint.nabooru", towns: ["GerudoFortress", "GerudoValley", "DesertColossus"], npcs: ["Npc_Gerudo", "Npc_"], dungeon: "SpiritTemple" },
   { id: "ice", hint: "hint.ice", towns: ["ZoraFountain", "ZoraDomain", "ZorasFountain"], npcs: ["Npc_Zora", "Npc_"], dungeon: "IceCavern" },
   { id: "well", hint: "hint.well", towns: ["KakarikoVillage"], npcs: ["Npc_Kakariko", "Npc_"], dungeon: "BottomOfTheWell" },
+  { id: "dodongo", hint: "hint.dodongo", towns: ["KakarikoVillage_Child", "DeathMountainTrail"], npcs: ["Npc_Kakariko", "Npc_"], dungeon: "DodongoCavern" },
+  { id: "barinade", hint: "hint.barinade", towns: ["ZoraDomain", "ZorasDomain", "ZoraRiver"], npcs: ["Npc_Zora", "Npc_"], dungeon: "InsideJabuJabuBelly" },
+  { id: "volvagia", hint: "hint.volvagia", towns: ["GoronCity"], npcs: ["Npc_Goron", "Npc_"], dungeon: "FireTemple" },
+  { id: "morpha", hint: "hint.morpha", towns: ["LakeHylia"], npcs: ["Npc_", "Npc_"], dungeon: "WaterTemple" },
+  { id: "twinrova", hint: "hint.twinrova", towns: ["GerudoFortress", "DesertColossus"], npcs: ["Npc_Gerudo", "Npc_"], dungeon: "SpiritTemple" },
+  ...(GANONDORF_GATE ? [{ id: "ganondorf", hint: "hint.ganondorf", towns: ["KakarikoVillage"], npcs: ["Npc_Kakariko", "Npc_"], dungeon: "InsideGanonCastle" }] : []),
 ] as const;
 
 /** A speaker for an NPC's actor name (the game's names are ids, not names). Pure: tested. */
@@ -62,14 +88,20 @@ let told: Record<string, boolean> = {};
 let seed = 0;
 let probed = "";
 const heardHere = new Set<string>();   // test runs: each warning once a session (the harness save has heard them)
-let rule: Record<string, Rule | null> = {};
+let rule: Record<string, { remove(): void } | null> = {};
+/** One damage rule per target (Twinrova has three forms), removed together. */
+const ruleOn = (targets: readonly string[], scale: number): { remove(): void } => {
+  const rs: Rule[] = targets.map((target) => rules.damageDealt.add({ scale, where: { target } }));
+  return { remove: () => { for (const r of rs) { try { r.remove(); } catch { /* gone */ } } } };
+};
 let bounced: Record<string, boolean> = {};
 let stuck: Record<string, number> = {};   // seconds Link has stayed by a shut boss since its reminder
 
 /** A shut boss holds Link in its room: after the reminder, this many seconds by it and Navi takes him back to the
  *  dungeon's entrance, so a hard gate can never lock a save in. Pure: tested. */
 export const ESCAPE_AFTER = 25;   // gatesTick runs every 60 game frames (main.ts): about a second each
-const ESCAPE_TO: Record<string, string> = { bongo: "Graveyard", nabooru: "DesertColossus" };
+const ESCAPE_TO: Record<string, string> = { bongo: "Graveyard", nabooru: "DesertColossus", dodongo: "DeathMountainTrail",
+  barinade: "ZorasFountain", volvagia: "DeathMountainCrater", morpha: "LakeHylia", twinrova: "DesertColossus", ganondorf: "InsideGanonCastle" };
 let escaped = false;
 /** The destination map whose name starts with this place's (world.travel takes only those names). Pure: tested. */
 export const pickMap = (names: readonly string[], place: string): string | null =>
@@ -259,7 +291,7 @@ const tick = (map: string, entered: boolean, debug: boolean): void => {
     state[g.id] = ok;
     const shut = ok === false;   // null: unknown, no gate
     if (shut && !rule[g.id]) {
-      rule[g.id] = rules.damageDealt.add({ scale: 0, where: { target: g.target } });
+      rule[g.id] = ruleOn(g.targets, 0);
       log.info(`smartenemies: gate ${g.id} shut (${g.item} missing)`);
     } else if (!shut && rule[g.id]) {
       rule[g.id]!.remove(); rule[g.id] = null;
@@ -288,7 +320,7 @@ const tick = (map: string, entered: boolean, debug: boolean): void => {
   }
   for (const g of GATES) {   // the way out of a shut boss's room
     if (!rule[g.id] || !p) { stuck[g.id] = 0; continue; }
-    const near = actors.list({ type: g.target, near: { position: p, within: 40 }, limit: 1 }).length > 0;
+    const near = g.targets.some((type) => actors.list({ type, near: { position: p, within: 40 }, limit: 1 }).length > 0);
     const r = escapeStep(stuck[g.id] ?? 0, near, !!bounced[g.id]);
     stuck[g.id] = r.seconds;
     if (r.go) {   // out of the dungeon, by the place its hints are told; the dungeon's own entrance if that fails
@@ -311,15 +343,17 @@ const tick = (map: string, entered: boolean, debug: boolean): void => {
 };
 
 /** Each frame from main (cheap): the paused-only fallback panel. */
+let sqlOn = false;   // the Side Quest Log has the pause menu: this log's paused panel stays off (it showed through its page)
 export const gatesFrame = (paused: boolean): void => {
-  if (!byButton && (paused !== !!pausePanel)) pausedPanel(paused);
+  if (buttonAt > 0 && --buttonAt === 0) addQuestButton();
+  if (!byButton && !sqlOn && (paused !== !!pausePanel)) pausedPanel(paused);
   // B reaches the game's menu, not the log: the log goes when the menu does (the game back in play)
   if (!paused && (win?.isMounted || padSub) && !closing) closeLog();
 };
 
 /** A hit on a shut boss: one reminder, so a player who skipped the hints knows why and how to get out. */
 export const gateBounce = (target: string): void => {
-  const g = GATES.find((x) => x.target === target && rule[x.id]);
+  const g = GATES.find((x) => (x.targets as readonly string[]).includes(target) && rule[x.id]);
   if (!g || bounced[g.id]) return;
   bounced[g.id] = true;
   navi(`bounce-${g.id}`, "boss", `navi.${g.id}.clear`);
@@ -330,6 +364,15 @@ export const startGates = (): void => {
   storage.save.loaded.on(() => { load(); bounced = {}; stuck = {}; });
   load();
   loadQuestTex();
+  buttonAt = 300;   // 0.9.0: decided 5 s in, once every mod has started: the pause menu holds only 2 mods' buttons
+  log.info("smartenemies: quest log button decided in 5 s");
+};
+
+let buttonAt = -1;
+/** 0.9.0: the Side Quest Log (fdelaesp/sidequests) running takes the pause-menu button (its log names each gate's
+ *  boss too); this log then shows as the panel while paused. */
+const addQuestButton = (): void => {
+  try { if (mods.running("fdelaesp/sidequests")) { sqlOn = true; if (pausePanel) pausedPanel(false); log.info("smartenemies: Side Quest Log is on: it has the pause menu (each gate's boss is in its log)"); return; } } catch { /* no mods API: add ours */ }
   try {
     if (has("game.pauseMenu.addButton")) {
       const b = game.pauseMenu.addButton({ label: t("quest.button") });

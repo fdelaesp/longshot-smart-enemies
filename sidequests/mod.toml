@@ -1,7 +1,7 @@
 #:schema https://longshot.magicbean.dev/schemas/mod.schema.json
 id = "fdelaesp/sidequests"
 name = "Side Quest Log"
-version = "0.2.0"
+version = "0.3.0"
 api = "0.1"
 runtime = "js"
 entry = "src/main.ts"

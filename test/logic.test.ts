@@ -8,7 +8,7 @@ import { type Arch, type Habits, type Remap, type Window, PER_MAP, TOTAL, addExt
   spotsText, stepArchetype, stepTier, darkRemaps, keepRuns, pickHabits } from "../src/habits.ts";
 import { levelOf } from "../src/hud.ts";
 import { enqueue, flowWords, runs, sayPicture, talkFrame } from "../src/say.ts";
-import { ESCAPE_AFTER, escapeStep, openGates, pickMap, npcSpeaker, padStep, pickNpc } from "../src/gates.ts";
+import { BOTTLES, ESCAPE_AFTER, GATES, GANONDORF_GATE, anyOf, escapeStep, openGates, pickMap, npcSpeaker, padStep, pickNpc } from "../src/gates.ts";
 import { miniRuleCount, startMini, stopMini } from "../src/mini.ts";
 import { BURN, stopFx } from "../src/fx.ts";
 import { CEILING, EARLY_MAX, NORMAL_MAX, finalHit, globalScale, hitsToDie } from "../src/caps.ts";
@@ -211,6 +211,20 @@ export default {
     assert.equal(at(0.42, 1), 1);
     assert.equal(at(0.47, 0), 0);
     assert.equal(at(0.38, 1), 0);
+  },
+
+  "0.9.0 gates: any-of fails open on any unreadable name; Twinrova's three forms; Ganondorf off, never Ganon": (_g, assert) => {
+    const r = (m: Record<string, number | null>) => (n: string) => (n in m ? m[n] : 0);
+    assert.equal(anyOf(["a", "b"], r({ a: 0, b: 1 })), true);
+    assert.equal(anyOf(["a", "b"], r({ a: 0, b: 0 })), false);
+    assert.equal(anyOf(["a", "b"], r({ a: 1, b: null })), null, "one unread name: no gate, even with another held");
+    assert.equal(anyOf(["a"], () => { throw new Error("x"); }), null);
+    assert.equal(BOTTLES.length, 14);
+    const ids = GATES.map((g) => g.id);
+    for (const id of ["bongo", "nabooru", "dodongo", "barinade", "volvagia", "morpha", "twinrova"]) assert.ok(ids.includes(id as never), id);
+    assert.equal((GATES.find((g) => g.id === "twinrova")!.targets as readonly string[]).length, 3);
+    assert.ok(!GATES.some((g) => (g.targets as readonly string[]).includes("Enemy_DungeonBoss_Ganon")), "never Ganon");
+    assert.equal(ids.includes("ganondorf" as never), GANONDORF_GATE);
   },
 
   "0.8.1: the learned label brings its counter even under every trait's line": (_g, assert) => {

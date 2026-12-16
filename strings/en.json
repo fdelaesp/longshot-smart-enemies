@@ -32,11 +32,23 @@
     "bongo": "They say a thing beats its drum in the dark beneath the graveyard. Old folk swear only the desert's cold could ever still those hands...",
     "nabooru": "Our leader's iron guard laughs at ordinary blades. Only a sword forged for a giant has ever bitten through it.",
     "ice": "The white wolf of the frozen cave... its bite steals the warmth from your bones. Warriors who went in carried fire with them.",
-    "well": "Something lives at the bottom of the old well. It flinches from the plainest stick of the forest, they say... and the dead sleep to the song of the sun."
+    "well": "Something lives at the bottom of the old well. It flinches from the plainest stick of the forest, they say... and the dead sleep to the song of the sun.",
+    "dodongo": "Folk who go up the mountain without a bottle come back down hungry... or don't come back. Anju by the well pays one for her lost Cuccos.",
+    "barinade": "Only one who has passed our diving rite may raise a hand inside Lord Jabu-Jabu. Try the dive at the top of the falls.",
+    "volvagia": "Only a sworn brother of the Gorons can wound the dragon of the mountain, brother. Prove your aim at Kakariko's gallery, or your bombs at the bowling alley.",
+    "morpha": "The lake's sickness is the Fountain's own blessed water gone foul. Only a Great Fairy's gift can touch it, they say.",
+    "twinrova": "Our mothers' magic burns any shield of steel. The fairy of the Colossus knows a better one.",
+    "ganondorf": "The family in the House of Skulltula was cursed by greed... the same greed as the King of Thieves. Break it, and you'll feel his weakness."
   },
   "item": {
     "bongo": "Ice Arrows",
-    "nabooru": "Biggoron's Sword (equipped)"
+    "nabooru": "Biggoron's Sword (equipped)",
+    "dodongo": "Any bottle",
+    "barinade": "Silver or Golden Scale",
+    "volvagia": "A bigger quiver or bomb bag",
+    "morpha": "Farore's Wind or Double Magic",
+    "twinrova": "Nayru's Love",
+    "ganondorf": "Stone of Agony (20 Gold Skulltula tokens)"
   },
   "quest": {
     "title": "Quest Log",
@@ -46,14 +58,26 @@
       "bongo": "Bongo Bongo, Shadow Temple: it cannot be hurt without the [r]Ice Arrows[/r] (Gerudo Training Ground).",
       "nabooru": "The Iron Knuckle in the Spirit Temple: equip [r]Biggoron's Sword[/r] to break its guard.",
       "ice": "White Wolfos, Ice Cavern: block its leap with your [r]shield[/r], burn it with [r]fire[/r] or blast it with [r]bombs[/r]. Mash [r]A[/r] if it freezes you.",
-      "well": "Dead Hand, Bottom of the Well: weak to [r]Deku Sticks[/r]; the [r]Sun's Song[/r] stuns the dead."
+      "well": "Dead Hand, Bottom of the Well: weak to [r]Deku Sticks[/r]; the [r]Sun's Song[/r] stuns the dead.",
+      "dodongo": "King Dodongo, Dodongo's Cavern: it shrugs off blows from anyone who comes empty-handed. Carry [r]a bottle[/r] (Anju's Cuccos in Kakariko, or Talon's Cucco game at Lon Lon Ranch).",
+      "barinade": "Barinade, inside Lord Jabu-Jabu: only one who passed the Zoras' diving rite may strike within him. Win the [r]Silver Scale[/r] at the diving game in Zora's Domain.",
+      "volvagia": "Volvagia, Fire Temple: only a sworn brother of the Gorons may wound the mountain's dragon. Win a [r]bigger quiver[/r] (Kakariko shooting gallery) or a [r]bigger bomb bag[/r] (Bombchu Bowling, or the rolling Goron as a child).",
+      "morpha": "Morpha, Water Temple: the Fountain's water gone foul yields only to a fairy's gift. [r]Farore's Wind[/r] (Great Fairy, Zora's Fountain, as a child) or [r]Double Magic[/r] (Great Fairy, Death Mountain Crater; get the summit fairy's Magic first).",
+      "twinrova": "Twinrova, Spirit Temple: the witches' magic burns any shield of steel. Get [r]Nayru's Love[/r] from the Great Fairy of the Desert Colossus (bombs and Zelda's Lullaby; needs magic).",
+      "ganondorf": "Ganondorf: a greed like his own curses a family in Kakariko. Free them with [r]20 Gold Skulltula tokens[/r]: their [r]Stone of Agony[/r] lets you feel what is hidden in him."
     },
     "back": "Back",
     "names": {
       "bongo": "The Drum in the Dark",
       "nabooru": "The Iron Guard",
       "ice": "The White Wolf",
-      "well": "What Lives in the Well"
+      "well": "What Lives in the Well",
+      "dodongo": "The Dodongo's Hunger",
+      "barinade": "The Rite of the Deep",
+      "volvagia": "Sworn to the Mountain",
+      "morpha": "The Fouled Fountain",
+      "twinrova": "The Witches' Fire and Ice",
+      "ganondorf": "The Cursed Family"
     },
     "unknown": "Not yet heard of.",
     "select": "Select"
@@ -93,6 +117,30 @@
       "ready": "Hey! Potions and full pouches... You came ready! The monsters here will leave more behind.",
       "bottle": "Listen! A bottle with a potion or a fairy in it could save you in here. The potion shops in Kakariko and Castle Town sell them.",
       "ammo": "Watch out! Your pouches are half empty. Monsters here leave more behind for those who come ready."
+    },
+    "dodongo": {
+      "vague": "Listen... something huge is breathing down here. We should carry a bottle, just in case!",
+      "clear": "It just eats your hits! Hmm... Anju in Kakariko gives a bottle for her Cuccos. Maybe come back with one?"
+    },
+    "barinade": {
+      "vague": "This is Jabu-Jabu's belly... The Zoras say only a true diver may fight in here.",
+      "clear": "Your hits don't land! The Zoras said only someone who passed their diving rite... the Silver Scale!"
+    },
+    "volvagia": {
+      "vague": "It's so hot... Darunia's people say only their sworn brothers can hurt what sleeps down here.",
+      "clear": "It won't even flinch! The Gorons said a sworn brother... win a bigger quiver or bomb bag first!"
+    },
+    "morpha": {
+      "vague": "This water feels... wrong. Like it's alive. A Great Fairy's blessing might help us here.",
+      "clear": "The water just closes around your sword! A Great Fairy's gift... Farore's Wind, or the Crater fairy's magic!"
+    },
+    "twinrova": {
+      "vague": "Two voices... cackling. Nabooru said their magic burns through steel shields!",
+      "clear": "Their magic shrugs you off! The Colossus fairy's barrier... Nayru's Love!"
+    },
+    "ganondorf": {
+      "vague": "This is his castle... Link, I can feel something hidden here that we can't sense yet.",
+      "clear": "He laughs at your blade! The cursed family's stone... 20 Gold Skulltula tokens!"
     }
   },
   "rhasgar": {

@@ -31,11 +31,11 @@ export default {
     const a = view(new Set(["Item_DinFire"]), {});
     assert.deepEqual(news([], a), ["New side quest: The Great Fairies"]);
     const b = view(new Set(["Item_DinFire", "Item_NayruLove"]), {});
-    assert.deepEqual(news(a, b), ["The Great Fairies: Nayru's Love ✔"]);
+    assert.deepEqual(news(a, b), ["The Great Fairies: Nayru's Love done"]);
     assert.deepEqual(news(b, b), []);
   },
   "every item name is one of the game's (Item_ prefix, no typo'd duplicates)": (_g, assert) => {
-    assert.ok(ITEMS.every((i) => /^Item_[A-Za-z_]+$/.test(i)));
+    assert.ok(ITEMS.every((i) => /^(Item|Armor)_[A-Za-z_]+$/.test(i)));
   },
   "pad: wraps, one move per push, B closes once": (_g, assert) => {
     let s = { sel: 0, lastY: 0, lastB: true };
@@ -56,5 +56,10 @@ export default {
   "a big poe sold is still seen: the poe quest stays, its manual step next": (_g, assert) => {
     const q = view(new Set(["Item_Bottle_BigPoe"]), {}).find((x) => x.id === "poes");
     assert.ok(q && q.next?.startsWith("Sell 10"));
+  },
+  "0.3.0: gate quests say what they open, found or not": (_g, assert) => {
+    const v = view(new Set(), {}, true);
+    assert.ok(v.find((q) => q.id === "bottles")?.needed?.includes("King Dodongo"));
+    assert.ok(v.find((q) => q.id === "games")?.needed?.includes("Barinade"));
   },
 } satisfies Tests;

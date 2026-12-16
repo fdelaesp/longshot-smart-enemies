@@ -50,7 +50,7 @@ let sel = 0;
 const txt = (s: string, size: number, color: string) => ui.h(ui.Text, { style: { font: "game", fontSize: size, color: color as `#${string}` } }, s);
 
 const listCol = () => ui.h(ui.Box, { style: { size: { width: "34%", height: "100%" }, flexDirection: "column", gap: 18, padding: { left: 70, top: 150 } } },
-  ...listed.map((q, i) => txt(`${i === sel ? "▶ " : "   "}${q.name}${q.done ? "  ✔" : ""}`, 34, i === sel ? SEL : q.done ? GOLD : q.started ? INK : DIM)));
+  ...listed.map((q, i) => txt(`${i === sel ? "▶ " : "   "}${q.name}${q.done ? "  (done)" : ""}`, 34, i === sel ? SEL : q.done ? GOLD : q.started ? INK : DIM)));
 
 const detailCol = () => {
   const q = listed[sel];
@@ -59,8 +59,9 @@ const detailCol = () => {
   return ui.h(ui.Box, { style: { size: { width: "60%", height: "100%" }, flexDirection: "column", gap: 12, padding: { top: 150, right: 70 } } },
     txt(q.name, 48, GOLD),
     txt(q.started ? `${q.where}  ·  ${n}/${q.steps.length}` : `Not started  ·  ${q.where}`, 28, DIM),
+    ...(q.needed && !q.done ? [txt(`Needed for: ${q.needed}`, 28, GOLD)] : []),
     ui.h(ui.Box, { style: { size: { height: 14 } } }),
-    ...q.steps.map((s) => txt(`${s.done ? "✔" : s.label === q.next ? "▶" : "·"}  ${s.label === q.next || s.done ? s.label : "???"}`, 30,
+    ...q.steps.map((s) => txt(`${s.done ? "+" : s.label === q.next ? "▶" : "·"}  ${s.label === q.next || s.done ? s.label : "???"}`, 30,
       s.done ? DIM : s.label === q.next ? SEL : DIM)));
 };
 
@@ -74,8 +75,9 @@ const page = () => ui.h(ui.Window, { title: "Side Quests", fullscreen: true, tit
 let padSub: { off(): void } | null = null;
 let pad: ReturnType<typeof padStep> = { sel: 0, lastY: 0, lastB: true, close: false, moved: false };
 let closing = false;   // B closed the page: the pad stays ours until B is let go, so the game's menu never sees it
-const closeLog = (): void => { win?.unmount(); win = null; padSub?.off(); padSub = null; closing = false; };
+const closeLog = (): void => { if (win || padSub) log.info(`sidequests: log closed (mode ${game.state().mode})`); win?.unmount(); win = null; padSub?.off(); padSub = null; closing = false; };
 const openLog = (): void => {
+  log.info(`sidequests: log opened (${listed.length} quests, ${shown.length} started)`);
   sel = Math.min(sel, Math.max(0, listed.length - 1));
   if (win?.isMounted) win.update(page()); else win = ui.mount(page(), { surface: "window", open: true, focus: true });
   if (padSub) { closing = false; return; }
