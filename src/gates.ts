@@ -54,6 +54,19 @@ export const GATES = [
   ...(GANONDORF_GATE ? [{ id: "ganondorf", targets: ["Enemy_DungeonBoss_Ganondorf"], ok: anyHeld("Item_AgonyStone"), item: "item.ganondorf" }] : []),
 ] as const;
 
+/** 0.9.1 boons: ungated side quests matter as more damage on a boss while their item is had (an unreadable item:
+ *  no boon). Stacked multiplicatively by the game's rules: at most x1.95 on Ganondorf. */
+const T_GANONDORF = ["Enemy_DungeonBoss_Ganondorf"], T_TWINROVA = ["Enemy_DungeonBoss_Kotake", "Enemy_DungeonBoss_Koume", "Enemy_DungeonBoss_Twinrova"];
+export const BOONS = [
+  { id: "wallet", targets: T_GANONDORF, scale: 1.25, ok: anyHeld("Item_Wallet_Large") },        // Skulltula 30 tokens: Giant's Wallet
+  { id: "fishing", targets: T_GANONDORF, scale: 1.25, ok: anyHeld("Item_Scale_Gold") },          // the fishing pond's trophy
+  { id: "archery", targets: T_GANONDORF, scale: 1.25, ok: anyHeld("Item_Quiver_Large") },        // horseback archery's trophy
+  { id: "bigpoe", targets: ["Enemy_DungeonBoss_BongoBongo"], scale: 1.5, ok: anyHeld("Item_Bottle_BigPoe") },
+  { id: "firearrow", targets: T_TWINROVA, scale: 1.25, ok: anyHeld("Item_Arrow_Fire") },        // fire melts Kotake's ice
+  { id: "bulletbag", targets: ["Enemy_DungeonBoss_Gohma"], scale: 1.25, ok: anyHeld("Item_BulletBag_Medium", "Item_BulletBag_Large") },
+] as const;
+let boon: Record<string, { remove(): void } | null> = {};
+
 /** Each warning: the towns where someone there tells it first (when Link walks up to them), the NPCs that may
  *  (the first prefix that has someone on the map), and the dungeon where Navi reminds you of it on the way in. */
 export const WARNINGS = [
@@ -277,6 +290,7 @@ const remember = (id: string): void => {
 export const openGates = (): void => {
   try { closeLog(); } catch { win = null; padSub = null; }   // its pad filter never outlives the mod
   for (const g of GATES) { try { rule[g.id]?.remove(); } catch { /* gone with the mod */ } rule[g.id] = null; stuck[g.id] = 0; }
+  for (const b of BOONS) { try { boon[b.id]?.remove(); } catch { /* gone */ } boon[b.id] = null; }
 };
 
 export const gatesTick = (map: string, entered: boolean, debug = false): void => {
@@ -297,6 +311,11 @@ const tick = (map: string, entered: boolean, debug: boolean): void => {
       rule[g.id]!.remove(); rule[g.id] = null;
       log.info(`smartenemies: gate ${g.id} open`);
     }
+  }
+  for (const b of BOONS) {
+    const on = b.ok() === true;
+    if (on && !boon[b.id]) { boon[b.id] = ruleOn(b.targets, b.scale); log.info(`smartenemies: boon ${b.id} on (x${b.scale})`); }
+    else if (!on && boon[b.id]) { boon[b.id]!.remove(); boon[b.id] = null; log.info(`smartenemies: boon ${b.id} off`); }
   }
   const p = player.state()?.position;
   let npcs: string[] | null = null;

@@ -8,7 +8,7 @@ import { type Arch, type Habits, type Remap, type Window, PER_MAP, TOTAL, addExt
   spotsText, stepArchetype, stepTier, darkRemaps, keepRuns, pickHabits } from "../src/habits.ts";
 import { levelOf } from "../src/hud.ts";
 import { enqueue, flowWords, runs, sayPicture, talkFrame } from "../src/say.ts";
-import { BOTTLES, ESCAPE_AFTER, GATES, GANONDORF_GATE, anyOf, escapeStep, openGates, pickMap, npcSpeaker, padStep, pickNpc } from "../src/gates.ts";
+import { BOONS, BOTTLES, ESCAPE_AFTER, GATES, GANONDORF_GATE, anyOf, escapeStep, openGates, pickMap, npcSpeaker, padStep, pickNpc } from "../src/gates.ts";
 import { miniRuleCount, startMini, stopMini } from "../src/mini.ts";
 import { BURN, stopFx } from "../src/fx.ts";
 import { CEILING, EARLY_MAX, NORMAL_MAX, finalHit, globalScale, hitsToDie } from "../src/caps.ts";
@@ -211,6 +211,12 @@ export default {
     assert.equal(at(0.42, 1), 1);
     assert.equal(at(0.47, 0), 0);
     assert.equal(at(0.38, 1), 0);
+  },
+
+  "0.9.1 boons: more damage only (scale over 1), never on Ganon, at most x1.95 on one boss": (_g, assert) => {
+    assert.ok(BOONS.every((b) => b.scale > 1 && !(b.targets as readonly string[]).includes("Enemy_DungeonBoss_Ganon")));
+    const on = BOONS.filter((b) => (b.targets as readonly string[]).includes("Enemy_DungeonBoss_Ganondorf")).reduce((m, b) => m * b.scale, 1);
+    assert.ok(on <= 1.96, String(on));
   },
 
   "0.9.0 gates: any-of fails open on any unreadable name; Twinrova's three forms; Ganondorf off, never Ganon": (_g, assert) => {
