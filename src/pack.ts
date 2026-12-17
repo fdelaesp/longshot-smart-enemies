@@ -60,7 +60,7 @@ export const packHurt = (key: string, frame: number): void => { hurtAt[key] = fr
 
 /** Every 2 frames in play. */
 export const packFrame = (frame: number, link: (P & { y: number }) | undefined): void => {
-  if (broken || !link || frame % 2) return;
+  if (broken || !link || frame % 2) return;   // turns every 2 frames; nudges every 10
   try {
     const gang = actors.list({ typePrefix: "Enemy_", near: { position: link, within: RANGE }, limit: 12 }).flatMap((a) =>
       a.position && packKind(a.type, String(a.file ?? "")) && (a.life ?? 1) > 0 ? [{ a, key: String(a.key), p: a.position as P, dist: Math.hypot(a.position.x - link.x, a.position.z - link.z) }] : []);
@@ -69,10 +69,11 @@ export const packFrame = (frame: number, link: (P & { y: number }) | undefined):
     const ring = flank(gang.filter((g) => !engaged(turns, g.key, frame)), link);
     for (const g of gang) {
       if (frame - (hurtAt[g.key] ?? -9999) < HURT_F) continue;
-      const turn = engaged(turns, g.key, frame);
-      const v = turn ? closeIn(g.p, link) : ring[g.key];
+      // 0.10.0 in game (run-085228): a velocity every 2 frames and a forced facing froze Lizalfos in Wait (11 "stuck",
+      // no swing at Link). Now the one with a turn is left to its own AI; the others are nudged only every 10 frames.
+      if (engaged(turns, g.key, frame) || frame % 10) continue;
+      const v = ring[g.key];
       if (v) actors.setVelocity(g.a.actor, v);
-      if (!turn && frame % 30 === 0) actors.setRotation(g.a.actor, { yaw: yawTo(g.p, link), pitch: 0, roll: 0 });
     }
     if (frame % 600 === 0) log.info(`smartenemies: pack: ${gang.length} near Link, ${gang.filter((g) => engaged(turns, g.key, frame)).length} on a turn (${gang.map((g) => `${g.a.type.replace("Enemy_", "")} ${g.dist.toFixed(1)} m`).join(", ")})`);
   } catch (e) {
