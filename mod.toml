@@ -1,7 +1,7 @@
 #:schema https://longshot.magicbean.dev/schemas/mod.schema.json
 id = "fdelaesp/smartenemies"
 name = "Smart Enemies"
-version = "0.9.1"
+version = "0.10.0"
 api = "0.1"
 runtime = "js"
 entry = "src/main.ts"
@@ -19,6 +19,13 @@ requires = [
 
 [game]
 builds = ["*"]
+
+[[settings]]
+id = "pack"
+type = "toggle"
+label = "Pack tactics"
+default = true
+help = "Ground fighters near Link (Lizalfos, Dinolfos, Moblins, Stalfos, Wolfos, Stalchildren) close in on him, take turns to attack (one at a time, two in a group of four or more), and the others circle round him, some behind."
 
 [[settings]]
 id = "drops"

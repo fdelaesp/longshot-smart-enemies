@@ -81,7 +81,7 @@ export const reward = (b: Bandit, ctx: number, arm: number, hit: boolean): void 
 };
 
 /** How hard the smart enemies hit Link, by skill tier. */
-export const DAMAGE_BY_TIER = [1, 1.25, 1.5] as const;
+export const DAMAGE_BY_TIER = [1, 1.15, 1.3] as const;   // 0.10.0: was 1.25/1.5 on top of a global tier scale
 
 // ---- the player's attack and defense as vectors, and the enemies' answer to them ----
 

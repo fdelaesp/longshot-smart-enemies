@@ -30,6 +30,7 @@ import { enterFx, fxFrame, fxHurt, stopFx } from "./fx.ts";
 import { enterMini, miniFrame, onLinkGuard, onLinkHurt, startMini, stopMini } from "./mini.ts";
 import type { Rule } from "longshot";
 import { dropFor, filledBottles, isPrepared, readNeed } from "./drops.ts";
+import { packFrame, packHurt } from "./pack.ts";
 import { type Habits, keepRuns, pickHabits, KINDS, DUNGEON_FOES, DUNGEON_SPEED, DUNGEON_DAMAGE, addExtras, addTempleExtras, isDungeon, isOpenField, addSpots, emptyWindow, encodeStyle, extrasText, fresh, fromStored, decodeStyle, learn, parseExtras,
   parseSpots, pickAttackButton, skill, spotsText, stepArchetype, stepTier } from "./habits.ts";
 import { ARMS, type Chain, DAMAGE_BY_TIER, type Move, choose, contextOf, newBandit, observe, predict, reward, vectors } from "./live.ts";
@@ -393,6 +394,7 @@ guard("start", () => {
   }));
 
   actors.damaged.on((e) => guard("damaged", () => {
+    if (e.type !== "Player" && e.sourceKind === "player" && e.key) packHurt(String(e.key), frame);
     if (e.type === "Player" && miniOn() && e.amount > 0) { onLinkHurt(e.sourceType, e.sourceKey, frame); fxHurt(e.sourceType, frame); }
     if (e.type === "Player" && e.amount > 0) {   // journal: every hit on Link, and one over our caps is a glitch
       lastHurt = frame; lastHitLife = e.life ?? -1;   // e.life is the life after the hit, 0 when lethal (longshot.d.ts:4429; real play: "hit Obj_FallingRock_A_05 {amount:4, life:0}" while the state still showed 4 for 1.5 s)
@@ -446,6 +448,7 @@ guard("start", () => {
       }
       if (miniOn()) { miniFrame(frame); fxFrame(frame); }   // the map the mod started in is not told by mapLoaded
       watchPad();
+      if (get("pack") !== false) packFrame(frame, player.state()?.position ?? undefined);
       if (frame % THINK_EVERY === 0) think();
       if (frame % LIVE_EVERY === 0) liveStep();
       if (frame % 60 === 45 && gatesOn() && st.map) { gatesTick(st.map, st.map !== gateMap, debug()); gateMap = st.map; }

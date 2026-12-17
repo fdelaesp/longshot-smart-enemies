@@ -1,8 +1,8 @@
 // Enemy damage in absolute hearts, so more hearts really means more survival and heart pieces are worth the hunt:
 // a hit = the game's own hit x BASE (1.5, standalone: no outside 2x mod) x the mod's multiplier for that enemy (its
 // rules) x PROGRESS (+15% a dungeon done:
-// the 3 stones and 5 medallions, counted done, never by an assumed order) x TIER (the skill tier). Never x Link's
-// hearts. Rails: while Link has 4 hearts or less, no single enemy hit above 2 hearts (EARLY_MAX); and absolute
+// the 3 stones and 5 medallions, counted done, never by an assumed order) (the skill tier scales only the smart kinds, live.ts). Never x Link's
+// hearts. Rails: no single enemy hit above a third of Link's max life, 1 heart at least (perHitMax); and absolute
 // ceilings that hold the hit after everything, the player's other mods too (should a doubling mod be turned on):
 // CEILING 6 hearts for any enemy hit (Iron Knuckles, bosses); NORMAL_MAX (6 hearts too since 0.7.18) for the enemies this mod has a
 // rule for (its smart kinds, dungeon regulars, thieves, white Wolfos, Shadow Link). The rules' smallest max wins.
@@ -16,42 +16,44 @@ import type { Rule } from "longshot";
 /** Co-op mode (Squadala): its games share flags, not actors, so a spawned enemy would be in one player's world only. */
 export const coopOn = (get: () => unknown): boolean => { try { return get() === true; } catch { return false; } };
 export const BASE = 1.5, PROGRESS_STEP = 0.15;
-export const TIER = [1, 1.1, 1.2] as const;
-export const EARLY_HEARTS = 4, EARLY_MAX = 8;   // quarter hearts: 2 hearts
+// 0.10.0 difficulty review: the tier no longer scales every enemy (it was counted twice for the smart ones: here and
+// in live.ts DAMAGE_BY_TIER); and no hit takes more than a third of Link's hearts (a full Link always lives through
+// two hits: at 3 hearts, 1 heart a hit; at 17 hearts, 5.5), which replaces the 2-hearts-while-4-hearts rail.
+export const THIRD_MIN = 4;   // quarter hearts: never under 1 heart a hit
+/** The most one hit may take: a third of Link's max life, 1 heart at least, CEILING at most. Pure: tested. */
+export const perHitMax = (maxLife: number): number => Math.min(CEILING, Math.max(THIRD_MIN, Math.floor(maxLife / 3)));
 // ponytail: NORMAL_MAX kept as a name; since 0.7.18 it equals CEILING (the user wanted no 3-heart cap: damage pushes
-// toward heart containers and side quests). The early rail (EARLY_MAX) and the burn floor still hold.
+// toward heart containers and side quests). The third-of-Link cap (perHitMax) and the burn floor still hold.
 export const CEILING = 24, NORMAL_MAX = CEILING;  // 6 hearts for every hit
 
 /** The global scale for `done` dungeons (0..8) and a tier. Pure: tested. */
-export const globalScale = (done: number, tier: number): number =>
-  Math.round(BASE * (1 + PROGRESS_STEP * Math.max(0, done)) * (TIER[tier as 0 | 1 | 2] ?? 1) * 100) / 100;
+export const globalScale = (done: number, _tier: number): number =>
+  Math.round(BASE * (1 + PROGRESS_STEP * Math.max(0, done)) * 100) / 100;
 
 /** One enemy hit, as the game combines the rules (scales multiply, rounded to a quarter heart, then the smallest
  *  max): `base` the game's hit and `mult` the mod's own scale for that enemy. Pure: tested. */
 export const finalHit = (base: number, mult: number, done: number, tier: number, maxLife: number, normal = true): number => {
-  const hit = Math.min(normal ? NORMAL_MAX : CEILING, Math.round(base * mult * globalScale(done, tier)));
-  return maxLife <= EARLY_HEARTS * 4 ? Math.min(EARLY_MAX, hit) : hit;
+  return Math.min(normal ? NORMAL_MAX : CEILING, perHitMax(maxLife), Math.round(base * mult * globalScale(done, tier)));
 };
 /** Hits of `hit` to go from full `hearts` to 0. Pure: tested. */
 export const hitsToDie = (hearts: number, hit: number): number => hit > 0 ? Math.ceil(hearts * 4 / hit) : Infinity;
 
-let all: Rule | null = null, early: Rule | null = null, ceiling: Rule | null = null, key = "", now = 1;
+let all: Rule | null = null, ceiling: Rule | null = null, key = "", now = 1;
 /** The global scale in force (for the mod's own life writes, which no rule sees). */
 export const scaleNow = (): number => now;
 /** Dungeons done, tier and Link's hearts now: the global rules again when one moved (removed first: never stacked). */
 export const setDamage = (done: number, tier: number, maxLife: number | null | undefined): void => {
-  const small = maxLife != null && maxLife > 0 && maxLife <= EARLY_HEARTS * 4;
+  const cap = maxLife != null && maxLife > 0 ? perHitMax(maxLife) : CEILING;
   const scale = globalScale(done, tier);
-  const k = `${scale}/${small}`;
+  const k = `${scale}/${cap}`;
   if (k === key) return;
   stopDamage();
   key = k; now = scale;
   all = rules.damageTaken.add({ scale, where: { sourceKind: "other" } });
-  ceiling = rules.damageTaken.add({ max: CEILING, where: { sourceKind: "other" } });
-  if (small) early = rules.damageTaken.add({ max: EARLY_MAX, where: { sourceKind: "other" } });
-  log.info(`smartenemies: enemy hits x${scale} (${done} dungeons done, tier ${tier})${small ? ", 2 hearts a hit at most while 4 hearts or less" : ""}`);
+  ceiling = rules.damageTaken.add({ max: cap, where: { sourceKind: "other" } });
+  log.info(`smartenemies: enemy hits x${scale} (${done} dungeons done), ${cap / 4} hearts a hit at most (a third of Link's)`);
 };
 export const stopDamage = (): void => {
-  for (const r of [all, early, ceiling]) { try { r?.remove(); } catch { /* gone */ } }
-  all = null; early = null; ceiling = null; key = ""; now = 1;
+  for (const r of [all, ceiling]) { try { r?.remove(); } catch { /* gone */ } }
+  all = null; ceiling = null; key = ""; now = 1;
 };
