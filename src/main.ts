@@ -244,12 +244,12 @@ const setSpeeds = (rate: number): boolean => {
   return actors.setAnimationRules([...SMART_FILES.map((file) => ({ file, rate: Math.round(rate * k * 100) / 100 })), ...extra]);
 };
 
-/** The live damage rules at damageScale for the smart kinds (Iron Knuckles only take the speed: their 4-heart axe
- *  gets progress and tier once, from caps.ts); the old ones removed first. */
+/** The live damage rule at damageScale (the skill tier x how predictable Link fights): 0.10.1, every enemy's hits
+ *  (the user: "make sure all the enemies have learned from me"), one rule for all (it was one per smart kind only);
+ *  the half-of-Link cap (caps.ts) still holds after it. The old one removed first. */
 const addDamageRules = (): void => {
   for (const r of damageRules) r.remove();
-  damageRules = [...KINDS.filter((k) => !("noDamageRule" in k)).map((k) => k.actor as string)].map((owner) =>
-    rules.damageTaken.add({ scale: damageScale, max: NORMAL_MAX, where: { source: { owner } } }));
+  damageRules = [rules.damageTaken.add({ scale: damageScale, max: NORMAL_MAX, where: { sourceKind: "other" } })];
 };
 const addDungeonRules = (): void => {
   for (const r of dungeonRules) r.remove();
