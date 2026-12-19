@@ -102,8 +102,11 @@ const squash = (perSecond: number, half: number): number => perSecond / (perSeco
 
 export const learn = (h: Habits, w: Window): Habits => {
   if (w.seconds <= 0) return h;
-  const a = 1 - Math.exp(-w.seconds / TAU);
   const n = (x: number | undefined): number => x ?? 0;
+  // 0.10.1: a window with no fight (no hit, kill, hurt, block or sword press) only adds play time: walking about read as "no
+  // dodges, no shield" and wore a learned Dodger down to Wanderer between fights.
+  if (n(w.hits) + n(w.kills) + n(w.hurts) + w.blocks + w.presses === 0) return { ...h, seconds: h.seconds + w.seconds };
+  const a = 1 - Math.exp(-w.seconds / TAU);
   const seen: Partial<Record<Trait, number>> = {
     turtle: squash(w.blocks / w.seconds, 0.25),
     spam: squash(w.presses / w.seconds, 1.2),
@@ -211,8 +214,11 @@ export const classify = (h: Habits, engaged = true): Arch => {
   return ARCHETYPES.reduce((best, k) => (sc[k] > sc[best] ? k : best), "N" as Arch);
 };
 
-/** One learning step of the label: it changes only when another beats it by 0.10 or more two steps in a row. */
+/** One learning step of the label: it changes only when another beats it by 0.10 or more two steps in a row, and
+ *  only in a window with a fight (0.10.1: a walk with no fight zeroed the Dodger score, so a learned Dodger fell to
+ *  Wanderer between Forest Temple and Kokiri Forest). */
 export const stepArchetype = (h: Habits, engaged = true): Habits => {
+  if (!engaged) return h;
   const sc = scores(h, engaged);
   const best = classify(h, engaged);
   if (best === h.arch || sc[best] < sc[h.arch] + 0.1) return { ...h, challenger: "", streak: 0 };

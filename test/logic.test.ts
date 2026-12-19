@@ -118,7 +118,7 @@ export default {
     const quiet = learn(h, { seconds: 20, blocks: 0, presses: 0, whiffs: 0 });
     assert.equal(quiet.ranged, h.ranged, "no hits: ranged share unchanged");
     assert.equal(quiet.counter, h.counter, "no blocks: counter share unchanged");
-    assert.ok(quiet.dodge < h.dodge, "rates decay");
+    assert.equal(quiet.dodge, h.dodge, "0.10.1: a window with no fight leaves the rates too");
   },
 
   "counter share stays within 0..1 even when counters outnumber blocks": (_g, assert) => {
@@ -211,6 +211,15 @@ export default {
     assert.equal(at(0.42, 1), 1);
     assert.equal(at(0.47, 0), 0);
     assert.equal(at(0.38, 1), 0);
+  },
+
+  "0.10.1: a learned label holds through windows with no fight": (_g, assert) => {
+    let h = { ...fresh(), arch: "A" as const, close: 0, spam: 0, ranged: 0, item: 0, turtle: 0 };
+    for (let i = 0; i < 10; i++) h = stepArchetype(h, false);
+    assert.equal(h.arch, "A");
+    const walked = learn({ ...h, dodge: 0.6 }, { seconds: 30, presses: 0, whiffs: 0, blocks: 0 } as Parameters<typeof learn>[1]);
+    assert.equal(walked.dodge, 0.6, "a walk with no fight leaves the habits as they were");
+    assert.equal(walked.seconds, h.seconds + 30, "but counts as play time");
   },
 
   "0.9.1 boons: more damage only (scale over 1), never on Ganon, at most x1.95 on one boss": (_g, assert) => {
