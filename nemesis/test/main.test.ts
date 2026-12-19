@@ -1,6 +1,6 @@
 // Nemesis 0.11.3 review checks over the fake game: the one-fight test pick, Vessa's cap and her early exit.
 import type { Tests } from "longshot/testing";
-import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, TEMPLE_GANG, kind, keptLife, TEAM_GAP, areaBoss, soloOrDual, DUAL, heardOnce, nextLore, LORE, movesAlone, varekDue, awakenDue, awakenHolds, quiet, fieldCap, linkHitScale, roomLeft, roamBlocked, fullHearts, actorsFor, KINDS, TEMPLE_TOUGH, MINION_HIT, restored, stake, rebelDue, atTemple, rebelHitCap, visit, respawnIn, dueStake, minionCap, underground, attackers, engaged, holdTurn, stepToward, ringPush, closeIn, yawTo, TURN_F, MINION_WAVES, MAX_ACTORS } from "../src/logic.ts";
+import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, TEMPLE_GANG, kind, keptLife, TEAM_GAP, areaBoss, soloOrDual, DUAL, heardOnce, nextLore, LORE, movesAlone, varekDue, awakenDue, awakenHolds, quiet, fieldCap, linkHitScale, roomLeft, roamBlocked, fullHearts, actorsFor, KINDS, TEMPLE_TOUGH, MINION_HIT, restored, stake, rebelDue, atTemple, rebelHitCap, visit, respawnIn, dueStake, minionCap, underground, attackers, engaged, holdTurn, stepToward, ringPush, closeIn, yawTo, TURN_F, MINION_WAVES, MAX_ACTORS, journal, fromStoredPack } from "../src/logic.ts";
 
 const nem = (game: { logs: { text: string }[] }) => game.logs.map((l) => l.text).filter((t) => t.startsWith("nemesis:"));
 
@@ -174,5 +174,14 @@ export default {
     const lines = nem(game);
     assert.ok(lines.some((t) => t.includes("test Rhasgar comes")), JSON.stringify(lines));
     assert.ok(!lines.some((t) => /one may come|not now|story meeting/.test(t)), JSON.stringify(lines));
+  },
+  "0.11.26 journal: every nemesis, not met / met / hunting you / beaten": (_g, assert) => {
+    const story = { ...fromStoredStory(null), met: ["Rhasgar", "Gorrak"], hunting: ["Gorrak"] };
+    const pack = fromStoredPack({ Bones: { level: 2, mapsSince: 0, killsSince: 0, paid: ["KokiriForest"], lost: [] } }, null);
+    const j = journal(pack, story);
+    assert.equal(j.length, KINDS.length);
+    const st = (id: string) => j.find((r) => r.id === id)?.status;
+    assert.equal(st("Rhasgar"), "met"); assert.equal(st("Gorrak"), "hunting you"); assert.equal(st("Bones"), "beaten"); assert.equal(st("Shadow"), "not met");
+    assert.ok(j.every((r) => r.where.length > 0 && r.name.length > 0));
   },
 } satisfies Tests;

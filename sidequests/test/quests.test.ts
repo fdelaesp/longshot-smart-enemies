@@ -1,6 +1,6 @@
 // `Longshot.exe mod test .` runs these headless.
 import type { Tests } from "longshot/testing";
-import { ITEMS, news, padStep, view } from "../src/quests.ts";
+import { ITEMS, news, padStep, view , nemesesView } from "../src/quests.ts";
 
 export default {
   "nothing held: no quest found": (_g, assert) => {
@@ -61,5 +61,13 @@ export default {
     const v = view(new Set(), {}, true);
     assert.ok(v.find((q) => q.id === "bottles")?.needed?.includes("King Dodongo"));
     assert.ok(v.find((q) => q.id === "games")?.needed?.includes("Barinade"));
+  },
+  "0.4.0: the Nemeses entry, from Nemesis's journal; none without it": (_g, assert) => {
+    assert.equal(nemesesView(null), null); assert.equal(nemesesView([]), null);
+    const v = nemesesView([{ name: "Rhasgar the Scaled", where: "Roams Hyrule", status: "beaten", level: 3, wins: 2 },
+      { name: "Shadow Link", where: "Temple of Time (adult)", status: "not met", level: 0, wins: 0 }])!;
+    assert.equal(v.where, "Mini-boss fights · 1/2 beaten");
+    assert.deepEqual(v.steps.map((x) => x.done), [true, false]);
+    assert.ok(v.steps[1].label.includes("Temple of Time"), v.steps[1].label);
   },
 } satisfies Tests;

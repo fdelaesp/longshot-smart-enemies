@@ -10,7 +10,8 @@ import input from "longshot/input";
 import ui from "longshot/ui";
 import log from "longshot/log";
 import { has } from "longshot";
-import { ITEMS, type Counters, type QuestView, news, padStep, view } from "./quests.ts";
+import { ITEMS, type Counters, type NemesisRow, type QuestView, nemesesView, news, padStep, view } from "./quests.ts";
+import mods from "longshot/mods";
 
 const KEY = "seen";
 const INK = "#f4ecd8", GOLD = "#ffd860", DIM = "#8a8272", BG = "#0b0d14ee", SEL = "#ffffff";
@@ -19,12 +20,16 @@ let seen = new Set<string>();
 let counters: Counters = {};
 let shown: QuestView[] = [];
 let listed: QuestView[] = [];   // what the page lists: the found quests, then the others (0.2.0)
+let nem: NemesisRow[] | null = null;   // 0.4.0: the Nemesis mod's journal, as last told (none: no entry)
+const lister = (): QuestView[] => { const n = nemesesView(nem); return [...view(seen, counters, true), ...(n ? [n] : [])]; };
+try { mods.event<NemesisRow[]>("fdelaesp/nemesis:journal").on((rows) => { nem = Array.isArray(rows) ? rows : null; listed = lister(); if (win?.isMounted) win.update(page()); }); }
+catch (e) { log.info(`sidequests: no Nemesis journal: ${e instanceof Error ? e.message : String(e)}`); }
 let primed = false;   // the first scan after a load only sets the baseline: no notices for what the save already had
 
 const load = (): void => {
   const v = storage.save.get(KEY);
   seen = new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
-  counters = {}; primed = false; listed = view(seen, counters, true);
+  counters = {}; primed = false; listed = lister();
 };
 
 const scan = (): void => {
@@ -40,7 +45,7 @@ const scan = (): void => {
   if (grew && storage.save.slot() !== null) storage.save.set(KEY, [...seen]);
   const now = view(seen, counters);
   if (primed && settings.get("notify")) for (const m of news(shown, now)) ui.notify(m, { seconds: 5 });
-  shown = now; listed = view(seen, counters, true); primed = true;
+  shown = now; listed = lister(); primed = true;
   if (win?.isMounted) win.update(page());
 };
 

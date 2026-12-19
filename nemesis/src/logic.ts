@@ -159,6 +159,17 @@ export type Story = { vessa: number; knuckle: boolean; boss: boolean; gang: bool
   /** 0.8: maps seen as a child and as an adult (a first visit brings one), and whether tracking has begun (a save
    *  from before starts it at its next map, which counts as seen: no flood of "first" visits). */
   child: string[]; adult: string[]; tracking: boolean; zora: boolean; zora2: boolean; ambush: boolean; refunded: boolean; hunting: string[]; back93: boolean; regions: string[]; shadowCastle: boolean; shadowTown: boolean; shadowHylian: boolean; trials: string[]; clawed: boolean; fresh: boolean; rebel: boolean; awaken: boolean; heard: string[] };
+/** 0.11.26: the Side Quest Log's Nemeses page (the user: "all the mini boss fights of the nemesis"): each nemesis,
+ *  where it hunts, and how it stands: not met, met (never beaten), hunting Link (he fled), or beaten (with the
+ *  number of places Link beat it). Pure: tested. */
+export type JournalRow = { id: string; name: string; where: string; status: "not met" | "met" | "hunting you" | "beaten"; level: number; wins: number };
+const WHERE: Record<string, string> = { Rhasgar: "Roams Hyrule", Gorrak: "Roams Hyrule", Bones: "Roams Hyrule", Vessa: "Gerudo Valley",
+  Zorlak: "Zora's lands", Grumm: "Death Mountain", Captain: "Castle Town and Kakariko (adult)", Shadow: "Temple of Time (adult)" };
+export const journal = (pack: Pack, story: Story): JournalRow[] => KINDS.map((k) => {
+  const n = pack[k.id] ?? freshNemesis(), wins = n.paid.length;
+  const status = story.hunting.includes(k.id) ? "hunting you" : wins > 0 ? "beaten" : story.met.includes(k.id) || n.lost.length > 0 ? "met" : "not met";
+  return { id: k.id, name: k.name, where: WHERE[k.id] ?? "Hyrule", status, level: n.level, wins };
+});
 export const fromStoredStory = (v: unknown): Story => {
   const o = v && typeof v === "object" ? v as Record<string, unknown> : {};
   return { vessa: int(o.vessa, 2), knuckle: o.knuckle === true, boss: o.boss === true, gang: o.gang === true,

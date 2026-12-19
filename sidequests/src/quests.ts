@@ -124,6 +124,17 @@ export const ITEMS: string[] = [...new Set(QUESTS.flatMap((q) => [...(q.found ??
 export type Counters = Partial<Record<Counter, number | null>>;
 export type QuestView = { id: string; name: string; where: string; steps: { label: string; done: boolean }[]; next: string | null; done: boolean; started: boolean; needed?: string };
 
+/** 0.4.0: the Nemesis mod's fights (its "journal" event) as one more entry: each nemesis, where, how it stands.
+ *  Null with no rows (Nemesis off or not installed: the entry is simply not there). Pure: tested. */
+export type NemesisRow = { name: string; where: string; status: string; level: number; wins: number };
+export const nemesesView = (rows: readonly NemesisRow[] | null): QuestView | null => {
+  if (!rows?.length) return null;
+  const beaten = rows.filter((r) => r.status === "beaten").length;
+  return { id: "nemeses", name: "Nemeses", where: `Mini-boss fights · ${beaten}/${rows.length} beaten`, done: beaten === rows.length,
+    started: rows.some((r) => r.status !== "not met"), next: null,
+    steps: rows.map((r) => ({ label: `${r.name}: ${r.status}${r.status === "not met" ? ` (${r.where})` : r.level > 0 ? `, level ${r.level}` : ""}`, done: r.status === "beaten" })) };
+};
+
 const stepDone = (s: Step, q: Quest, seen: ReadonlySet<string>, c: Counters): boolean =>
   (s.items ?? []).some((i) => seen.has(i)) || (s.count != null && q.counter != null && (c[q.counter] ?? 0) >= s.count);
 

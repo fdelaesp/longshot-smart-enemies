@@ -26,7 +26,9 @@ import {
   COOLDOWN_S, type Kind, KINDS, LINES, type Meeting, type Pack, type Progress, type Story, TEAM_LINE, TEMPLE_MEDALS, actorsFor,
   CHANCE, AMBUSH_LINE, REBEL_LINE, REBEL_TALK, TEMPLE_GANG, fieldCap, linkHitScale, roomLeft, roamBlocked, fullHearts, TEMPLE_TOUGH, MINION_HIT, RESTORE_KEY, restored, rebelDue, keptLife, TEAM_GAP, areaBoss, soloOrDual, DUAL, heardOnce, nextLore, movesAlone, atTemple, awakenDue, awakenHolds, TEMPLE_FLOOR, rebelHitCap, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
   storyMeeting, storyWon, visit, respawnIn, dueStake, type Stake, minionCap, underground, attackers, engaged, holdTurn, stepToward, TURN_REACH, FAR, FAR_F, ringPush, closeIn, yawTo, GERUDO, capFor, gerudoOut, take, toughness, unlocked, win,
+  journal,
 } from "./logic.ts";
+import type { Value } from "longshot";
 
 const KEY = "nemesis.v1";          // 0.5: Rhasgar's record alone (read once, to carry his level over)
 const KEY2 = "nemesis.v2";         // 0.6+: every kind's record
@@ -124,10 +126,12 @@ const drawBar = (life: number | null): void => {
   });
 };
 
-const load = (): void => { pack = fromStoredPack(storage.save.get(KEY2), storage.save.get(KEY)); story = fromStoredStory(storage.save.get(KEY3)); lastRupees = -1; };
+const load = (): void => { pack = fromStoredPack(storage.save.get(KEY2), storage.save.get(KEY)); story = fromStoredStory(storage.save.get(KEY3)); lastRupees = -1; tellJournal(); };
+/** 0.11.26: the Side Quest Log lists the nemeses: told on load, on each save and every 30 s (fail open: none listens). */
+const tellJournal = (): void => { try { mods.emit("journal", journal(pack, story) as unknown as Value); } catch { /* none listens */ } };
 /** The size a fight counts as, for its reward, its ammo and its stake alike: the ambush and Shadow Link (with his phantoms) as a team. */
 const sizeOf = (meeting: string | null, members: number): number => (meeting === "ambush" || meeting === "shadow" || meeting === "rebel" ? AMBUSH_TEAM : members);
-const save = (): void => { if (storage.save.slot() !== null && !opt("testFights") && !opt("force") && !opt("testAmbush") && !testPick()) { storage.save.set(KEY2, pack); storage.save.set(KEY3, story); } };   // a test toggle never writes the save
+const save = (): void => { if (storage.save.slot() !== null && !opt("testFights") && !opt("force") && !opt("testAmbush") && !testPick()) { storage.save.set(KEY2, pack); storage.save.set(KEY3, story); } tellJournal(); };   // a test toggle never writes the save
 const clearRules = (): void => { for (const r of live) r.remove(); live = []; capped.clear(); turns = {}; farSince = {}; began = {}; hurtAt = {}; hitLogAt = {}; };
 const capped = new Set<string>();   // 0.11.6: minion types whose hits from Link are held this fight
 let farSince: Record<string, number> = {}, began: Record<string, number> = {}, hurtAt: Record<string, number> = {}, hitLogAt: Record<string, number> = {};   // began: when a member's turn was given   // 0.11.9: key -> frame it went beyond FAR
@@ -453,6 +457,7 @@ const callWave = async (): Promise<void> => {
 
 update.on((f) => {
   frame = f.frame;
+  if (frame % 1800 === 900) tellJournal();
   if (watch.length && game.state().mode === "play") runWatch();   // 0.11.7: each spawn looked at 1 s on
   if (frame % 60 === 20 && !fight && !want && map.startsWith("InsideGanonCastle") && opt("on") && opt("story") && game.state().mode === "play") {   // 0.11: trial rooms
     const c = player.state()?.position, room = c ? roomAt(c.x, c.y, c.z) : null;
