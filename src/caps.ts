@@ -15,13 +15,13 @@ import type { Rule } from "longshot";
 
 /** Co-op mode (Squadala): its games share flags, not actors, so a spawned enemy would be in one player's world only. */
 export const coopOn = (get: () => unknown): boolean => { try { return get() === true; } catch { return false; } };
-export const BASE = 1.5, PROGRESS_STEP = 0.15;
+export const BASE = 1.875, PROGRESS_STEP = 0.15;   // 0.10.1: 1.5 -> 1.875 (the user: "enemies should be making more damage"): x2.72 at 3 dungeons
 // 0.10.0 difficulty review: the tier no longer scales every enemy (it was counted twice for the smart ones: here and
-// in live.ts DAMAGE_BY_TIER); and no hit takes more than a third of Link's hearts (a full Link always lives through
-// two hits: at 3 hearts, 1 heart a hit; at 17 hearts, 5.5), which replaces the 2-hearts-while-4-hearts rail.
+// in live.ts DAMAGE_BY_TIER); and no hit takes more than half of Link's hearts (0.10.1, was a third: a full Link
+// always lives through one hit), which replaced the 2-hearts-while-4-hearts rail.
 export const THIRD_MIN = 4;   // quarter hearts: never under 1 heart a hit
-/** The most one hit may take: a third of Link's max life, 1 heart at least, CEILING at most. Pure: tested. */
-export const perHitMax = (maxLife: number): number => Math.min(CEILING, Math.max(THIRD_MIN, Math.floor(maxLife / 3)));
+/** The most one hit may take: half of Link's max life, 1 heart at least, CEILING at most. Pure: tested. */
+export const perHitMax = (maxLife: number): number => Math.min(CEILING, Math.max(THIRD_MIN, Math.floor(maxLife / 2)));
 // ponytail: NORMAL_MAX kept as a name; since 0.7.18 it equals CEILING (the user wanted no 3-heart cap: damage pushes
 // toward heart containers and side quests). The third-of-Link cap (perHitMax) and the burn floor still hold.
 export const CEILING = 24, NORMAL_MAX = CEILING;  // 6 hearts for every hit
@@ -51,7 +51,7 @@ export const setDamage = (done: number, tier: number, maxLife: number | null | u
   key = k; now = scale;
   all = rules.damageTaken.add({ scale, where: { sourceKind: "other" } });
   ceiling = rules.damageTaken.add({ max: cap, where: { sourceKind: "other" } });
-  log.info(`smartenemies: enemy hits x${scale} (${done} dungeons done), ${cap / 4} hearts a hit at most (a third of Link's)`);
+  log.info(`smartenemies: enemy hits x${scale} (${done} dungeons done), ${cap / 4} hearts a hit at most (half of Link's)`);
 };
 export const stopDamage = (): void => {
   for (const r of [all, ceiling]) { try { r?.remove(); } catch { /* gone */ } }

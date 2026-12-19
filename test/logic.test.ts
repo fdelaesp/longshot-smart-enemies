@@ -406,13 +406,13 @@ export default {
     startMini(); stopMini(); assert(miniRuleCount() === 0, "fail open: no mini-dungeon rule (life rules included) left after stopMini");
     assert(BURN.floor >= 4 && BURN.minLife >= 8, "fairness: a burn never takes the last heart, never starts at 2 hearts or less");
     // absolute damage: the game's hit x the mod's multiplier x progress x tier, never x Link's hearts
-    assert(globalScale(0, 0) === 1.5 && globalScale(4, 0) === 2.4 && globalScale(8, 2) === 3.3, "x1.5 base, progress +15% a dungeon done; the tier no longer scales every enemy (0.10.0)");
-    assert(finalHit(2, 1, 0, 0, 12) === 3 && finalHit(2, 1, 8, 0, 80) === 7 && finalHit(2, 1, 4, 2, 52) === 5, "a hit grows with dungeons");
+    assert(globalScale(0, 0) === 1.88 && globalScale(3, 0) === 2.72 && Math.abs(globalScale(8, 2) - 4.125) < 0.01, "x1.875 base (0.10.1), progress +15% a dungeon done; the tier no longer scales every enemy (0.10.0)");
+    assert(finalHit(2, 1, 0, 0, 12) === 4 && finalHit(2, 1, 8, 0, 80) === 8 && finalHit(2, 1, 4, 2, 52) === 6, "a hit grows with dungeons");
     const die = (b: number, m: number, normal = true) => ([[3, 0], [8, 4], [13, 6], [20, 8]] as const).map(([h, d]) => hitsToDie(h, finalHit(b, m, d, 0, h * 4, normal))).join("/");
-    assert(die(2, 1.5) === "3/5/6/8" && die(2, 1) === "4/7/9/12" && die(16, 1, false) === "3/4/4/4" && die(8, 1, false) === "3/4/4/4", "the 0.10.0 table: hits to die at 3/8/13/20 hearts, never under 3 from full");
-    assert(finalHit(32, 1, 8, 2, 80, false) === CEILING && finalHit(4, 2.25, 8, 2, 80) === NORMAL_MAX && finalHit(4, 1, 0, 0, 80) === 6, "ceilings after everything (a 2x mod too): 6 hearts any hit");
-    assert(perHitMax(12) === 4 && perHitMax(16) === 5 && perHitMax(80) === 24 && perHitMax(4) === THIRD_MIN, "no hit over a third of Link's hearts, 1 heart at least, 6 at most");
-    for (let L = 12; L <= 80; L += 4) for (const b of [4, 8, 16, 32]) assert(hitsToDie(L / 4, finalHit(b, 2, 8, 2, L)) >= 3, `a full Link lives through 2 hits (${L} life, base ${b})`);
+    assert(die(2, 1.5) === "2/4/5/7" && die(2, 1) === "3/6/8/10" && die(16, 1, false) === "2/2/3/4" && die(8, 1, false) === "2/2/3/4", "the 0.10.1 table: hits to die at 3/8/13/20 hearts, never under 2 from full");
+    assert(finalHit(32, 1, 8, 2, 80, false) === CEILING && finalHit(4, 2.25, 8, 2, 80) === NORMAL_MAX && finalHit(4, 1, 0, 0, 80) === 8, "ceilings after everything (a 2x mod too): 6 hearts any hit");
+    assert(perHitMax(12) === 6 && perHitMax(16) === 8 && perHitMax(80) === 24 && perHitMax(4) === THIRD_MIN, "no hit over half of Link's hearts, 1 heart at least, 6 at most");
+    for (let L = 12; L <= 80; L += 4) for (const b of [4, 8, 16, 32]) assert(hitsToDie(L / 4, finalHit(b, 2, 8, 2, L)) >= 2, `a full Link lives through 1 hit (${L} life, base ${b})`);
     assert(hitsToDie(3, 4) === 3 && hitsToDie(20, 4) === 20 && hitsToDie(13, 0) === Infinity, "more hearts, more hits to fall: the reason to hunt them");
     const lim = limiter(3000);
     assert(lim("a", 0) && !lim("a", 2999) && lim("a", 3000) && lim("b", 1), "journal: one line per kind per 3 s");
