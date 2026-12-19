@@ -254,7 +254,7 @@ const setSpeeds = (rate: number): boolean => {
  *  the half-of-Link cap (caps.ts) still holds after it. The old one removed first. */
 const addDamageRules = (): void => {
   for (const r of damageRules) r.remove();
-  damageRules = [rules.damageTaken.add({ scale: damageScale, max: NORMAL_MAX, where: { sourceKind: "other" } })];
+  damageRules = [];   // 0.10.2: folded into caps.ts's per-type rules (setDamage's learned), so it skips non-enemy hits
 };
 const addDungeonRules = (): void => {
   for (const r of dungeonRules) r.remove();
@@ -455,7 +455,7 @@ guard("start", () => {
         // ponytail: debug test runs see late game (8 dungeons) 60 s after debug is first seen on; the clock restarts if
         // frames go back (quest steps are enums: a mod cannot set them, so a test cannot reach late game otherwise)
         if (debug() && (lateAt < 0 || frame < lateAt - 3600)) lateAt = frame + 3600;
-        setDamage(debug() && lateAt >= 0 && frame > lateAt ? 8 : dungeonsDone(), habits.tier, player.state()?.maxLife);
+        setDamage(debug() && lateAt >= 0 && frame > lateAt ? 8 : dungeonsDone(), habits.tier, player.state()?.maxLife, damageScale > 0 ? damageScale : 1, st.map ?? "");
       }
       if (miniOn()) { miniFrame(frame); fxFrame(frame); }   // the map the mod started in is not told by mapLoaded
       watchPad();

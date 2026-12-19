@@ -38,22 +38,30 @@ export const finalHit = (base: number, mult: number, done: number, tier: number,
 /** Hits of `hit` to go from full `hearts` to 0. Pure: tested. */
 export const hitsToDie = (hearts: number, hit: number): number => hit > 0 ? Math.ceil(hearts * 4 / hit) : Infinity;
 
-let all: Rule | null = null, ceiling: Rule | null = null, key = "", now = 1;
+/** 0.10.2: only enemies' hits scale (live: a rolling rock's 2-heart hits and lava's typeless ones were scaled too and
+ *  killed Link). A hit with no damage type (lava, fire on the ground, a fall) never matches a rule naming one, so the
+ *  scale goes on these types only; rocks hit as "body", like a bite, so they get a rule undoing it, on the maps with
+ *  them only (a mod has 64 rules). */
+export const ENEMY_TYPES = ["body", "smallWeapon", "largeWeapon", "thrustWeapon", "arrow", "bomb", "shockwave", "fire", "beam"] as const;
+export const ROCKS = ["Obj_RollingRock_A_01", "Obj_RollingRock_A_02", "Obj_RollingRock_A_03", "Obj_RollingRock_A_05", "Obj_FallingRock_A_05", "Obj_FallingRock_Fire_A_01"];
+export const rocky = (map: string): boolean => /^(DeathMountain|GoronCity|DodongoCavern|FireTemple)/.test(map);
+let all: Rule[] = [], ceiling: Rule | null = null, key = "", now = 1;
 /** The global scale in force (for the mod's own life writes, which no rule sees). */
 export const scaleNow = (): number => now;
 /** Dungeons done, tier and Link's hearts now: the global rules again when one moved (removed first: never stacked). */
-export const setDamage = (done: number, tier: number, maxLife: number | null | undefined): void => {
+export const setDamage = (done: number, tier: number, maxLife: number | null | undefined, learned = 1, map = ""): void => {
   const cap = maxLife != null && maxLife > 0 ? perHitMax(maxLife) : CEILING;
-  const scale = globalScale(done, tier);
-  const k = `${scale}/${cap}`;
+  const scale = Math.round(globalScale(done, tier) * learned * 100) / 100, rock = rocky(map);
+  const k = `${scale}/${cap}/${rock}`;
   if (k === key) return;
   stopDamage();
   key = k; now = scale;
-  all = rules.damageTaken.add({ scale, where: { sourceKind: "other" } });
+  all = ENEMY_TYPES.map((damageType) => rules.damageTaken.add({ scale, where: { sourceKind: "other", damageType } }));
+  if (rock) try { for (const type of ROCKS) all.push(rules.damageTaken.add({ scale: 1 / scale, where: { source: { type } } })); } catch (e) { log.warn(`smartenemies: rock rules: ${e instanceof Error ? e.message : String(e)}`); }
   ceiling = rules.damageTaken.add({ max: cap, where: { sourceKind: "other" } });
   log.info(`smartenemies: enemy hits x${scale} (${done} dungeons done), ${cap / 4} hearts a hit at most (half of Link's)`);
 };
 export const stopDamage = (): void => {
-  for (const r of [all, ceiling]) { try { r?.remove(); } catch { /* gone */ } }
-  all = null; ceiling = null; key = ""; now = 1;
+  for (const r of [...all, ceiling]) { try { r?.remove(); } catch { /* gone */ } }
+  all = []; ceiling = null; key = ""; now = 1;
 };
