@@ -26,7 +26,7 @@ import {
   COOLDOWN_S, type Kind, KINDS, LINES, type Meeting, type Pack, type Progress, type Story, TEAM_LINE, TEMPLE_MEDALS, actorsFor,
   CHANCE, AMBUSH_LINE, REBEL_LINE, REBEL_TALK, TEMPLE_GANG, fieldCap, linkHitScale, roomLeft, roamBlocked, fullHearts, TEMPLE_TOUGH, MINION_HIT, RESTORE_KEY, restored, rebelDue, keptLife, TEAM_GAP, areaBoss, soloOrDual, DUAL, heardOnce, nextLore, movesAlone, atTemple, awakenDue, awakenHolds, TEMPLE_FLOOR, rebelHitCap, AMBUSH_TEAM, CLAWBACK, companion, ammoReward, LEADERS, TRIAL_BOSS, roomAt, REGIONS, SCRIPT, PHANTOM_WAVES, SHADOW_LINE, regionOf, shadowWon, REFUND, hunt, pursuers, unhunt, afterFall, owesRefund, MAX_ACTORS, MINION_WAVES, allSix, fromStoredPack, onEnter, fromStoredStory, gain, isField, kind, loss, pickKind, reward, roamingTeam, shouldAppear, stake,
   storyMeeting, storyWon, visit, respawnIn, dueStake, type Stake, minionCap, underground, attackers, engaged, holdTurn, stepToward, TURN_REACH, FAR, FAR_F, ringPush, closeIn, yawTo, GERUDO, capFor, gerudoOut, take, toughness, unlocked, win,
-  journal,
+  journal, insideTemple,
 } from "./logic.ts";
 import type { Value } from "longshot";
 
@@ -486,8 +486,9 @@ update.on((f) => {
   }
   if (frame % 15 === 5 && fight?.meeting === "awaken" && map === "Market_Adult" && game.state().mode === "play") {   // 0.11.17: "i cannot get out until i beat him"
     const me = actors.list({ type: "Player", limit: 1 })[0];
-    if (me?.position && !atTemple(me.position.x, me.position.z) && actors.setPosition(me.actor, TEMPLE_FLOOR)) {
-      ui.notify("Shadow Link blocks the way!", { seconds: 3 }); log.info(`nemesis: Link left the temple in the Shadow Link fight (${me.position.x.toFixed(1)}, ${me.position.z.toFixed(1)}): put back`);
+    if (me?.position && frame % 60 === 5) log.info(`nemesis: awaken pos ${me.position.x.toFixed(1)} ${me.position.y.toFixed(1)} ${me.position.z.toFixed(1)}`);   // 0.11.27: the door and chamber, read from play
+    if (me?.position && !insideTemple(me.position.x, me.position.z) && actors.setPosition(me.actor, TEMPLE_FLOOR)) {
+      ui.notify("Shadow Link blocks the way!", { seconds: 3 }); log.info(`nemesis: Link left the temple in the Shadow Link fight (${me.position.x.toFixed(1)} ${me.position.y.toFixed(1)} ${me.position.z.toFixed(1)}): put back`);
     }
   }
   if (frame % 30 === 25 && !fight && opt("on") && frame >= loreAt && game.state().mode === "play" && storage.save.slot() !== null) {   // 0.11.19: the townspeople's lore, Link by one of them

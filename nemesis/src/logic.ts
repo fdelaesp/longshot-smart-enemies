@@ -503,6 +503,13 @@ export const nextLore = (map: string, s: Story): { key: string; text: string } |
   return null;
 };
 export const TEMPLE_FLOOR = { x: 100, y: 104.3, z: -34 } as const;
+/** 0.11.27: inside the temple, for the Shadow Link fight's lock (the user: "i still can leave the temple against
+ *  shadow link ... block all entries to the sword chamber and the out"): atTemple also holds the garden and the
+ *  steps, so walking out the door never counted. The hall only, from the dump's placements along z -34: the yard
+ *  (music at x 65.8) out, the floor (x 100) in, the Door of Time (x 118.4) and the Master Sword (x 137.6) out.
+ *  ponytail: the hall's width (|z + 34| <= 18) and its door (x 80) are estimates; the fight's position log
+ *  ("awaken pos") gives the real walls. Pure: tested. */
+export const insideTemple = (x: number, z: number): boolean => x >= 80 && x <= 115 && Math.abs(z + 34) <= 18;
 /** 0.11.8: the user's rule: the rebel captain, Varek, is the last nemesis before Link first grows up: the child with the
  *  three stones meets him AT the Temple of Time (in front of Link) before the Door of Time opens, every entry until beaten. */
 export const rebelDue = (map: string, adult: boolean, p: Progress, s: Story, x: number, z: number): boolean =>

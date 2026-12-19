@@ -1,6 +1,6 @@
 // Nemesis 0.11.3 review checks over the fake game: the one-fight test pick, Vessa's cap and her early exit.
 import type { Tests } from "longshot/testing";
-import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, TEMPLE_GANG, kind, keptLife, TEAM_GAP, areaBoss, soloOrDual, DUAL, heardOnce, nextLore, LORE, movesAlone, varekDue, awakenDue, awakenHolds, quiet, fieldCap, linkHitScale, roomLeft, roamBlocked, fullHearts, actorsFor, KINDS, TEMPLE_TOUGH, MINION_HIT, restored, stake, rebelDue, atTemple, rebelHitCap, visit, respawnIn, dueStake, minionCap, underground, attackers, engaged, holdTurn, stepToward, ringPush, closeIn, yawTo, TURN_F, MINION_WAVES, MAX_ACTORS, journal, fromStoredPack } from "../src/logic.ts";
+import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, TEMPLE_GANG, kind, keptLife, TEAM_GAP, areaBoss, soloOrDual, DUAL, heardOnce, nextLore, LORE, movesAlone, varekDue, awakenDue, awakenHolds, quiet, fieldCap, linkHitScale, roomLeft, roamBlocked, fullHearts, actorsFor, KINDS, TEMPLE_TOUGH, MINION_HIT, restored, stake, rebelDue, atTemple, rebelHitCap, visit, respawnIn, dueStake, minionCap, underground, attackers, engaged, holdTurn, stepToward, ringPush, closeIn, yawTo, TURN_F, MINION_WAVES, MAX_ACTORS, journal, fromStoredPack, insideTemple } from "../src/logic.ts";
 
 const nem = (game: { logs: { text: string }[] }) => game.logs.map((l) => l.text).filter((t) => t.startsWith("nemesis:"));
 
@@ -183,5 +183,10 @@ export default {
     const st = (id: string) => j.find((r) => r.id === id)?.status;
     assert.equal(st("Rhasgar"), "met"); assert.equal(st("Gorrak"), "hunting you"); assert.equal(st("Bones"), "beaten"); assert.equal(st("Shadow"), "not met");
     assert.ok(j.every((r) => r.where.length > 0 && r.name.length > 0));
+  },
+  "0.11.27: the Shadow Link lock: the garden by the door is outside, the temple floor inside": (_g, assert) => {
+    assert.ok(atTemple(32.9, -7.1) && !insideTemple(32.9, -7.1), "where the meeting starts (the garden edge) is outside");
+    assert.ok(insideTemple(100, -34), "the temple floor");
+    assert.ok(!insideTemple(65.8, -33.7) && !insideTemple(118.4, -34) && !insideTemple(137.6, -34), "the yard, the Door of Time and the Master Sword are out");
   },
 } satisfies Tests;
