@@ -229,6 +229,16 @@ export const stepArchetype = (h: Habits, engaged = true): Habits => {
 /** 0.7.24: the habits to go on with after a load: the save's (it goes back with the game's on a reload or an
  *  older autosave) or the playthrough's copy in the profile store (written at every learning step), whichever has
  *  learned longer, so a death, a reload or an autosave rotation never loses what was learned. Pure: tested. */
+/** 0.10.2: the playthrough's id: the save's; else the one last used in this slot (the profile store, written at once:
+ *  the save's copy only lands when the game saves, so a death reload before that made a new id each load and lost
+ *  the profile copy); else a fresh one. Pure: tested. (ponytail: a new game in a used slot inherits that slot's
+ *  learning until its first save holds its own id; a per-file fingerprint if that matters.) */
+export const pickRunId = (fromSave: unknown, bySlot: unknown, slot: number | null, fresh: string): string => {
+  if (typeof fromSave === "string" && fromSave) return fromSave;
+  const m = bySlot && typeof bySlot === "object" ? bySlot as Record<string, unknown> : {};
+  const last = slot === null ? null : m[String(slot)];
+  return typeof last === "string" && last ? last : fresh;
+};
 export const pickHabits = (fromSave: Habits, fromRun: Habits | null): Habits =>
   fromRun && fromRun.seconds > fromSave.seconds ? fromRun : fromSave;
 /** The profile store's habits by playthrough, the newest `keep` only (by learned seconds). Pure: tested. */

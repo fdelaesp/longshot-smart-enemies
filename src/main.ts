@@ -31,7 +31,7 @@ import { enterMini, miniFrame, onLinkGuard, onLinkHurt, startMini, stopMini } fr
 import type { Rule } from "longshot";
 import { dropFor, filledBottles, isPrepared, readNeed } from "./drops.ts";
 import { packFrame, packHurt } from "./pack.ts";
-import { type Habits, keepRuns, pickHabits, KINDS, DUNGEON_FOES, DUNGEON_SPEED, DUNGEON_DAMAGE, addExtras, addTempleExtras, isDungeon, isOpenField, addSpots, emptyWindow, encodeStyle, extrasText, fresh, fromStored, decodeStyle, learn, parseExtras,
+import { type Habits, keepRuns, pickHabits, pickRunId, KINDS, DUNGEON_FOES, DUNGEON_SPEED, DUNGEON_DAMAGE, addExtras, addTempleExtras, isDungeon, isOpenField, addSpots, emptyWindow, encodeStyle, extrasText, fresh, fromStored, decodeStyle, learn, parseExtras,
   parseSpots, pickAttackButton, skill, spotsText, stepArchetype, stepTier } from "./habits.ts";
 import { ARMS, type Chain, DAMAGE_BY_TIER, type Move, choose, contextOf, newBandit, observe, predict, reward, vectors } from "./live.ts";
 
@@ -55,7 +55,7 @@ const SMART_FILES = [...KINDS.map((k) => `Enemy_M0ff06b13_${k.copy}`), ...HARD];
 const SAVE_KEY = "habits.v1";
 // 0.7.24: the playthrough's id lives in the save (copied into every autosave of it); its habits also live in the
 // profile store under that id, written at each learning step, so reloads and autosave slots never drop them.
-const RUN_KEY = "run.id", RUNS_KEY = "habits.byRun";
+const RUN_KEY = "run.id", RUNS_KEY = "habits.byRun", SLOT_RUN_KEY = "run.bySlot";
 let runId = "";
 const runHabits = (): Record<string, Habits> => {
   const v = storage.profile.get(RUNS_KEY);
@@ -182,9 +182,13 @@ const loadHabits = (): void => guard("load", () => {
   const stored = storage.save.get(SAVE_KEY);
   if (debug()) sayHold(30);   // test runs: messages stay up long enough for a screenshot
   // ponytail: debug only, so a test run starts at the style setting's tier (no save holds habits there).
-  const id = storage.save.get(RUN_KEY);
-  runId = typeof id === "string" && id ? id : `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
+  const id = storage.save.get(RUN_KEY), slot = storage.save.slot(), bySlot = storage.profile.get(SLOT_RUN_KEY);
+  runId = pickRunId(id, bySlot, slot, `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`);
   if (id !== runId && game.state().mode !== "title") storage.save.set(RUN_KEY, runId);   // committed with the next save, then in every autosave
+  if (slot !== null && game.state().mode !== "title") {   // 0.10.2: kept at once, for a death reload before the game saves
+    const m = bySlot && typeof bySlot === "object" ? bySlot as Record<string, string> : {};
+    if (m[String(slot)] !== runId) storage.profile.set(SLOT_RUN_KEY, { ...m, [String(slot)]: runId });
+  }
   const fromRun = runHabits()[runId] ?? null;
   habits = stored == null && fromRun == null && debug() ? decodeStyle(get("style")) : pickHabits(fromStored(stored), fromRun);
   if (debug()) log.info(`smartenemies: habits ${JSON.stringify(habits)}`);

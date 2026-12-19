@@ -5,7 +5,7 @@ import type { Tests } from "longshot/testing";
 import { coopOn } from "../src/caps.ts";
 import { type Arch, type Habits, type Remap, type Window, PER_MAP, TOTAL, addExtras, addTempleExtras, type Extra, addSpots, emptyWindow, extrasText, mapOfFile,
   parseExtras, planExtras, remaps, decodeStyle, encodeStyle, fresh, fromStored, learn, parseSpots, pickAttackButton,
-  spotsText, stepArchetype, stepTier, darkRemaps, keepRuns, pickHabits } from "../src/habits.ts";
+  spotsText, stepArchetype, stepTier, darkRemaps, keepRuns, pickHabits, pickRunId } from "../src/habits.ts";
 import { levelOf } from "../src/hud.ts";
 import { enqueue, flowWords, runs, sayPicture, talkFrame } from "../src/say.ts";
 import { BOONS, BOTTLES, ESCAPE_AFTER, GATES, GANONDORF_GATE, anyOf, escapeStep, openGates, pickMap, npcSpeaker, padStep, pickNpc } from "../src/gates.ts";
@@ -211,6 +211,13 @@ export default {
     assert.equal(at(0.42, 1), 1);
     assert.equal(at(0.47, 0), 0);
     assert.equal(at(0.38, 1), 0);
+  },
+
+  "0.10.2: the run id survives a death reload before the game saves": (_g, assert) => {
+    assert.equal(pickRunId("abc", { 1: "zzz" }, 1, "new"), "abc", "the save's first");
+    assert.equal(pickRunId(null, { 1: "zzz" }, 1, "new"), "zzz", "then this slot's last");
+    assert.equal(pickRunId(null, { 2: "zzz" }, 1, "new"), "new", "another slot's is not ours");
+    assert.equal(pickRunId(undefined, null, null, "new"), "new");
   },
 
   "0.10.1: a learned label holds through windows with no fight": (_g, assert) => {
