@@ -148,6 +148,7 @@ const journalFrame = (): void => {
   const now = Date.now();
   for (const e of actors.list({ typePrefix: "Enemy_", near: { position: p.position, within: 10 }, limit: 12 })) {
     if (!e.position || !(String(e.file ?? "").startsWith("Enemy_M0ff06b13_") || e.type === "Enemy_MiddleBoss_DarkLink")) continue;
+    if (e.type === "Enemy_ReDead" && /^(Wait|Crouch)$/.test(String(e.behaviour))) continue;   // 0.10.2: a ReDead waits in place until Link comes near: not stuck
     if (stuck(seenStuck, String(e.key), String(e.behaviour), e.position.x, e.position.z, now))
       jGlitch("stuck", { type: e.type, file: e.file, bhv: String(e.behaviour), map: game.state().map });
   }
