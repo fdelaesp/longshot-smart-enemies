@@ -119,9 +119,15 @@ const prepCheck = (map: string): void => {
   const filled = filledBottles(), need = readNeed();
   prepared = isPrepared(filled, need);
   log.info(`smartenemies: ${map}: ${prepared ? "came prepared" : "not prepared"} (filled bottles ${filled}, arrows ${need.arrows?.have ?? "-"}/${need.arrows?.max ?? "-"}, bombs ${need.bombs?.have ?? "-"}/${need.bombs?.max ?? "-"})`);
-  if (prepared) navi("prep-ready", map, "navi.prep.ready");
-  else if (filled === 0) navi("prep-bottle", map, "navi.prep.bottle");
-  else navi("prep-ammo", map, "navi.prep.ammo");
+  if (prepared) navi("prep-ready", map, "navi.prep.ready");   // 0.10.1: no bottle/ammo nags (the user: "too long", "nothing to do with what was happening")
+};
+/** 0.10.1: the style message once per value: at load and the first learning step both showed it (same style). */
+let styleShown = "";
+const showStyle = (): void => {
+  const k = `${habits.arch}/${habits.tier}`;
+  if (k === styleShown) return;
+  styleShown = k;
+  show("msg.style", { style: t(`style.${habits.arch}`), tier: habits.tier });
 };
 let lateAt = -1;
 const debug = (): boolean => get("debug") === true || get("debug") === 1;
@@ -184,7 +190,7 @@ const loadHabits = (): void => guard("load", () => {
   if (debug()) log.info(`smartenemies: habits ${JSON.stringify(habits)}`);
   if (habits.seconds > 0 && storage.save.slot() !== null) {
     log.info(`smartenemies: style learned: ${habits.arch} (tier ${habits.tier}, ${Math.round(habits.seconds)} s of play, run ${runId}${fromRun && fromRun === habits ? ", from the profile" : ""})`);
-    show("msg.style", { style: t(`style.${habits.arch}`), tier: habits.tier });
+    showStyle();
   }
 });
 
@@ -337,7 +343,7 @@ const think = (): void => {
     habits = { ...habits, attackButton: pickAttackButton(votes, habits.attackButton) };
     if (habits.arch !== was || habits.tier !== tierWas) {
       log.info(`smartenemies: play style now ${habits.arch} (tier ${habits.tier})`);
-      show("msg.style", { style: t(`style.${habits.arch}`), tier: habits.tier });
+      showStyle();
     }
     saveHabits();
     if (debug()) log.info(`smartenemies: learned ${JSON.stringify(habits)}`);

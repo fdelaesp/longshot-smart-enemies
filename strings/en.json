@@ -23,7 +23,7 @@
     "N": "Wanderer"
   },
   "msg": {
-    "style": "The monsters have been watching you... They say you fight like a [r]{style}[/r]. Skill level [r]{tier}[/r].",
+    "style": "Monsters know you: [r]{style}[/r] (lv [r]{tier}[/r])",
     "speed": "The monsters change their rhythm! Speed [r]x{rate}[/r].",
     "burn": "Link, the flames are clinging to you! Maybe... tumbling across the ground would smother them?",
     "freeze": "You're stuck in the ice! Struggle, Link! Shake it off!"
@@ -98,49 +98,47 @@
   },
   "navi": {
     "bongo": {
-      "vague": "Listen... can you hear that drumming, deep down below? It feels so creepy...",
-      "clear": "It just shrugs off your attacks! Those hands... maybe something as cold as the desert's frost could freeze them still?"
+      "vague": "Drums below... Something big waits.",
+      "clear": "Freeze those hands. Ice Arrows!"
     },
     "nabooru": {
-      "vague": "Hey, look out! That armor looks way too thick for an ordinary sword...",
-      "clear": "Your blade bounces right off! Hmm... maybe a sword made for a giant could cut through?"
+      "vague": "That armor is too thick!",
+      "clear": "Need Biggoron's Sword!"
     },
     "ice": {
-      "vague": "Brrr... Link, this cave is freezing! Watch out for anything that breathes cold..."
+      "vague": "Freezing cave! Watch for cold breath."
     },
     "well": {
-      "vague": "This place smells of old bones... Link, something down here doesn't like the light."
+      "vague": "Old bones... Something hates light."
     },
-    "escape": "Phew, we made it out! We can't win that fight yet... let's find what it needs first.",
-    "shadow_field": "Hey! Malon says a dark rider was seen in Hyrule Field... someone who looks [r]just like you[/r]!",
+    "escape": "Can't win yet. Find its item.",
+    "shadow_field": "A dark rider [r]like you[/r] roams the field!",
     "prep": {
-      "ready": "Hey! Potions and full pouches... You came ready! The monsters here will leave more behind.",
-      "bottle": "Listen! A bottle with a potion or a fairy in it could save you in here. The potion shops in Kakariko and Castle Town sell them.",
-      "ammo": "Watch out! Your pouches are half empty. Monsters here leave more behind for those who come ready."
+      "ready": "Came ready! More drops here."
     },
     "dodongo": {
-      "vague": "Listen... something huge is breathing down here. We should carry a bottle, just in case!",
-      "clear": "It just eats your hits! Hmm... Anju in Kakariko gives a bottle for her Cuccos. Maybe come back with one?"
+      "vague": "Something huge breathes. Bring a bottle!",
+      "clear": "Can't hurt it. Need a bottle!"
     },
     "barinade": {
-      "vague": "This is Jabu-Jabu's belly... The Zoras say only a true diver may fight in here.",
-      "clear": "Your hits don't land! The Zoras said only someone who passed their diving rite... the Silver Scale!"
+      "vague": "Only a true diver wins here.",
+      "clear": "Need Silver Scale!"
     },
     "volvagia": {
-      "vague": "It's so hot... Darunia's people say only their sworn brothers can hurt what sleeps down here.",
-      "clear": "It won't even flinch! The Gorons said a sworn brother... win a bigger quiver or bomb bag first!"
+      "vague": "Only Goron brothers can hurt it.",
+      "clear": "Need bigger quiver or bomb bag!"
     },
     "morpha": {
-      "vague": "This water feels... wrong. Like it's alive. A Great Fairy's blessing might help us here.",
-      "clear": "The water just closes around your sword! A Great Fairy's gift... Farore's Wind, or the Crater fairy's magic!"
+      "vague": "This water is alive. Fairy magic?",
+      "clear": "Need Farore's Wind or Double Magic!"
     },
     "twinrova": {
-      "vague": "Two voices... cackling. Nabooru said their magic burns through steel shields!",
-      "clear": "Their magic shrugs you off! The Colossus fairy's barrier... Nayru's Love!"
+      "vague": "Two witches. Their magic burns shields!",
+      "clear": "Need Nayru's Love!"
     },
     "ganondorf": {
-      "vague": "This is his castle... Link, I can feel something hidden here that we can't sense yet.",
-      "clear": "He laughs at your blade! The cursed family's stone... 20 Gold Skulltula tokens!"
+      "vague": "Something hidden here. Can't sense it.",
+      "clear": "Need Stone of Agony!"
     }
   },
   "rhasgar": {
