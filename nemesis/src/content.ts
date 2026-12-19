@@ -33,7 +33,7 @@ const SKINS: Record<string, Record<string, string>> = {
   Zorlak: { Mt_Body_Enemy_Dinolfos_Alb: "skins/zorlak_body.png", Mt_Armor_Enemy_Dinolfos_Alb: "skins/zorlak_armor.png" },
   Captain: { Mt_Body_Enemy_IronKnuckle_Silver_Alb: "skins/captain_body.png", Mt_Inner_Enemy_IronKnuckle_Silver_Alb: "skins/captain_inner.png" },
 };
-for (const [id, from] of [["Gorrak", "Enemy_Wolfos_White"], ["Vessa", "Enemy_MiddleBoss_GerudoThief"], ["Bones", "Enemy_Stalfos"], ["Zorlak", "Enemy_Dinolfos"], ["Grumm", "Enemy_IronKnuckle_Black"], ["Captain", "Enemy_IronKnuckle_Silver"], ["Shadow", "Enemy_MiddleBoss_DarkLink"]]) {
+for (const [id, from] of [["Gorrak", "Enemy_Wolfos_White"], ["Vessa", "Enemy_MiddleBoss_GerudoThief"], ["Bones", "Enemy_Stalfos"], ["Zorlak", "Enemy_Dinolfos"], ["Grumm", "Enemy_Dodongo"], ["Captain", "Enemy_IronKnuckle_Silver"], ["Shadow", "Enemy_MiddleBoss_DarkLink"]]) {
   try { log.info(`nemesis: content: ${content.actor({ id, from, ...(SKINS[id] ? { skin: SKINS[id] } : {}) })}`); }
   catch (e) {   // a skin refused: the plain copy (fail open)
     log.warn(`nemesis: content: ${id} skin not made: ${e instanceof Error ? e.message : String(e)}`);

@@ -81,7 +81,10 @@ export const KINDS: Kind[] = [
   { id: "Vessa", name: "Vessa, Ganon's Blade", base: "Enemy_MiddleBoss_GerudoThief", count: 1, taken: 0.7, dealt: 1.5, roams: false },
   // 0.10: regional lieutenants, each Rhasgar's in its region (never alone, never in the castle team)
   { id: "Zorlak", name: "Zorlak the Drowned", base: "Enemy_Dinolfos", count: 1, taken: 0.9, dealt: 1.2, roams: false, region: "zora" },
-  { id: "Grumm", name: "Grumm the Cinder Knight", base: "Enemy_IronKnuckle_Black", count: 1, taken: 0.9, dealt: 1.2, roams: false, region: "goron" },
+  // 0.11.28: "why is a knuckle head the nemesis that should be the final nemesis and leader of the gang": the Iron
+  // Knuckle is Varek alone (the last meeting); Grumm is a Dodongo, the crater's fire lizard (ponytail: its fight
+  // outside the Cavern is not gametested yet; the Flare Dancer's was not either, and failed)
+  { id: "Grumm", name: "Grumm the Cinder Drake", base: "Enemy_Dodongo", count: 1, taken: 0.9, dealt: 1.2, roams: false, region: "goron" },
   // 0.11: the final boss the mercenaries summon (Ganon's Castle, and Castle Town after the six medallions)
   // 0.11: the gang's true leader, a captain of the Hylian Guard turned to Ganondorf (an Iron Knuckle in Hyrule's colours)
   { id: "Captain", name: "Captain Varek of the Hylian Guard", base: "Enemy_IronKnuckle_Silver", count: 1, taken: 0.6, dealt: 1.4, roams: false, leader: true },
@@ -94,9 +97,9 @@ export const LEADERS = ["Captain", "Vessa", "Rhasgar"];
 /** 0.10: regions with a lieutenant: its maps, and the minions that come with the gang there (waves). */
 export const REGIONS: { id: string; maps: RegExp; lt: string; waves: readonly (readonly string[])[]; line: string }[] = [
   { id: "zora", maps: /^(ZoraRiver|ZoraDomain|ZoraFountain|LakeHylia)/, lt: "Zorlak", waves: [["Enemy_Octorok", "Enemy_Tektite_Blue"], ["Enemy_Tektite_Blue", "Enemy_Tektite_Blue"]],
-    line: "Zorlak the Drowned, Rhasgar's lieutenant, is terrorizing the Zoras!" },
+    line: "Zorlak the Drowned, the Captain's lieutenant, is terrorizing the Zoras!" },
   { id: "goron", maps: /^(DeathMountain|GoronCity)/, lt: "Grumm", waves: [["Enemy_Keese_Fire", "Enemy_Keese_Fire"], ["Enemy_Keese_Fire", "Enemy_Keese_Fire"]],
-    line: "Grumm the Cinder Knight, Rhasgar's lieutenant, is terrorizing the Gorons!" },
+    line: "Grumm the Cinder Drake, the Captain's beast, is terrorizing the Gorons!" },
   // 0.11: the Hylian lands (adult Castle Town and Kakariko): Captain Varek himself leads the raid
   { id: "hylian", maps: /^(Market_Adult|KakarikoVillage_Adult)/, lt: "Captain", waves: [["Enemy_Stalchild", "Enemy_Stalchild"], ["Enemy_ReDead"]],
     line: "Captain Varek of the Hylian Guard rides in! The Hylians cower." },
@@ -123,7 +126,7 @@ export const REBEL_TALK = ["Rhasgar: \"Three stones, little thief? The Temple wo
 /** 0.11.1: now and then (20%) one of the three leaders joins a regional raid: a child meets only Rhasgar. */
 export const COMPANION = 0.12;   // 0.11.21: "a dual raid being rarer than that" (was 0.2)
 export const companion = (lt: string, adult: boolean, roll: number, pick: number): string | null => {
-  const pool = (adult ? LEADERS : ["Rhasgar"]).filter((id) => id !== lt);
+  const pool = (adult ? LEADERS.filter((id) => id !== "Captain") : ["Rhasgar"]).filter((id) => id !== lt);   // 0.11.28: the Captain only at the end
   return roll < COMPANION && pool.length ? pool[Math.min(pool.length - 1, Math.floor(pick * pool.length))] : null;
 };
 export const shadowOk = (p: Progress): boolean => p.temples.includes("Water");
@@ -165,7 +168,7 @@ export type Story = { vessa: number; knuckle: boolean; boss: boolean; gang: bool
 export type JournalRow = { id: string; name: string; where: string; status: "not met" | "met" | "hunting you" | "beaten"; level: number; wins: number };
 const WHERE: Record<string, string> = { Rhasgar: "Roams Hyrule", Gorrak: "Roams Hyrule", Bones: "Roams Hyrule", Vessa: "Gerudo Valley",
   Zorlak: "Zora's lands", Grumm: "Death Mountain", Captain: "Castle Town and Kakariko (adult)", Shadow: "Temple of Time (adult)" };
-export const journal = (pack: Pack, story: Story): JournalRow[] => KINDS.map((k) => {
+export const journal = (pack: Pack, story: Story): JournalRow[] => [...KINDS.filter((k) => k.id !== "Captain"), kind("Captain")].map((k) => {   // 0.11.28: the leader last
   const n = pack[k.id] ?? freshNemesis(), wins = n.paid.length;
   const status = story.hunting.includes(k.id) ? "hunting you" : wins > 0 ? "beaten" : story.met.includes(k.id) || n.lost.length > 0 ? "met" : "not met";
   return { id: k.id, name: k.name, where: WHERE[k.id] ?? "Hyrule", status, level: n.level, wins };
@@ -221,7 +224,7 @@ export const storyMeeting = (map: string, adult: boolean, p: Progress, s: Story)
   const r = regionOf(map);
   // 0.11: Varek beaten in the Hylian lands, after the Water Temple: Shadow Link, a mini-boss fight there (until beaten)
   if (adult && r?.id === "hylian" && !/^Market/.test(map) && s.regions.includes("hylian") && shadowOk(p) && !s.shadowHylian && !quiet(map)) return { id: "shadow", kinds: [kind("Shadow")] };
-  if (r && adult && !(r.id === "hylian" && /^Market/.test(map)) && (r.id !== "hylian" || varekDue(p)) && !s.regions.includes(r.id) && !quiet(map)) return { id: "terror", kinds: [kind(r.lt)] };   // 0.11.1: the lieutenant alone (Rhasgar along every time was too much)
+  if (r && adult && !(r.id === "hylian" && /^Market/.test(map)) && (r.id !== "hylian" || (varekDue(p) && s.boss && s.shadowTown)) && !s.regions.includes(r.id) && !quiet(map)) return { id: "terror", kinds: [kind(r.lt)] };   // 0.11.1: the lieutenant alone (Rhasgar along every time was too much)
   if (map.startsWith("DesertColossus") && !adult && p.requiem && s.vessa === 0) return { id: "vessa1", kinds: [kind("Vessa")] };
   if (map.startsWith("SpiritTemple") && adult && (s.knuckle || p.temples.includes("Spirit")) && s.vessa < 2)
     return { id: "vessa2", kinds: [kind("Vessa")] };
@@ -346,7 +349,7 @@ export const LINES: Record<string, { first: string; again: string }> = {
   Zorlak: { first: "Zorlak: \"The river is ours now, little hero.\"", again: "Zorlak: \"The water remembers you. So do I.\"" },
   Captain: { first: "Captain Varek: \"I swore an oath to Hyrule once. Ganondorf pays better.\"", again: "Captain Varek: \"Kneel, boy.\"" },
   Shadow: { first: "Shadow Link: \"...\"", again: "Shadow Link: \"...\"" },
-  Grumm: { first: "Grumm: \"This armor was forged in the crater, boy. Your blade will not bite.\"", again: "Grumm: \"Back again? My axe remembers you.\"" },
+  Grumm: { first: "Grumm: \"I was hatched in the crater's fire, boy. Your blade will not bite.\"", again: "Grumm: \"Back again? My flames remember you.\"" },
 };
 export const TEAM_LINE = "\"Together, then!\" The nemeses have joined forces.";
 
@@ -449,7 +452,9 @@ export const atTemple = (x: number, z: number): boolean => x >= 32 && x <= 150 &
 /** 0.11.17: Captain Varek's Hylian (Kakariko) raid: "no he is before the shadow temple": once the Forest, Fire and
  *  Water medallions are held (Kakariko is the Shadow Temple's village, so he comes before it); every entry until beaten,
  *  even past the Shadow medallion. He also leads the final gang in Ganon's Castle and guards the Light trial. */
-export const varekDue = (p: Progress): boolean => ["Forest", "Fire", "Water"].every((t) => p.temples.includes(t));
+/** 0.11.28: Varek, the gang's true leader, is the finale: after the six medallions (his raid also waits for the
+ *  Castle Town gang and Shadow Link there: storyMeeting). Was: three medallions, before the Shadow Temple. */
+export const varekDue = (p: Progress): boolean => allSix(p);
 /** 0.11.17: "when I just become an adult only shadow link at the light temple that first time": the first adult
  *  fight is Shadow Link in the Temple of Time (Market_Adult, the temple box), every entry there until beaten. */
 export const awakenDue = (map: string, adult: boolean, s: Story, x: number, z: number): boolean =>
@@ -471,7 +476,7 @@ export const LORE: readonly { id: string; maps: readonly string[]; lines: readon
     "\"Rhasgar lunges, then guards. Strike him right after his lunge, while his shield is down.\"",
     "\"They say Rhasgar was a gate guard once, until Ganondorf's gold bought his blade.\""] },
   { id: "Gorrak", maps: ["Market_", "KokiriForest_", "LostWood_"], lines: [
-    "\"A white wolf leads the forest's Wolfos now. Gorrak, the hunters call him. He runs with Rhasgar's gang.\"",
+    "\"A white wolf leads the forest's Wolfos now. Gorrak, the hunters call him. He runs with the Captain's gang.\"",
     "\"Gorrak blocks with his claws. Wait for him to leap, then strike. Fire burns his white coat badly.\"",
     "\"They say Gorrak came down from the frozen peaks the winter the Deku Tree fell ill.\""] },
   { id: "Bones", maps: ["Graveyard_", "KakarikoVillage_"], lines: [
@@ -482,9 +487,9 @@ export const LORE: readonly { id: string; maps: readonly string[]; lines: readon
     "\"Zorlak the Drowned fouls our river. He serves the lizard warrior.\"",
     "\"Zorlak is strongest in the water. Fight him on dry stone.\""] },
   { id: "Grumm", maps: ["GoronCity_", "DeathMountainTrail_"], lines: [
-    "\"A knight in black armor took the mountain path, brother! Grumm, he calls himself. Rhasgar's man.\"",
-    "\"Grumm's axe is slow, brother. Dodge the big swing, then strike his back before he turns.\"",
-    "\"Grumm's armor was forged in the crater the day Volvagia woke. It cracks a little with every hit, brother.\""] },
+    "\"A great fire lizard took the mountain path, brother! Grumm, the gang calls it. The Captain's beast.\"",
+    "\"Grumm breathes fire, brother. Step aside when it rears, then strike its tail.\"",
+    "\"Grumm hatched in the crater the day Volvagia woke. A bomb in its mouth would hurt it, brother.\""] },
   { id: "Vessa", maps: ["GerudoFortress_", "GerudoValley_", "DesertColossus_"], lines: [
     "\"Vessa was one of us, until she swore her blades to Ganondorf alone.\"",
     "\"Vessa's twin blades are fast. Keep your shield up and wait for her to tire.\""] },

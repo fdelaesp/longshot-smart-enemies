@@ -1,6 +1,6 @@
 // Nemesis 0.11.3 review checks over the fake game: the one-fight test pick, Vessa's cap and her early exit.
 import type { Tests } from "longshot/testing";
-import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, TEMPLE_GANG, kind, keptLife, TEAM_GAP, areaBoss, soloOrDual, DUAL, heardOnce, nextLore, LORE, movesAlone, varekDue, awakenDue, awakenHolds, quiet, fieldCap, linkHitScale, roomLeft, roamBlocked, fullHearts, actorsFor, KINDS, TEMPLE_TOUGH, MINION_HIT, restored, stake, rebelDue, atTemple, rebelHitCap, visit, respawnIn, dueStake, minionCap, underground, attackers, engaged, holdTurn, stepToward, ringPush, closeIn, yawTo, TURN_F, MINION_WAVES, MAX_ACTORS, journal, fromStoredPack, insideTemple } from "../src/logic.ts";
+import { GERUDO, GERUDO_OUT, capFor, gerudoOut, fromStoredStory, onEnter, storyMeeting, storyWon, TEMPLE_GANG, kind, keptLife, TEAM_GAP, areaBoss, soloOrDual, DUAL, heardOnce, nextLore, LORE, movesAlone, varekDue, awakenDue, awakenHolds, quiet, fieldCap, linkHitScale, roomLeft, roamBlocked, fullHearts, actorsFor, KINDS, TEMPLE_TOUGH, MINION_HIT, restored, stake, rebelDue, atTemple, rebelHitCap, visit, respawnIn, dueStake, minionCap, underground, attackers, engaged, holdTurn, stepToward, ringPush, closeIn, yawTo, TURN_F, MINION_WAVES, MAX_ACTORS, journal, companion, fromStoredPack, insideTemple } from "../src/logic.ts";
 
 const nem = (game: { logs: { text: string }[] }) => game.logs.map((l) => l.text).filter((t) => t.startsWith("nemesis:"));
 
@@ -59,9 +59,11 @@ export default {
     const s0 = fromStoredStory({}), five = { temples: ["Forest", "Fire", "Water", "Shadow", "Spirit"], light: false, requiem: false } as never;
     assert.ok(awakenDue("Market_Adult", true, s0, 100, -34) && !awakenDue("Market_Adult", true, s0, 0, -34) && !awakenDue("Market_Child", false, s0, 100, -34), "0.11.17: first adult fight: Shadow Link in the temple");
     assert.ok(!awakenDue("Market_Adult", true, storyWon(s0, "awaken"), 100, -34) && awakenHolds(true, s0) && !awakenHolds(true, storyWon(s0, "awaken")) && !awakenHolds(false, s0), "beaten: never again; until then nothing else");
-    assert.ok(varekDue({ temples: ["Forest", "Fire", "Water"], light: false, requiem: false } as never) && !varekDue({ temples: ["Forest", "Fire"], light: false, requiem: false } as never) && varekDue(five), "Varek before the Shadow Temple: Forest, Fire, Water held (until beaten)");
+    const six = { temples: ["Forest", "Fire", "Water", "Shadow", "Spirit"], light: true, requiem: false } as never;
+    assert.ok(!varekDue({ temples: ["Forest", "Fire", "Water"], light: false, requiem: false } as never) && !varekDue(five) && varekDue(six), "0.11.28: Varek, the final nemesis: the six medallions");
     assert.equal(storyMeeting("KakarikoVillage_Adult", true, { temples: ["Forest"], light: false, requiem: false } as never, storyWon(s0, "awaken"))?.id ?? null, null, "no early Kakariko raid");
-    assert.equal(storyMeeting("KakarikoVillage_Adult", true, five, storyWon(s0, "awaken"))?.id, "terror", "the late raid");
+    assert.equal(storyMeeting("KakarikoVillage_Adult", true, five, storyWon(s0, "awaken"))?.id ?? null, null, "0.11.28: no raid at five medallions");
+    assert.equal(storyMeeting("KakarikoVillage_Adult", true, six, { ...storyWon(s0, "awaken"), boss: true, shadowTown: true })?.id, "terror", "the finale");
     assert.ok(movesAlone("Enemy_MiddleBoss_DarkLink") && !movesAlone("Enemy_Lizalfos") && !movesAlone(undefined), "0.11.17: Shadow Link never stepped or pulled");
     const h1 = heardOnce(fromStoredStory({}), "townFear"); assert.ok(h1 && heardOnce(h1, "townFear") === null, "0.11.19: the townsfolk line once a save");
     assert.deepEqual(fromStoredStory(JSON.parse(JSON.stringify(h1))).heard, ["townFear"], "kept in the save");
@@ -71,11 +73,11 @@ export default {
     const np = { temples: [], light: false, requiem: false } as never, fw = { temples: ["Forest", "Fire", "Water"], light: false, requiem: false } as never;
     assert.deepEqual(["ZoraDomain_Adult", "GoronCity_Adult", "GerudoValley_Adult", "Graveyard_Adult", "LostWood_Child", "KakarikoVillage_Adult", "HyruleField_Child", "ZoraDomain_Child"].map((m) => areaBoss(m, m.endsWith("Adult"), np)),
       ["Zorlak", "Grumm", "Vessa", "Bones", "Gorrak", "Rhasgar", "Rhasgar", "Rhasgar"], "0.11.21: the area's own nemesis (the child: his gang)");
-    assert.equal(areaBoss("KakarikoVillage_Adult", true, fw), "Captain", "Varek once his gate is met");
+    assert.equal(areaBoss("KakarikoVillage_Adult", true, { temples: ["Forest", "Fire", "Water", "Shadow", "Spirit"], light: true, requiem: false } as never), "Captain", "0.11.28: Varek once his gate is met (six medallions)"); assert.notEqual(areaBoss("KakarikoVillage_Adult", true, fw), "Captain", "not at three");
     assert.ok(DUAL <= 0.15 && soloOrDual(["Gorrak", "Bones"], 0.5).length === 1 && soloOrDual(["Gorrak", "Bones"], 0.05).length === 2 && soloOrDual(["Gorrak"], 0).length === 1, "a dual raid rarer: 12 %");
     assert.ok(TEAM_GAP >= 3 && 2 * TEAM_GAP * Math.sin(Math.PI / 4) >= 3, "0.11.22: team members at least 3 m apart (a team of 4: neighbours at 90 degrees)");
     assert.ok(keptLife(4, 16) === 4 && keptLife(20, 16) === 16 && keptLife(undefined, 16) === null && keptLife(0, 16) === null && keptLife(4, null) === 4, "0.11.23: a re-made member keeps its life");
-    assert.equal(kind("Gorrak").base, "Enemy_Wolfos_White", "0.11.24: no Moblin nemesis"); assert.equal(kind("Grumm").base, "Enemy_IronKnuckle_Black", "0.11.25: the Flare Dancer would not fight");
+    assert.equal(kind("Gorrak").base, "Enemy_Wolfos_White", "0.11.24: no Moblin nemesis"); assert.equal(kind("Grumm").base, "Enemy_Dodongo", "0.11.28: the Iron Knuckle is Varek's alone"); assert.equal(KINDS.filter((k) => k.base.startsWith("Enemy_IronKnuckle")).length, 1, "one Iron Knuckle nemesis");
     assert.ok(new Set(KINDS.map((k) => k.base)).size === KINDS.length && !KINDS.some((k) => k.base.includes("Moblin")), "every nemesis its own body, none a Moblin");
     assert.equal(fieldCap(false), 3); assert.equal(fieldCap(true), 4);
     assert.equal(fullHearts(5, 12), 12, "0.11.14: full hearts before the fight"); assert.equal(fullHearts(12, 12), null, "already full"); assert.equal(fullHearts(null, 12), null, "not read: untouched"); assert.equal(fullHearts(5, 0), null);
@@ -188,5 +190,10 @@ export default {
     assert.ok(atTemple(32.9, -7.1) && !insideTemple(32.9, -7.1), "where the meeting starts (the garden edge) is outside");
     assert.ok(insideTemple(100, -34), "the temple floor");
     assert.ok(!insideTemple(65.8, -33.7) && !insideTemple(118.4, -34) && !insideTemple(137.6, -34), "the yard, the Door of Time and the Master Sword are out");
+  },
+  "0.11.28: the Captain is the gang's leader and the last nemesis": (_g, assert) => {
+    for (let i = 0; i < 10; i++) assert.notEqual(companion("Zorlak", true, 0, i / 10), "Captain", "never joins an early raid");
+    const rows = journal({} as never, fromStoredStory({}));
+    assert.equal(rows[rows.length - 1].id, "Captain", "last on the Nemeses page");
   },
 } satisfies Tests;
