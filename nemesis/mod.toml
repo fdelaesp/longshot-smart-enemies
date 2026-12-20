@@ -6,7 +6,7 @@ api = "0.1"
 runtime = "js"
 entry = "src/main.ts"
 content = "src/content.ts"
-description = "Nemeses with a story: the Bone Brothers (two Stalfos) after the Forest Medallion, Rhasgar the Scaled (a Lizalfos) and Gorrak the White Fang (a White Wolfos) after three, Vessa, Ganon's Blade (a Gerudo thief) at the Spirit Temple, all of them after the sixth medallion and once more in Ganon's Castle. Each grows stronger each time you beat it and weaker each time it beats you."
+description = "Named enemies with a story who hunt you across Hyrule: Rhasgar's gang roams and ambushes you, lieutenants hold the Zora, Goron and Gerudo lands, Shadow Link waits in the Temple of Time, and Captain Varek, the gang's leader, is your final nemesis after the six medallions. Each grows stronger when you beat it and weaker when it beats you."
 license = "MIT"
 # Spawning is not available in a Longshot co-op room yet: the host plays it alone. With Squadala, run it in one game only.
 multiplayer = "host"

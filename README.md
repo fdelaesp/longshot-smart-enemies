@@ -1,6 +1,55 @@
 # Smart Enemies
 
-A [Longshot](https://longshot.magicbean.dev) mod for Ocarina of Time: enemies that learn how you fight.
+A [Longshot](https://longshot.magicbean.dev) mod for Ocarina of Time: enemies that learn how you fight and fight back smarter.
+
+## What it does for you
+
+The more you play, the more the monsters adapt to you. If you hide behind your shield, mash the attack button, snipe
+from range or lean on bombs, they notice and change how they fight. Each save slot keeps its own record of your style.
+
+- **Enemies that learn.** Your fighting habits (shield, mashing, ranged play, items, sidehops and backflips, counters,
+  spin and jump attacks, strafing) are tracked per save slot. Enemy speed adapts live; at the next start, Lizalfos and
+  the other smart kinds get behaviour against your style.
+- **Pack tactics.** Lizalfos, Moblins, Stalfos, Wolfos and other pack enemies take turns attacking while the rest
+  circle around you, instead of waiting in line.
+- **Harder as you progress.** Enemy hits grow stronger with every dungeon you finish. No single hit takes more than
+  half of your hearts. Only enemies hit harder: rolling rocks, lava and falls do the game's normal damage.
+- **Boss item gates.** Some bosses can only be hurt once you hold the right item; side quest rewards (bigger wallet,
+  Gold Scale, bigger quiver, Big Poe bottle and others) give you extra damage on certain bosses.
+- **Navi hints.** Short Navi lines when you are fighting something you are not equipped for yet.
+- **Mini-bosses, drops and spots.** Tougher variants and extra enemies placed in the field and dungeons, with drops
+  that reward coming prepared.
+- Every feature has its own switch in the mod's settings.
+
+## Requirements
+
+- Longshot v4.1.0 (the PC port's mod loader).
+- Your own legal dump of the game. This repository holds no game files: anything built from the game is made on your
+  PC from your own copy.
+
+## Install
+
+Copy this folder into your Longshot profile as `profile\mods\smartenemies`, then turn it on in Longshot's mod list.
+Or add this repository as a source in Longshot (**Add mods → Manage repositories**) and install **Smart Enemies**.
+
+## Works with
+
+- [Nemesis](https://github.com/fdelaesp/longshot-nemesis): named enemies with a story who hunt you, remember you and
+  grow stronger. Smart Enemies' learned damage applies to them too.
+- [Side Quest Log](https://github.com/fdelaesp/longshot-side-quest-log): a side quest list in the pause menu. When it
+  is on, Smart Enemies hands its quest button over to it and the log also shows the Nemeses page.
+
+## Permissions it asks for
+
+Read the game state, actors, items and pad (`state.read`, `actors.read`, `items.read`, `input.read`); keep its own
+data (`storage`); read and add map content (`content.read`, `content.add`); spawn and move enemies (`actors.spawn`,
+`actors.write`); set enemy animation speed (`actors.animate`); damage rules (`state.write`); show messages and the
+quest window (`ui.hud`, `ui.pausemenu`, `ui.window`, `gfx.world`); take over the pad while its own window is open or a mini-boss intro plays
+(`input.write`). Optional: `camera.write` (hides the game's own prompts under a message).
+
+---
+
+## Details
 
 **What it learns.** While you fight (an enemy within 10 m), the mod reads your pad and the game's hit and block
 events, and keeps thirteen habits per save slot, as moving averages that fade over about three minutes of fighting:

@@ -1,5 +1,54 @@
 # Smart Enemies: Nemesis
 
+A [Longshot](https://longshot.magicbean.dev) mod for Ocarina of Time: named enemies with a story, who hunt you across
+Hyrule, remember every fight and grow stronger.
+
+## What it does for you
+
+A gang of mercenaries works for Ganondorf, and they come after you by name. Beat one and it comes back tougher next
+time; lose to one and it gets cocky. Their fights are part of a story that follows your progress through the game.
+
+- **The gang.** Rhasgar the Scaled (a Lizalfos, there from the start), Gorrak the White Fang (a White Wolfos) and the
+  Bone Brothers (two Stalfos) roam Hyrule and ambush you, alone or in pairs later on.
+- **Lieutenants who hold regions.** Zorlak the Drowned (a Dinolfos) terrorizes the Zoras, Grumm the Cinder Drake (a
+  Dodongo) the Gorons, Vessa, Ganon's Blade (a Gerudo warrior) guards Gerudo Valley. Beat them to free each region.
+- **Story fights.** Shadow Link waits for you in the Temple of Time the first time you become an adult, and you cannot
+  leave until you beat him. The gang bars your way in Castle Town after the six medallions and again in Ganon's Castle.
+- **The leader comes last.** Captain Varek of the Hylian Guard (an Iron Knuckle), who turned to Ganondorf, is the gang's
+  boss and your final nemesis, after all six medallions.
+- **They remember.** Each nemesis has a level that rises when you beat it and drops when it beats you. Villagers and
+  guards pass on rumours and tips about the ones near you.
+- **Fair fights.** Full hearts before story fights, a cap on how hard any hit lands, and small rewards (ammo, rupees)
+  for a win.
+
+## Requirements
+
+- Longshot v4.1.0 (the PC port's mod loader).
+- Your own legal dump of the game. This repository holds no game files: the nemeses' bodies are copies of the game's
+  own enemies, made on your PC from your copy. The `skins/` images are the mod's own original patterns.
+- Recommended: [Smart Enemies](https://github.com/fdelaesp/longshot-smart-enemies).
+
+## Install
+
+Copy this folder into your Longshot profile as `profile\mods\nemesis`, then turn it on in Longshot's mod list.
+
+## Works with
+
+- [Smart Enemies](https://github.com/fdelaesp/longshot-smart-enemies): the nemeses fight with its learned damage and
+  rules.
+- [Side Quest Log](https://github.com/fdelaesp/longshot-side-quest-log): shows a Nemeses page (who you have met, who is
+  hunting you, who you have beaten, where each one roams).
+
+## Permissions it asks for
+
+Read the game state, actors and items (`state.read`, `actors.read`, `items.read`); spawn, move and damage its nemeses
+(`actors.spawn`, `actors.write`); refill hearts and give rewards (`state.write`, `items.grant`); keep its own data
+(`storage`); add the nemeses' bodies (`content.add`); show messages (`ui.hud`).
+
+---
+
+## Development notes
+
 A companion mod, versioned here and shipped as a release asset (`nemesis-<version>.lsmod`). Work on it in
 `ai-mod/nemesis` (which has its own `types/`) and copy src/, test/ and mod.toml here before a release.
 
