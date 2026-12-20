@@ -195,5 +195,6 @@ export default {
     for (let i = 0; i < 10; i++) assert.notEqual(companion("Zorlak", true, 0, i / 10), "Captain", "never joins an early raid");
     const rows = journal({} as never, fromStoredStory({}));
     assert.equal(rows[rows.length - 1].id, "Captain", "last on the Nemeses page");
+    assert.equal(linkHitScale("Grumm"), 0.5, "Grumm (6 life) takes ~6 Master Sword hits");
   },
 } satisfies Tests;

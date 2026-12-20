@@ -140,7 +140,8 @@ export const fieldCap = (adult: boolean): number => (adult ? 4 : 3);
 /** 0.11.16: Link's hits on a nemesis: never below the game's own (the level and kind toughness made every Master
  *  Sword hit 1, so Varek took ~34 hits). Their toughness is now only in their hits on Link. Varek x1.25: his 33 life
  *  falls in ~13 Master Sword hits. */
-export const linkHitScale = (id: string): number => (id === "Captain" ? 1.25 : 1);
+// 0.11.28: Grumm, a Dodongo underneath, has 6 life (run-231805): x0.5 (min 1 a hit) is ~6 Master Sword hits, not 3
+export const linkHitScale = (id: string): number => (id === "Captain" ? 1.25 : id === "Grumm" ? 0.5 : 1);
 /** 0.11.16: room left for minions: the cap, less the members up, the minions up and any Shadow Link not of this fight. */
 export const roomLeft = (adult: boolean, members: number, minions: number, shadows: number): number => Math.max(0, fieldCap(adult) - members - minions - shadows);
 /** 0.11.16: a roaming nemesis (no story meeting) waits out a Shadow Link already on the map: one boss at a time. */
