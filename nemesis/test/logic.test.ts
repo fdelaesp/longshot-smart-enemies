@@ -111,7 +111,8 @@ export default {
     const gang = actorsFor(KINDS);
     assert.equal(gang.length, MAX_ACTORS, "capped");
     assert.equal(gang.filter((x) => x === "Bones").length, 2, "two Stalfos");
-    assert.ok(reward(0, 1) === 20 && reward(10, 1) === 50 && reward(0, 4) === 120, "0.11 rewards: 20-50 alone, 100+ a team");
+    assert.deepEqual([reward(0, 1), reward(4, 1), reward(10, 1), reward(99, 1)], [50, 70, 100, 100], "0.11.30: 50 to 100 alone, by level");
+    assert.deepEqual([reward(0, 2), reward(0, 4), reward(10, 4)], [100, 120, 170], "a team: more, and by level too");
     assert.deepEqual(take(30, 0, 70), { rupees: 0, debt: 40 }, "what the wallet cannot pay is debt");
     assert.deepEqual(gain(0, 40, 100, 99), { rupees: 60, debt: 0 }, "a gain pays the debt first");
     assert.deepEqual(gain(90, 0, 100, 99), { rupees: 99, debt: 0 }, "held to the wallet");

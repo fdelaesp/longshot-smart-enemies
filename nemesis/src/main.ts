@@ -53,6 +53,8 @@ let corpses: { key: string; at: number }[] = [];
 let want: { meeting: Meeting | null; kinds: Kind[]; allow?: string[] } | null = null;   // what to spawn once a place is found
 let place: { x: number; y: number; z: number } | null = null;
 let spawnAt = -1;
+let calmUntil = -1;                // 0.11.29: Smart Enemies just took Link out of a locked boss's room: no ambush on arrival
+try { mods.event<string>("fdelaesp/smartenemies:escaped").on(() => { calmUntil = frame + 7200; }); } catch { /* not installed */ }
 /** 0.11.16: Shadow Links up on this map (SE's meeting or the game's); 0 if the list fails (fail open). */
 const shadowsUp = (): number => { try { return actors.list({ type: "Enemy_MiddleBoss_DarkLink", limit: 4 }).length; } catch { return 0; } };
 let spawnTries = 0;
@@ -104,6 +106,7 @@ const progress = (): Progress => opt("force")
       door: (() => { try { return game.flags.evaluate("DoorOfTime_IsCompleted_Exp") === true; } catch { return false; } })() };
 
 // The bar (bottom right): the nemesis' level out of 10, and while a fight is on, the life left in it.
+const BAR_W = 700;   // 0.11.30: the text needs the room (a 300 wide canvas cut the name off); the bar itself stays 300, at the right
 let barCanvas: ReturnType<typeof ui.createCanvas> | null = null, barShown = "";
 const drawBar = (life: number | null): void => {
   const n = pack[shown.id];
@@ -111,18 +114,19 @@ const drawBar = (life: number | null): void => {
   if (k === barShown) return;
   if (!barCanvas) {
     barCanvas = ui.createCanvas();
-    ui.mount(ui.h(ui.Canvas, { canvas: barCanvas, style: { size: { width: 300, height: 34 } } }),
+    ui.mount(ui.h(ui.Canvas, { canvas: barCanvas, style: { size: { width: BAR_W, height: 34 } } }),
       { surface: "hud", region: "bottom-right", id: "nemesis", title: "Nemesis level" });
   }
   barShown = k;
   const many = fight && new Set(fight.members.map((m) => m.id)).size > 1;
   barCanvas.redraw((d) => {
-    d.rect({ x: 0, y: 14, w: 300, h: 14, radius: 6, fill: "#0a0a14d9" });
-    d.rect({ x: 2, y: 16, w: 296 * Math.min(1, n.level / 10), h: 10, radius: 3, fill: "#8040c0" });
-    if (life != null) d.rect({ x: 2, y: 24, w: 296 * life, h: 2, fill: "#e03030" });
-    const label = (many ? "The nemeses  Â·  together" : `${shown.name} Lv ${n.level + 1}${life != null ? "  Â·  hunting you" : ""}`) +
-      (story.debt > 0 ? `  Â·  Debt: ${story.debt}` : "");
-    d.text(label, { x: 298, y: 0, align: "end", size: 20, font: "game", color: "#ffffff", shadow: "#000000" });
+    const x = BAR_W - 300;
+    d.rect({ x, y: 14, w: 300, h: 14, radius: 6, fill: "#0a0a14d9" });
+    d.rect({ x: x + 2, y: 16, w: 296 * Math.min(1, n.level / 10), h: 10, radius: 3, fill: "#8040c0" });
+    if (life != null) d.rect({ x: x + 2, y: 24, w: 296 * life, h: 2, fill: "#e03030" });
+    const label = (many ? "The nemeses  ·  together" : `${shown.name} Lv ${n.level + 1}${life != null ? "  ·  hunting you" : ""}`) +
+      (story.debt > 0 ? `  ·  Debt: ${story.debt}` : "");
+    d.text(label, { x: BAR_W - 2, y: 0, align: "end", size: 20, font: "game", color: "#ffffff", shadow: "#000000" });
   });
 };
 
@@ -512,6 +516,14 @@ update.on((f) => {
       log.info(`nemesis: clawback ${r} -> ${to}`);
     } catch { /* next second */ }
   }
+  if (frame % 60 === 40 && !story.gift && fellAt < 0 && !fight && game.state().mode === "play" && !game.state().loading && storage.save.slot() !== null) try {
+    const st = player.state(), owed = story.debt;   // 0.11.30: "give me full hearts and clear my debts", once a save (after a pending stake, or it would owe again)
+    if (st?.maxLife && !storage.profile.get(STAKE_KEY)) {
+      player.set({ life: st.maxLife }); story = { ...story, debt: 0, gift: true }; save();
+      ui.notify(`Full hearts${owed ? `, and your debt of ${owed} rupees is cleared` : ""}.`, { seconds: 6 });
+      log.info(`nemesis: gift: life ${st.life} -> ${st.maxLife}, debt ${owed} -> 0`);
+    }
+  } catch { /* next second */ }
   if (frame % 60 === 15 && owesRefund(story) && game.state().mode === "play" && storage.save.slot() !== null) {
     const st = player.state();
     if (st?.rupees != null) {   // once: the 0.9.0/0.9.1 fairy-revive bug's 50 rupees back
@@ -578,6 +590,7 @@ update.on((f) => {
     if (game.state().mode !== "play") { spawnAt = frame + 60; return; }   // a menu or an event: try again in 1 s
     spawnAt = -1;
     if (!fight && want && roamBlocked(want.meeting?.id, shadowsUp())) { log.info("nemesis: Shadow Link is here (Smart Enemies): no roaming nemesis on this map"); want = null; return; }   // 0.11.16: one boss at a time
+    if (!fight && want && !want.meeting && frame < calmUntil) { log.info("nemesis: Link was just taken out of a locked boss's room: no ambush for now"); want = null; return; }   // the hunters stay on his trail
     if (!fight && want) findPlace().catch((e) => { want = null; log.warn(`nemesis: no place: ${e instanceof Error ? e.message : String(e)}`); });
   }
   if (frame % 60 === 0 && story.debt > 0 && game.state().mode === "play") {   // the debt: taken from rupees as they come in

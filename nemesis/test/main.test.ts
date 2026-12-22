@@ -185,6 +185,8 @@ export default {
     const st = (id: string) => j.find((r) => r.id === id)?.status;
     assert.equal(st("Rhasgar"), "met"); assert.equal(st("Gorrak"), "hunting you"); assert.equal(st("Bones"), "beaten"); assert.equal(st("Shadow"), "not met");
     assert.ok(j.every((r) => r.where.length > 0 && r.name.length > 0));
+    assert.equal(j.find((r) => r.id === "Bones")?.pay, 60, "0.11.30: what the page says it pays");
+    assert.deepEqual([fromStoredStory(null).gift, fromStoredStory({ debt: 72, fresh: true }).gift, fromStoredStory({ gift: true }).gift], [true, false, true], "the gift: once, only for a save from before");
   },
   "0.11.27: the Shadow Link lock: the garden by the door is outside, the temple floor inside": (_g, assert) => {
     assert.ok(atTemple(32.9, -7.1) && !insideTemple(32.9, -7.1), "where the meeting starts (the garden edge) is outside");

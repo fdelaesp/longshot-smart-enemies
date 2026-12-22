@@ -162,23 +162,24 @@ export const fromStoredPack = (v: unknown, old: unknown): Pack => {
 export type Story = { vessa: number; knuckle: boolean; boss: boolean; gang: boolean; met: string[]; debt: number;
   /** 0.8: maps seen as a child and as an adult (a first visit brings one), and whether tracking has begun (a save
    *  from before starts it at its next map, which counts as seen: no flood of "first" visits). */
-  child: string[]; adult: string[]; tracking: boolean; zora: boolean; zora2: boolean; ambush: boolean; refunded: boolean; hunting: string[]; back93: boolean; regions: string[]; shadowCastle: boolean; shadowTown: boolean; shadowHylian: boolean; trials: string[]; clawed: boolean; fresh: boolean; rebel: boolean; awaken: boolean; heard: string[] };
+  child: string[]; adult: string[]; tracking: boolean; zora: boolean; zora2: boolean; ambush: boolean; refunded: boolean; hunting: string[]; back93: boolean; regions: string[]; shadowCastle: boolean; shadowTown: boolean; shadowHylian: boolean; trials: string[]; clawed: boolean; fresh: boolean; gift: boolean; rebel: boolean; awaken: boolean; heard: string[] };
 /** 0.11.26: the Side Quest Log's Nemeses page (the user: "all the mini boss fights of the nemesis"): each nemesis,
  *  where it hunts, and how it stands: not met, met (never beaten), hunting Link (he fled), or beaten (with the
  *  number of places Link beat it). Pure: tested. */
-export type JournalRow = { id: string; name: string; where: string; status: "not met" | "met" | "hunting you" | "beaten"; level: number; wins: number };
+export type JournalRow = { id: string; name: string; where: string; status: "not met" | "met" | "hunting you" | "beaten"; level: number; wins: number; pay: number };
 const WHERE: Record<string, string> = { Rhasgar: "Roams Hyrule", Gorrak: "Roams Hyrule", Bones: "Roams Hyrule", Vessa: "Gerudo Valley",
   Zorlak: "Zora's lands", Grumm: "Death Mountain", Captain: "Castle Town and Kakariko (adult)", Shadow: "Temple of Time (adult)" };
 export const journal = (pack: Pack, story: Story): JournalRow[] => [...KINDS.filter((k) => k.id !== "Captain"), kind("Captain")].map((k) => {   // 0.11.28: the leader last
   const n = pack[k.id] ?? freshNemesis(), wins = n.paid.length;
   const status = story.hunting.includes(k.id) ? "hunting you" : wins > 0 ? "beaten" : story.met.includes(k.id) || n.lost.length > 0 ? "met" : "not met";
-  return { id: k.id, name: k.name, where: WHERE[k.id] ?? "Hyrule", status, level: n.level, wins };
+  return { id: k.id, name: k.name, where: WHERE[k.id] ?? "Hyrule", status, level: n.level, wins, pay: reward(n.level, 1) };
 });
 export const fromStoredStory = (v: unknown): Story => {
   const o = v && typeof v === "object" ? v as Record<string, unknown> : {};
   return { vessa: int(o.vessa, 2), knuckle: o.knuckle === true, boss: o.boss === true, gang: o.gang === true,
     met: strings(o.met).filter((id) => KINDS.some((k) => k.id === id)), debt: int(o.debt, 99999),
     child: maps(o.child), adult: maps(o.adult), tracking: o.tracking === true, zora: o.zora === true, zora2: o.zora2 === true, ambush: o.ambush === true, refunded: o.refunded === true, back93: o.back93 === true, regions: strings(o.regions).filter((id) => REGIONS.some((r) => r.id === id)), shadowCastle: o.shadowCastle === true, shadowTown: o.shadowTown === true, shadowHylian: o.shadowHylian === true, trials: strings(o.trials).filter((r) => r in TRIAL_ROOMS), clawed: o.clawed === true, rebel: o.rebel === true, awaken: o.awaken === true, heard: strings(o.heard), fresh: o.fresh === true || !(v && typeof v === "object"),
+    gift: o.gift === true || !(v && typeof v === "object"),   // 0.11.30: a new save owes nothing: no gift
     hunting: strings(o.hunting).filter((id) => KINDS.some((k) => k.id === id && k.roams)) };
 };
 
@@ -317,10 +318,9 @@ export const roamingTeam = (s: Story, p: Progress, _roll: number, pick: number):
 };
 
 // --- rupee stakes ---
-/** What a win pays: alone 50 to 100 by level, a team 200 and 25 more per member. */
-/** 0.11: smaller, as encounters are common now (was 50-100 alone, 200+ a team). */
+/** What a win pays (0.11.30, asked by the player): alone 50 to 100 by level; a team 30 and 10 a member on top. */
 export const reward = (level: number, members: number): number =>
-  members > 1 ? 80 + 10 * members : 20 + 3 * Math.min(10, Math.max(0, level));
+  50 + 5 * Math.min(10, Math.max(0, level)) + (members > 1 ? 30 + 10 * members : 0);
 /** 0.11, asked by the player: rupees taken back once from a save paid at the old rates (never below 0, no debt). */
 export const CLAWBACK = 125;
 /** What a loss takes: alone 40 and 10 a level, a team 150. */
