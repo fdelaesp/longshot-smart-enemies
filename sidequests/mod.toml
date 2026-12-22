@@ -1,14 +1,15 @@
 #:schema https://longshot.magicbean.dev/schemas/mod.schema.json
 id = "fdelaesp/sidequests"
 name = "Side Quest Log"
-version = "0.4.0"
+version = "0.6.1"
 api = "0.1"
 runtime = "js"
 entry = "src/main.ts"
-description = "A side quest log in the pause menu (System page): each side quest shows up once you stumble on it (its first item, token or piece), with the steps done and where to go next. A notice at the top of the screen when you find one or finish a step. Read only: it never changes your game."
+description = "A side quest log, and with the Nemesis mod a page with the level of every nemesis: hold ZL and press minus while playing, or open it from the pause menu (System page). Each side quest shows up once you stumble on it (its first item, token or piece), with the steps done and where to go next. A notice at the top of the screen when you find one or finish a step. Read only: it never changes your game."
 license = "MIT"
 multiplayer = "all"
 permissions = ["state.read", "items.read", "storage", "ui.hud", "ui.pausemenu", "ui.window", "input.write"]
+optionalPermissions = ["camera.write"]   # holds the game still while the log is open from play (game.pause)
 requires = ["storage.save.slot", "storage.save.loaded"]
 
 [game]

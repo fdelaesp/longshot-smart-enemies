@@ -122,17 +122,27 @@ export const QUESTS: Quest[] = [
 export const ITEMS: string[] = [...new Set(QUESTS.flatMap((q) => [...(q.found ?? []), ...q.steps.flatMap((s) => s.items ?? [])]))];
 
 export type Counters = Partial<Record<Counter, number | null>>;
-export type QuestView = { id: string; name: string; where: string; steps: { label: string; done: boolean }[]; next: string | null; done: boolean; started: boolean; needed?: string };
+export type QuestView = { id: string; name: string; where: string; steps: { label: string; done: boolean }[]; next: string | null; done: boolean; started: boolean; needed?: string;
+  note?: string; plain?: boolean };   // 0.5.0: a line above the steps; plain: no step hidden as ???
 
-/** 0.4.0: the Nemesis mod's fights (its "journal" event) as one more entry: each nemesis, where, how it stands.
- *  Null with no rows (Nemesis off or not installed: the entry is simply not there). Pure: tested. */
-export type NemesisRow = { name: string; where: string; status: string; level: number; wins: number };
-export const nemesesView = (rows: readonly NemesisRow[] | null): QuestView | null => {
+/** 0.6.0: the Nemeses page (the Nemesis mod's "journal" event): a line for each nemesis, met or not, with its level
+ *  as the fight's bar shows it (1 to 11: the stored one is 0 to 10) and what beating it pays. Pure: tested. */
+export type NemesisRow = { name: string; where: string; status: string; level: number; wins: number; pay?: number };
+export const MAX_LEVEL = 11;
+export const nemesisLines = (rows: readonly NemesisRow[]) => rows.map((r) => ({
+  name: r.name.charAt(0).toUpperCase() + r.name.slice(1), level: Math.min(MAX_LEVEL, Math.max(0, r.level) + 1), met: r.status !== "not met", hunting: r.status === "hunting you",
+  about: `${r.status === "not met" ? "Not met yet" : r.status === "met" ? "Met, not beaten yet" : r.status === "hunting you" ? "Hunting you now" : "Beaten"}${r.wins > 0 ? ` (${r.wins} ${r.wins === 1 ? "win" : "wins"})` : ""}  ·  ${r.where}`,
+  pay: r.pay ? `Pays ${r.pay} rupees` : "" }));
+
+/** 0.5.0: Smart Enemies' locked bosses (its "gates" event): each boss that takes no damage until Link has its item,
+ *  told plainly even before it is met, with where to find the item of the one met last. No rows: no entry. Pure: tested. */
+export interface LockRow { name: string; place: string; needs: string; open: boolean; last: boolean; how: string; [k: string]: string | boolean }
+export const locksView = (rows: readonly LockRow[] | null): QuestView | null => {
   if (!rows?.length) return null;
-  const beaten = rows.filter((r) => r.status === "beaten").length;
-  return { id: "nemeses", name: "Nemeses", where: `Mini-boss fights · ${beaten}/${rows.length} beaten`, done: beaten === rows.length,
-    started: rows.some((r) => r.status !== "not met"), next: null,
-    steps: rows.map((r) => ({ label: `${r.name}: ${r.status}${r.status === "not met" ? ` (${r.where})` : r.level > 0 ? `, level ${r.level}` : ""}`, done: r.status === "beaten" })) };
+  const last = rows.find((r) => r.last && !r.open);
+  return { id: "locks", name: "Locked Bosses", where: "No damage until you have the item; stay and Navi takes you outside", plain: true,
+    done: rows.every((r) => r.open), started: true, next: null, note: last ? `Last one you met: ${last.how || last.name}` : undefined,
+    steps: rows.map((r) => ({ label: r.open ? `${r.name} (${r.place}): open` : `${r.name} (${r.place}): LOCKED. Needs: ${r.needs}`, done: r.open })) };
 };
 
 const stepDone = (s: Step, q: Quest, seen: ReadonlySet<string>, c: Counters): boolean =>

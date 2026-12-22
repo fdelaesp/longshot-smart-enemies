@@ -1,6 +1,6 @@
 // `Longshot.exe mod test .` runs these headless.
 import type { Tests } from "longshot/testing";
-import { ITEMS, news, padStep, view , nemesesView } from "../src/quests.ts";
+import { ITEMS, news, padStep, view , locksView, nemesisLines } from "../src/quests.ts";
 
 export default {
   "nothing held: no quest found": (_g, assert) => {
@@ -63,11 +63,33 @@ export default {
     assert.ok(v.find((q) => q.id === "games")?.needed?.includes("Barinade"));
   },
   "0.4.0: the Nemeses entry, from Nemesis's journal; none without it": (_g, assert) => {
-    assert.equal(nemesesView(null), null); assert.equal(nemesesView([]), null);
-    const v = nemesesView([{ name: "Rhasgar the Scaled", where: "Roams Hyrule", status: "beaten", level: 3, wins: 2 },
-      { name: "Shadow Link", where: "Temple of Time (adult)", status: "not met", level: 0, wins: 0 }])!;
-    assert.equal(v.where, "Mini-boss fights · 1/2 beaten");
-    assert.deepEqual(v.steps.map((x) => x.done), [true, false]);
-    assert.ok(v.steps[1].label.includes("Temple of Time"), v.steps[1].label);
+    const v = nemesisLines([{ name: "Rhasgar the Scaled", where: "Roams Hyrule", status: "beaten", level: 3, wins: 2, pay: 65 },
+      { name: "Shadow Link", where: "Temple of Time (adult)", status: "not met", level: 0, wins: 0 },
+      { name: "the Bone Brothers", where: "Death Mountain", status: "hunting you", level: 10, wins: 1 }]);
+    assert.equal(v[2].name, "The Bone Brothers");
+    assert.deepEqual(v.map((x) => x.level), [4, 1, 11], "every nemesis has a level, met or not");
+    assert.deepEqual(v.map((x) => [x.met, x.hunting]), [[true, false], [false, false], [true, true]]);
+    assert.equal(v[0].about, "Beaten (2 wins)  ·  Roams Hyrule"); assert.equal(v[0].pay, "Pays 65 rupees");
+    assert.equal(v[1].about, "Not met yet  ·  Temple of Time (adult)"); assert.equal(v[1].pay, "");
+    assert.equal(v[2].about, "Hunting you now (1 win)  ·  Death Mountain");
+  },
+  "0.5.0: the Locked Bosses entry, from Smart Enemies' gates: plain, with the item and where to find it": (_g, assert) => {
+    assert.equal(locksView(null), null); assert.equal(locksView([]), null);
+    const row = (name: string, open: boolean, last: boolean) => ({ name, place: "Fire Temple", needs: "A bigger quiver", open, last, how: last ? "Win it in Kakariko." : "" });
+    const v = locksView([row("Volvagia", false, true), row("Morpha", true, false)])!;
+    assert.ok(v.plain && !v.done && v.started);
+    assert.equal(v.steps[0].label, "Volvagia (Fire Temple): LOCKED. Needs: A bigger quiver");
+    assert.deepEqual(v.steps.map((x) => x.done), [false, true]);
+    assert.ok(v.note?.includes("Win it in Kakariko."), v.note);
+    const all = locksView([row("Volvagia", true, true)])!;
+    assert.ok(all.done && all.note === undefined, "opened: nothing left to find");
+  },
+  "0.6.1: the title screen and the pause menu say how to open the log; play does not": async (game, assert) => {
+    const told = () => game.ui.text().includes("hold ZL and press minus (keyboard: Z + M)");
+    const at = async (mode: "title" | "play" | "paused") => { game.setState({ mode }); await game.frames(30); return told(); };
+    game.toTitle(); assert.ok(await at("title"), "on the title screen");
+    game.enterMap("HyruleField_Child"); assert.ok(!(await at("play")), "gone in play");
+    assert.ok(await at("paused"), "back in the pause menu");
+    assert.ok(!(await at("play")), "gone once it closes");
   },
 } satisfies Tests;
