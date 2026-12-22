@@ -462,7 +462,7 @@ guard("start", () => {
       if (get("pack") !== false) packFrame(frame, player.state()?.position ?? undefined);
       if (frame % THINK_EVERY === 0) think();
       if (frame % LIVE_EVERY === 0) liveStep();
-      if (frame % 60 === 45 && gatesOn() && st.map) { gatesTick(st.map, st.map !== gateMap, debug()); gateMap = st.map; }
+      if (frame % 60 === 45 && st.map) { if (gatesOn()) { gatesTick(st.map, st.map !== gateMap, debug()); gateMap = st.map; } else openGates(); }   // 0.11.0: switched off in play lifts the gates at once
       if (frame % 60 === 30 && get("shadow") !== false && get("shadow") !== 0) shadowTick(frame, debug());
       if (frame % 60 === 15) rhasgarTick();
       if (get("items") !== false && get("items") !== 0) {   // Shadow Link / Rhasgar items, mirroring the player's (items.ts)

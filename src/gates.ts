@@ -16,6 +16,7 @@ import files from "longshot/files";
 import input from "longshot/input";
 import world from "longshot/world";
 import mods from "longshot/mods";
+import { jEvent } from "./journal.ts";
 import { type Rule, has } from "longshot";
 
 const heldOk = (item: string): boolean | null => {
@@ -114,19 +115,46 @@ let stuck: Record<string, number> = {};   // seconds Link has stayed by a shut b
  *  dungeon's entrance, so a hard gate can never lock a save in. Pure: tested. */
 export const ESCAPE_AFTER = 25;   // gatesTick runs every 60 game frames (main.ts): about a second each
 const ESCAPE_TO: Record<string, string> = { bongo: "Graveyard", nabooru: "DesertColossus", dodongo: "DeathMountainTrail",
-  barinade: "ZorasFountain", volvagia: "DeathMountainCrater", morpha: "LakeHylia", twinrova: "DesertColossus", ganondorf: "InsideGanonCastle" };
-let escaped = false;
+  barinade: "ZoraFountain", volvagia: "DeathMountainCrater", morpha: "LakeHylia", twinrova: "DesertColossus", ganondorf: "InsideGanonCastle" };
+let escaped = "";   // the gate he was taken out by, until he has arrived
+let met: Record<string, boolean> = {};   // told by its room, once a visit
 /** The destination map whose name starts with this place's (world.travel takes only those names). Pure: tested. */
 export const pickMap = (names: readonly string[], place: string): string | null =>
   place ? names.find((n) => n === place) ?? names.find((n) => n.startsWith(place)) ?? null : null;   // Navi says why once Link has arrived (a message queued before the map change would be lost)
-export const escapeStep = (seconds: number, near: boolean, reminded: boolean): { seconds: number; go: boolean } => {
-  const n = reminded && near ? seconds + 1 : 0;
-  return { seconds: n >= ESCAPE_AFTER ? 0 : n, go: n >= ESCAPE_AFTER };
+/** `left`: the seconds to tell in the countdown, its last 10 only (0: nothing to tell). */
+export const escapeStep = (seconds: number, near: boolean, reminded: boolean): { seconds: number; go: boolean; left: number } => {
+  const n = reminded && near ? seconds + 1 : 0, left = ESCAPE_AFTER - n;
+  return { seconds: n >= ESCAPE_AFTER ? 0 : n, go: n >= ESCAPE_AFTER, left: left > 0 && left <= 10 ? left : 0 };
+};
+
+/** 0.11.0: what the player is told of each gate (the Side Quest Log's "Locked Bosses"): the user was taken out of a
+ *  boss fight and nothing on screen said why. An unread item (null) is no gate, so it counts as open. Pure: tested. */
+export interface LockRow { name: string; place: string; needs: string; open: boolean; last: boolean; how: string; [k: string]: string | boolean }
+export const lockRows = (state: Record<string, boolean | null>, last: string, text: (key: string) => string): LockRow[] =>
+  GATES.map((g) => ({ name: text(`boss.${g.id}.name`), place: text(`boss.${g.id}.place`), needs: text(g.item), open: state[g.id] !== false,
+    last: g.id === last, how: g.id === last ? text(`quest.entries.${g.id}`).replace(/\[\/?r\]/g, "") : "" }));
+let lastMet = "", sent = "", sentAgo = 0;
+const LAST = "gates.last";
+/** Once a second: told when it changes and every 30 s (a mod that starts later, or a load, still gets it). */
+const tellLocks = (rows: LockRow[]): void => {
+  const s = JSON.stringify(rows);
+  if (s === sent && ++sentAgo < 30) return;
+  sent = s; sentAgo = 0;
+  try { mods.emit("gates", rows); } catch { /* none listens */ }
+};
+const meet = (id: string): void => { lastMet = id; if (storage.save.slot() !== null) storage.save.set(LAST, id); };
+/** A notice at the top of the screen that names the boss, what it needs and the log that lists it. */
+const tellGate = (key: string, id: string, seconds: number, n = 0): void => {
+  const g = GATES.find((x) => x.id === id);
+  if (g) ui.notify(t(`gate.${key}`, { boss: t(`boss.${id}.name`), place: t(`boss.${id}.place`), item: t(g.item), n,
+    log: t(sqlOn ? "gate.log_side" : "gate.log_own") }), { key: `gate-${id}`, seconds });
 };
 
 const load = (): void => {
   const v = storage.save.get(KEY);
   told = v && typeof v === "object" ? { ...(v as Record<string, boolean>) } : {};
+  const lm = storage.save.get(LAST);
+  lastMet = typeof lm === "string" ? lm : "";
   const sd = storage.save.get("gates.seed");
   seed = typeof sd === "number" ? sd : Math.floor(Math.random() * 2 ** 31);
   if (typeof sd !== "number" && storage.save.slot() !== null) storage.save.set("gates.seed", seed);
@@ -291,6 +319,7 @@ export const openGates = (): void => {
   try { closeLog(); } catch { win = null; padSub = null; }   // its pad filter never outlives the mod
   for (const g of GATES) { try { rule[g.id]?.remove(); } catch { /* gone with the mod */ } rule[g.id] = null; stuck[g.id] = 0; }
   for (const b of BOONS) { try { boon[b.id]?.remove(); } catch { /* gone */ } boon[b.id] = null; }
+  if (sent && sent !== "[]") tellLocks([]);   // no gate stands: none listed
 };
 
 export const gatesTick = (map: string, entered: boolean, debug = false): void => {
@@ -298,7 +327,9 @@ export const gatesTick = (map: string, entered: boolean, debug = false): void =>
 };
 
 const tick = (map: string, entered: boolean, debug: boolean): void => {
-  if (entered && escaped) { escaped = false; say("navi.escape", { speaker: "speaker.navi", seconds: 7 }); }
+  if (entered) { bounced = {}; met = {}; }   // 0.11.0: each visit is told again
+  const out = entered ? escaped : "";   // where he lands inside the dungeon, the door's message would replace this one
+  if (out) { say("navi.escape", { speaker: "speaker.navi", seconds: 7 }); tellGate("out", out, 10); escaped = ""; }
   const state: Record<string, boolean | null> = {};
   for (const g of GATES) {
     const ok = g.ok();
@@ -322,6 +353,7 @@ const tick = (map: string, entered: boolean, debug: boolean): void => {
   for (const w of WARNINGS) {
     if (state[w.id] === true || state[w.id] === null && GATES.some((g) => g.id === w.id)) continue;   // has it: nothing to say
     if (map.startsWith(w.dungeon)) {
+      if (entered && w.id !== out && state[w.id] === false) tellGate("door", w.id, 8);   // every visit, by name: Navi's own words are vague and once a session
       if (entered && navi(`warn-${w.id}`, map, `navi.${w.id}.vague`)) { log.info(`smartenemies: navi reminds ${w.id} in ${map}`); }
       continue;
     }
@@ -342,8 +374,11 @@ const tick = (map: string, entered: boolean, debug: boolean): void => {
     const near = g.targets.some((type) => actors.list({ type, near: { position: p, within: 40 }, limit: 1 }).length > 0);
     const r = escapeStep(stuck[g.id] ?? 0, near, !!bounced[g.id]);
     stuck[g.id] = r.seconds;
+    if (near && !met[g.id]) { met[g.id] = true; meet(g.id); tellGate("locked", g.id, 8); }
+    if (r.left) tellGate("leaving", g.id, 2, r.left);
     if (r.go) {   // out of the dungeon, by the place its hints are told; the dungeon's own entrance if that fails
-      escaped = true;
+      escaped = g.id;
+      try { mods.emit("escaped", g.id); } catch { /* none listens */ }   // Nemesis holds its ambushes a while
       const inside = WARNINGS.find((w) => w.id === g.id)?.dungeon ?? "";
       let names: string[] = [];
       try { names = world.destinations().flatMap((d) => [d.child, d.adult]).filter((x): x is string => !!x); } catch { names = []; }
@@ -358,6 +393,7 @@ const tick = (map: string, entered: boolean, debug: boolean): void => {
     }
   }
   lastState = state;
+  tellLocks(lockRows(state, lastMet, t));
   if (win?.isMounted) win.update(page());
 };
 
@@ -370,17 +406,18 @@ export const gatesFrame = (paused: boolean): void => {
   if (!paused && (win?.isMounted || padSub) && !closing) closeLog();
 };
 
-/** A hit on a shut boss: one reminder, so a player who skipped the hints knows why and how to get out. */
+/** A hit on a shut boss: one reminder a visit (0.11.0: was one a session, and lost if Navi had just spoken), so a player who skipped the hints knows why and how to get out. */
 export const gateBounce = (target: string): void => {
   const g = GATES.find((x) => (x.targets as readonly string[]).includes(target) && rule[x.id]);
   if (!g || bounced[g.id]) return;
   bounced[g.id] = true;
-  navi(`bounce-${g.id}`, "boss", `navi.${g.id}.clear`);
+  jEvent("hint", { event: `bounce-${g.id}`, map: "boss" });
+  say(`navi.${g.id}.clear`, { speaker: "speaker.navi", seconds: 7 });
   remember(g.id);   // a failed try: the log now says plainly what it needs
 };
 
 export const startGates = (): void => {
-  storage.save.loaded.on(() => { load(); bounced = {}; stuck = {}; });
+  storage.save.loaded.on(() => { load(); bounced = {}; met = {}; stuck = {}; escaped = ""; });
   load();
   loadQuestTex();
   buttonAt = 300;   // 0.9.0: decided 5 s in, once every mod has started: the pause menu holds only 2 mods' buttons

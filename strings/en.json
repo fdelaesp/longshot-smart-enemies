@@ -96,6 +96,24 @@
   "hud": {
     "link": "Link Lv {level} · {style} · tier {tier}"
   },
+  "boss": {
+    "bongo": { "name": "Bongo Bongo", "place": "Shadow Temple" },
+    "nabooru": { "name": "Iron Knuckle", "place": "Spirit Temple" },
+    "dodongo": { "name": "King Dodongo", "place": "Dodongo's Cavern" },
+    "barinade": { "name": "Barinade", "place": "Inside Jabu-Jabu" },
+    "volvagia": { "name": "Volvagia", "place": "Fire Temple" },
+    "morpha": { "name": "Morpha", "place": "Water Temple" },
+    "twinrova": { "name": "Twinrova", "place": "Spirit Temple" },
+    "ganondorf": { "name": "Ganondorf", "place": "Ganon's Castle" }
+  },
+  "gate": {
+    "door": "{place}: {boss} is locked. You need: {item}. See {log} in the pause menu.",
+    "locked": "{boss} is locked and takes no damage. You need: {item}. See {log} in the pause menu.",
+    "leaving": "{boss} is locked. You need: {item}. Navi takes you outside in {n}",
+    "out": "Navi took you out: {boss} takes no damage until you have: {item}. See {log} in the pause menu.",
+    "log_side": "Side Quests, Locked Bosses",
+    "log_own": "Quest Log"
+  },
   "navi": {
     "bongo": {
       "vague": "Drums below... Something big waits.",

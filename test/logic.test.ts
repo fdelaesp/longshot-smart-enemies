@@ -8,7 +8,7 @@ import { type Arch, type Habits, type Remap, type Window, PER_MAP, TOTAL, addExt
   spotsText, stepArchetype, stepTier, darkRemaps, keepRuns, pickHabits, pickRunId } from "../src/habits.ts";
 import { levelOf } from "../src/hud.ts";
 import { enqueue, flowWords, runs, sayPicture, talkFrame } from "../src/say.ts";
-import { BOONS, BOTTLES, ESCAPE_AFTER, GATES, GANONDORF_GATE, anyOf, escapeStep, openGates, pickMap, npcSpeaker, padStep, pickNpc } from "../src/gates.ts";
+import { BOONS, BOTTLES, ESCAPE_AFTER, GATES, GANONDORF_GATE, anyOf, escapeStep, lockRows, openGates, pickMap, npcSpeaker, padStep, pickNpc } from "../src/gates.ts";
 import { miniRuleCount, startMini, stopMini } from "../src/mini.ts";
 import { BURN, stopFx } from "../src/fx.ts";
 import { CEILING, NORMAL_MAX, THIRD_MIN, finalHit, globalScale, hitsToDie, perHitMax } from "../src/caps.ts";
@@ -221,7 +221,7 @@ export default {
   },
 
   "0.10.1: a learned label holds through windows with no fight": (_g, assert) => {
-    let h = { ...fresh(), arch: "A" as const, close: 0, spam: 0, ranged: 0, item: 0, turtle: 0 };
+    let h: ReturnType<typeof fresh> = { ...fresh(), arch: "A", close: 0, spam: 0, ranged: 0, item: 0, turtle: 0 };
     for (let i = 0; i < 10; i++) h = stepArchetype(h, false);
     assert.equal(h.arch, "A");
     const walked = learn({ ...h, dodge: 0.6 }, { seconds: 30, presses: 0, whiffs: 0, blocks: 0 } as Parameters<typeof learn>[1]);
@@ -407,12 +407,22 @@ export default {
     assert(sayPicture(pics, "en", "hint.well", false) === "", "a message with values: the menu font");
     assert(sayPicture(pics, "es", "hint.well", true) === "", "another language without its pictures: the menu font");
   },
+  "0.11.0 locked bosses told: every gate named with its item, an unread item counts as open, how-to on the last met only": (_g, assert) => {
+    const rows = lockRows({ volvagia: false, morpha: null, bongo: true }, "volvagia", (k) => k.startsWith("quest.") ? "Win a [r]bigger quiver[/r]." : k);
+    assert(rows.length === GATES.length, "one row a gate");
+    const v = rows.find((r) => r.name === "boss.volvagia.name")!;
+    assert(!v.open && v.last && v.needs === "item.volvagia" && v.how === "Win a bigger quiver.", JSON.stringify(v));
+    assert(rows.filter((r) => !r.open).length === 1 && rows.filter((r) => r.how).length === 1, "only the shut one, only the last");
+  },
   "shut boss: Navi takes Link out after the reminder and ESCAPE_AFTER seconds by it, never before": (_g, assert) => {
     let r = { seconds: 0, go: false };
     for (let i = 0; i < 100; i++) r = escapeStep(r.seconds, true, false);
     assert(!r.go && r.seconds === 0, "no reminder yet: stays");
     for (let i = 1; i < ESCAPE_AFTER; i++) { r = escapeStep(r.seconds, true, true); assert(!r.go, `not at ${i}`); }
     r = escapeStep(r.seconds, true, true); assert(r.go, "out at ESCAPE_AFTER");
+    const told: number[] = [];
+    for (let i = 0, s = 0; i < ESCAPE_AFTER; i++) { const x = escapeStep(s, true, true); s = x.seconds; if (x.left) told.push(x.left); }
+    assert(told.join() === "10,9,8,7,6,5,4,3,2,1", `counted down before it: ${told.join()}`);
     r = escapeStep(10, false, true); assert(!r.go && r.seconds === 0, "walked away: the count starts again");
     const names = ["DesertColossus_Adult", "Graveyard_Child", "Graveyard_Adult", "SpiritTemple"];
     assert(pickMap(names, "DesertColossus") === "DesertColossus_Adult", "a place by its age's name");

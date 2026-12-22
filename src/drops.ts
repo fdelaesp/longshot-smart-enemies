@@ -7,7 +7,7 @@ import type { Actor } from "longshot";
 import items from "longshot/items";
 import player from "longshot/player";
 import log from "longshot/log";
-import { placeNear } from "./place.ts";
+import { placeNear, type V3 } from "./place.ts";
 
 export type Ammo = { have: number; max: number };
 export type Need = { life: number; maxLife: number; arrows: Ammo | null; bombs: Ammo | null; seeds: Ammo | null };
@@ -57,12 +57,12 @@ export const readNeed = (): Need => {
 export const filledBottles = (): number => FILLED.reduce((s, b) => s + Math.max(0, held(b) ?? 0), 0);
 
 let off = false;
-const lastAt = new Map<string, [number, number, number]>();   // where each enemy was last seen (a dead one may not say)
-export const noteEnemy = (key: string, at: [number, number, number]): void => { lastAt.set(key, at); if (lastAt.size > 256) lastAt.delete(lastAt.keys().next().value as string); };
+const lastAt = new Map<string, V3>();   // where each enemy was last seen (a dead one may not say)
+export const noteEnemy = (key: string, at: V3): void => { lastAt.set(key, at); if (lastAt.size > 256) lastAt.delete(lastAt.keys().next().value as string); };
 
 export const dropFor = (actor: Actor, key: string, type: string, prepared: boolean): void => {
   if (off) return;
-  const pos = (() => { try { return (actors.info(actor)?.position as [number, number, number] | undefined) ?? lastAt.get(key); } catch { return lastAt.get(key); } })();
+  const pos = (() => { try { return (actors.info(actor)?.position as V3 | undefined) ?? lastAt.get(key); } catch { return lastAt.get(key); } })();
   lastAt.delete(key);
   if (!pos) return;
   const what = pickDrop(type, readNeed(), Math.random(), prepared);
